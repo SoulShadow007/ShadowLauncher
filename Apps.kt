@@ -23,8 +23,15 @@ import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.palette.graphics.Palette
@@ -35,7 +42,7 @@ import java.io.File
 import java.util.Collections
 import java.util.Locale
 
-const val APP_VERSION = "2.2.0"
+const val APP_VERSION = "2.3.0"
 
 // ============================================================ настройки
 
@@ -46,7 +53,7 @@ enum class TileSize(val label: String, val widthDp: Int) {
 enum class TileStyle(val label: String) { BANNER("Баннеры"), ICON("Иконки") }
 
 enum class TileCorner(val label: String, val dp: Int) {
-    SHARP("Острые", 8), SOFT("Мягкие", 16), ROUND("Круглые", 26)
+    AUTO("Как в оболочке", 0), SHARP("Острые", 4), SOFT("Мягкие", 14), ROUND("Круглые", 26)
 }
 
 enum class FocusScale(val label: String, val value: Float) {
@@ -65,13 +72,115 @@ enum class UiScale(val label: String, val widthDp: Int) {
     SMALL("Мелкий · 1920 dp", 1920)
 }
 
-enum class LauncherTheme(val label: String) {
-    AURORA("Северное сияние"),
-    DUSK("Сумерки"),
-    OCEAN("Океан"),
+/** Откуда берётся фон: рисунок оболочки, погода или свой GIF. */
+enum class BgMode(val label: String) {
+    SKIN("Рисунок оболочки"),
     WEATHER("По погоде"),
-    MIDNIGHT("Полночь (экономия)"),
     CUSTOM_GIF("Свой GIF")
+}
+
+// ============================================================ оболочки (скины)
+
+enum class Shell(val label: String, val blurb: String) {
+    GRAPHITE("Графит", "Строгий минимализм"),
+    TERMINAL("Терминал", "Фосфор и моноширинный шрифт"),
+    PAPER("Бумага", "Светлая, типографская"),
+    DECO("Арт-деко", "Латунь на чёрном"),
+    POP("Поп", "Плоская, яркая, с контуром")
+}
+
+/** Как выглядит выбранный элемент. */
+enum class FocusStyle { UNDERLINE, TERMINAL, HARD_SHADOW, FRAME }
+
+/** Как выглядят кнопки «Главная / Приложения / Настройки». */
+enum class NavStyle { UNDERLINE, BRACKETS, BLOCK, SPACED, CHUNKY }
+
+enum class ShapeKind { ROUND, SQUARE, CUT }
+
+/** Набор токенов оболочки: цвета, шрифты, формы, стиль фокуса и навигации. */
+data class Skin(
+    val shell: Shell,
+    val isLight: Boolean,
+    val bg: Color,
+    val surface: Color,
+    val text: Color,
+    val line: Color,
+    val accent: Color,
+    val ink: Color,
+    val heading: FontFamily,
+    val body: FontFamily,
+    val clockSize: Int,
+    val clockWeight: FontWeight,
+    val headingWeight: FontWeight,
+    val upperLabels: Boolean,
+    val upperHeading: Boolean,
+    val prompt: Boolean,
+    val tracking: Float,
+    val shapeKind: ShapeKind,
+    val corner: Int,
+    val focus: FocusStyle,
+    val nav: NavStyle,
+    val shadowDp: Int
+) {
+    val dim: Color get() = text.copy(alpha = 0.70f)
+    val faint: Color get() = text.copy(alpha = 0.48f)
+
+    fun shape(r: Int = corner): Shape = when (shapeKind) {
+        ShapeKind.ROUND -> RoundedCornerShape(r.dp)
+        ShapeKind.SQUARE -> RectangleShape
+        ShapeKind.CUT -> CutCornerShape(r.dp)
+    }
+
+    fun label(s: String): String = if (upperLabels) s.uppercase() else s
+    fun title(s: String): String = (if (upperHeading) s.uppercase() else s).let { if (prompt) "> $it" else it }
+}
+
+fun skinFor(shell: Shell): Skin = when (shell) {
+    Shell.GRAPHITE -> Skin(
+        shell = shell, isLight = false,
+        bg = Color(0xFF0E0E10), surface = Color(0xFF18181B), text = Color(0xFFF1EFEA),
+        line = Color(0x2EFFFFFF), accent = Color(0xFFFF5B2E), ink = Color(0xFF000000),
+        heading = FontFamily.SansSerif, body = FontFamily.SansSerif,
+        clockSize = 64, clockWeight = FontWeight.Light, headingWeight = FontWeight.Medium,
+        upperLabels = true, upperHeading = false, prompt = false, tracking = 1.6f,
+        shapeKind = ShapeKind.ROUND, corner = 6, focus = FocusStyle.UNDERLINE, nav = NavStyle.UNDERLINE, shadowDp = 0
+    )
+    Shell.TERMINAL -> Skin(
+        shell = shell, isLight = false,
+        bg = Color(0xFF040704), surface = Color(0xFF0A130A), text = Color(0xFF5CFF93),
+        line = Color(0x665CFF93), accent = Color(0xFF9DFFBE), ink = Color(0xFF000000),
+        heading = FontFamily.Monospace, body = FontFamily.Monospace,
+        clockSize = 54, clockWeight = FontWeight.Normal, headingWeight = FontWeight.Bold,
+        upperLabels = true, upperHeading = true, prompt = true, tracking = 1f,
+        shapeKind = ShapeKind.SQUARE, corner = 0, focus = FocusStyle.TERMINAL, nav = NavStyle.BRACKETS, shadowDp = 0
+    )
+    Shell.PAPER -> Skin(
+        shell = shell, isLight = true,
+        bg = Color(0xFFF1EBDC), surface = Color(0xFFFFFBEF), text = Color(0xFF1A1A1A),
+        line = Color(0xFF1A1A1A), accent = Color(0xFFE2452B), ink = Color(0xFF1A1A1A),
+        heading = FontFamily.Serif, body = FontFamily.SansSerif,
+        clockSize = 58, clockWeight = FontWeight.Bold, headingWeight = FontWeight.Bold,
+        upperLabels = false, upperHeading = false, prompt = false, tracking = 0f,
+        shapeKind = ShapeKind.ROUND, corner = 4, focus = FocusStyle.HARD_SHADOW, nav = NavStyle.BLOCK, shadowDp = 4
+    )
+    Shell.DECO -> Skin(
+        shell = shell, isLight = false,
+        bg = Color(0xFF0B0A09), surface = Color(0xFF15120E), text = Color(0xFFEDE3CC),
+        line = Color(0x66C9A24B), accent = Color(0xFFC9A24B), ink = Color(0xFF000000),
+        heading = FontFamily.Serif, body = FontFamily.Serif,
+        clockSize = 60, clockWeight = FontWeight.Light, headingWeight = FontWeight.Normal,
+        upperLabels = true, upperHeading = true, prompt = false, tracking = 3f,
+        shapeKind = ShapeKind.CUT, corner = 12, focus = FocusStyle.FRAME, nav = NavStyle.SPACED, shadowDp = 0
+    )
+    Shell.POP -> Skin(
+        shell = shell, isLight = true,
+        bg = Color(0xFFFFD84D), surface = Color(0xFFFFFFFF), text = Color(0xFF111111),
+        line = Color(0xFF111111), accent = Color(0xFFFF4F8B), ink = Color(0xFF111111),
+        heading = FontFamily.SansSerif, body = FontFamily.SansSerif,
+        clockSize = 62, clockWeight = FontWeight.Black, headingWeight = FontWeight.Black,
+        upperLabels = false, upperHeading = false, prompt = false, tracking = 0f,
+        shapeKind = ShapeKind.ROUND, corner = 22, focus = FocusStyle.HARD_SHADOW, nav = NavStyle.CHUNKY, shadowDp = 5
+    )
 }
 
 enum class DimLevel(val label: String, val alpha: Float) {
@@ -83,12 +192,19 @@ enum class IdleMode(val label: String, val minutes: Int) {
 }
 
 enum class Accent(val label: String, val color: Color?) {
+    SKIN("Цвет оболочки", null),
     APP("По иконке приложения", null),
-    EMERALD("Изумруд", Color(0xFF10B981)),
+    VERMILION("Киноварь", Color(0xFFFF5B2E)),
     SKY("Небо", Color(0xFF38BDF8)),
     VIOLET("Фиолет", Color(0xFFA78BFA)),
     AMBER("Янтарь", Color(0xFFF59E0B)),
-    ROSE("Роза", Color(0xFFFB7185))
+    GREEN("Зелень", Color(0xFF4ADE80))
+}
+
+fun resolveAccent(mode: Accent, skin: Skin, appColor: Color?): Color = when (mode) {
+    Accent.SKIN -> skin.accent
+    Accent.APP -> appColor ?: skin.accent
+    else -> mode.color ?: skin.accent
 }
 
 inline fun <reified T : Enum<T>> T.next(): T {
@@ -108,12 +224,13 @@ class LauncherSettings(private val prefs: SharedPreferences) {
     var tileSize by mutableStateOf(load("s_tile_size", TileSize.M))
     var tileStyle by mutableStateOf(load("s_tile_style", TileStyle.BANNER))
     var tileLabels by mutableStateOf(prefs.getBoolean("s_tile_labels", true))
-    var tileCorner by mutableStateOf(load("s_tile_corner", TileCorner.SOFT))
+    var tileCorner by mutableStateOf(load("s_tile_corner", TileCorner.AUTO))
     var focusScale by mutableStateOf(load("s_focus_scale", FocusScale.LIGHT))
-    var accent by mutableStateOf(load("s_accent", Accent.APP))
+    var accent by mutableStateOf(load("s_accent", Accent.SKIN))
 
     // тема и анимации
-    var theme by mutableStateOf(load("s_theme", LauncherTheme.AURORA))
+    var shell by mutableStateOf(load("s_shell", Shell.GRAPHITE))
+    var bgMode by mutableStateOf(load("s_bg_mode", BgMode.SKIN))
     var animations by mutableStateOf(prefs.getBoolean("s_animations", true))
     var animSpeed by mutableStateOf(load("s_anim_speed", AnimSpeed.NORMAL))
     var dim by mutableStateOf(load("s_dim", DimLevel.NONE))
@@ -149,7 +266,8 @@ class LauncherSettings(private val prefs: SharedPreferences) {
             .putString("s_tile_corner", tileCorner.name)
             .putString("s_focus_scale", focusScale.name)
             .putString("s_accent", accent.name)
-            .putString("s_theme", theme.name)
+            .putString("s_shell", shell.name)
+            .putString("s_bg_mode", bgMode.name)
             .putBoolean("s_animations", animations)
             .putString("s_anim_speed", animSpeed.name)
             .putString("s_dim", dim.name)

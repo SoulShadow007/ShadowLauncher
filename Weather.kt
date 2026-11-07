@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -31,6 +32,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -273,13 +275,18 @@ private val CloudDark = Color(0xFF6B7280)
 private val RainColor = Color(0xFF60A5FA)
 private val BoltColor = Color(0xFFFACC15)
 
+private class WxPal(val cloud: Color, val dim: Color, val dark: Color, val snow: Color)
+private val PalDark = WxPal(CloudColor, CloudDim, CloudDark, Color.White)
+private val PalLight = WxPal(Color(0xFF8E99A6), Color(0xFFB4BCC6), Color(0xFF55606D), Color(0xFF7FA6D1))
+
 @Composable
 fun WeatherIcon(
     kind: WeatherKind,
     isDay: Boolean,
     modifier: Modifier = Modifier,
     animated: Boolean = true,
-    speed: Float = 1f
+    speed: Float = 1f,
+    light: Boolean = false
 ) {
     val t: State<Float> = if (animated) {
         // один цикл — 9 секунд (при скорости 1.0): спокойное, не дёрганое движение
@@ -296,7 +303,7 @@ fun WeatherIcon(
         remember { mutableStateOf(0f) }
     }
     // t читается только внутри draw-лямбды: перерисовывается иконка, а не весь экран
-    Canvas(modifier) { drawWeather(kind, isDay, t.value) }
+    Canvas(modifier) { drawWeather(kind, isDay, t.value, if (light) PalLight else PalDark) }
 }
 
 private fun DrawScope.drawCloud(c: Offset, w: Float, color: Color) {
@@ -333,11 +340,11 @@ private fun DrawScope.drawMoon(c: Offset, r: Float, t: Float) {
     val b = Path().apply { addOval(Rect(center = Offset(c.x + r * 0.55f, c.y - r * 0.35f), radius = r * 0.85f)) }
     drawPath(Path.combine(PathOperation.Difference, a, b), MoonColor)
     val tw = 0.5f + 0.5f * sin(t * TWO_PI)
-    drawCircle(Color.White.copy(alpha = 0.35f + 0.65f * tw), radius = r * 0.08f, center = Offset(c.x + r * 1.15f, c.y - r * 0.85f))
-    drawCircle(Color.White.copy(alpha = 1f - 0.65f * tw), radius = r * 0.06f, center = Offset(c.x + r * 0.9f, c.y + r * 0.7f))
+    drawCircle(MoonColor.copy(alpha = 0.35f + 0.65f * tw), radius = r * 0.08f, center = Offset(c.x + r * 1.15f, c.y - r * 0.85f))
+    drawCircle(MoonColor.copy(alpha = 1f - 0.65f * tw), radius = r * 0.06f, center = Offset(c.x + r * 0.9f, c.y + r * 0.7f))
 }
 
-private fun DrawScope.drawWeather(kind: WeatherKind, isDay: Boolean, t: Float) {
+private fun DrawScope.drawWeather(kind: WeatherKind, isDay: Boolean, t: Float, pal: WxPal) {
     val s = size.minDimension
     val drift = sin(t * TWO_PI) * s * 0.025f
     when (kind) {
@@ -348,22 +355,22 @@ private fun DrawScope.drawWeather(kind: WeatherKind, isDay: Boolean, t: Float) {
         WeatherKind.PARTLY -> {
             if (isDay) drawSun(Offset(s * 0.36f, s * 0.36f), s * 0.15f, t)
             else drawMoon(Offset(s * 0.34f, s * 0.36f), s * 0.2f, t)
-            drawCloud(Offset(s * 0.54f + drift, s * 0.6f), s * 0.72f, CloudColor)
+            drawCloud(Offset(s * 0.54f + drift, s * 0.6f), s * 0.72f, pal.cloud)
         }
         WeatherKind.CLOUDY -> {
-            drawCloud(Offset(s * 0.62f - drift, s * 0.38f), s * 0.5f, CloudDim)
-            drawCloud(Offset(s * 0.46f + drift, s * 0.58f), s * 0.72f, CloudColor)
+            drawCloud(Offset(s * 0.62f - drift, s * 0.38f), s * 0.5f, pal.dim)
+            drawCloud(Offset(s * 0.46f + drift, s * 0.58f), s * 0.72f, pal.cloud)
         }
         WeatherKind.FOG -> {
-            drawCloud(Offset(s * 0.5f + drift, s * 0.34f), s * 0.7f, CloudDim)
+            drawCloud(Offset(s * 0.5f + drift, s * 0.34f), s * 0.7f, pal.dim)
             for (i in 0 until 3) {
                 val off = sin((t + i * 0.33f) * TWO_PI) * s * 0.05f
                 val y = s * (0.66f + i * 0.12f)
-                drawLine(CloudColor.copy(alpha = 0.8f), Offset(s * 0.2f + off, y), Offset(s * 0.8f + off, y), strokeWidth = s * 0.05f, cap = StrokeCap.Round)
+                drawLine(pal.cloud.copy(alpha = 0.8f), Offset(s * 0.2f + off, y), Offset(s * 0.8f + off, y), strokeWidth = s * 0.05f, cap = StrokeCap.Round)
             }
         }
         WeatherKind.RAIN -> {
-            drawCloud(Offset(s * 0.5f + drift, s * 0.38f), s * 0.7f, CloudDark)
+            drawCloud(Offset(s * 0.5f + drift, s * 0.38f), s * 0.7f, pal.dark)
             for (i in 0 until 5) {
                 val p = (t * 2f + i * 0.2f) % 1f
                 val x = s * (0.3f + i * 0.1f) - p * s * 0.04f
@@ -372,16 +379,16 @@ private fun DrawScope.drawWeather(kind: WeatherKind, isDay: Boolean, t: Float) {
             }
         }
         WeatherKind.SNOW -> {
-            drawCloud(Offset(s * 0.5f + drift, s * 0.38f), s * 0.7f, CloudDim)
+            drawCloud(Offset(s * 0.5f + drift, s * 0.38f), s * 0.7f, pal.dim)
             for (i in 0 until 5) {
                 val p = (t + i * 0.2f) % 1f
                 val x = s * (0.3f + i * 0.1f) + sin((t + i * 0.2f) * TWO_PI) * s * 0.02f
                 val y = s * 0.68f + p * s * 0.26f
-                drawCircle(Color.White.copy(alpha = 1f - p * 0.7f), radius = s * 0.032f, center = Offset(x, y))
+                drawCircle(pal.snow.copy(alpha = 1f - p * 0.7f), radius = s * 0.032f, center = Offset(x, y))
             }
         }
         WeatherKind.STORM -> {
-            drawCloud(Offset(s * 0.5f + drift, s * 0.36f), s * 0.7f, CloudDark)
+            drawCloud(Offset(s * 0.5f + drift, s * 0.36f), s * 0.7f, pal.dark)
             val flash = if (t < 0.12f || (t > 0.22f && t < 0.30f)) 1f else 0.35f
             val bolt = Path().apply {
                 moveTo(s * 0.54f, s * 0.58f)
@@ -412,6 +419,7 @@ fun WeatherWidget(
     speed: Float,
     onClick: () -> Unit
 ) {
+    val skin = LocalSkin.current
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
@@ -420,13 +428,11 @@ fun WeatherWidget(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .width(250.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (isActive) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.06f))
-            .border(if (isActive) 2.dp else 1.dp, if (isActive) accent else Color.White.copy(alpha = 0.1f), RoundedCornerShape(18.dp))
+            .width(240.dp)
+            .skinSurface(skin, isActive, accent, cornerDp = minOf(skin.corner, 14))
             .hoverable(interactionSource)
             .combinedClickable(interactionSource = interactionSource, indication = null, onClick = onClick)
-            .padding(12.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
         if (weather != null) {
             WeatherIcon(
@@ -434,19 +440,26 @@ fun WeatherWidget(
                 isDay = weather.isDay,
                 modifier = Modifier.size(52.dp),
                 animated = animated,
-                speed = speed
+                speed = speed,
+                light = skin.isLight
             )
             Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(fmtTemp(weather.temp, fahrenheit), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Text(weatherText(weather.code), color = accent, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(weather.city, color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    fmtTemp(weather.temp, fahrenheit),
+                    color = skin.text,
+                    fontSize = 26.sp,
+                    fontFamily = skin.heading,
+                    fontWeight = skin.headingWeight
+                )
+                Text(weatherText(weather.code), color = skin.dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(weather.city, color = skin.faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         } else {
             Column(modifier = Modifier.weight(1f)) {
-                Text("ПОГОДА", color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text(if (failed) "Нет данных" else "Загрузка…", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text(cityName, color = accent, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(skin.label("Погода"), color = skin.faint, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = skin.tracking.sp)
+                Text(if (failed) "Нет данных" else "Загрузка…", color = skin.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(cityName, color = skin.dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -463,13 +476,12 @@ fun WeatherDialog(
     onRefresh: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val skin = LocalSkin.current
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             modifier = Modifier
                 .width(560.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xFF0D1520))
-                .border(1.5.dp, accent, RoundedCornerShape(24.dp))
+                .skinSurface(skin, false, accent, cornerDp = minOf(skin.corner, 18), opaque = true)
                 .padding(24.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -478,16 +490,23 @@ fun WeatherDialog(
                     isDay = weather.isDay,
                     modifier = Modifier.size(96.dp),
                     animated = animated,
-                    speed = speed
+                    speed = speed,
+                    light = skin.isLight
                 )
                 Spacer(Modifier.width(18.dp))
                 Column {
-                    Text(weather.city, color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp)
-                    Text(fmtTemp(weather.temp, fahrenheit), color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(weather.city, color = skin.faint, fontSize = 14.sp)
+                    Text(
+                        fmtTemp(weather.temp, fahrenheit),
+                        color = skin.text,
+                        fontSize = 48.sp,
+                        fontFamily = skin.heading,
+                        fontWeight = skin.headingWeight
+                    )
                     Text(weatherText(weather.code), color = accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Text(
                         "Ощущается как ${fmtTemp(weather.feels, fahrenheit)} • Ветер ${weather.windMs} м/с",
-                        color = Color.White.copy(alpha = 0.7f),
+                        color = skin.dim,
                         fontSize = 13.sp
                     )
                 }
@@ -496,14 +515,20 @@ fun WeatherDialog(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 weather.days.forEach { d ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(d.label, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
-                        WeatherIcon(kind = weatherKind(d.code), isDay = true, modifier = Modifier.size(40.dp), animated = false)
-                        Text("${fmtTemp(d.max, fahrenheit)} / ${fmtTemp(d.min, fahrenheit)}", color = Color.White, fontSize = 13.sp)
+                        Text(d.label, color = skin.dim, fontSize = 13.sp)
+                        WeatherIcon(
+                            kind = weatherKind(d.code),
+                            isDay = true,
+                            modifier = Modifier.size(40.dp),
+                            animated = false,
+                            light = skin.isLight
+                        )
+                        Text("${fmtTemp(d.max, fahrenheit)} / ${fmtTemp(d.min, fahrenheit)}", color = skin.text, fontSize = 13.sp)
                     }
                 }
             }
-            Spacer(Modifier.height(18.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Spacer(Modifier.height(20.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.weight(1f)) { ModalMenuButton("Сменить город", accent, onChangeCity) }
                 Box(Modifier.weight(1f)) { ModalMenuButton("Обновить", accent, onRefresh) }
                 Box(Modifier.weight(1f)) { ModalMenuButton("Закрыть", accent, onDismiss) }
@@ -514,6 +539,7 @@ fun WeatherDialog(
 
 @Composable
 fun CityPickerDialog(accent: Color, onPick: (CityPick) -> Unit, onDismiss: () -> Unit) {
+    val skin = LocalSkin.current
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<CityPick>>(emptyList()) }
     var status by remember { mutableStateOf("") }
@@ -544,28 +570,36 @@ fun CityPickerDialog(accent: Color, onPick: (CityPick) -> Unit, onDismiss: () ->
         Column(
             modifier = Modifier
                 .width(520.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xFF0D1520))
-                .border(1.5.dp, accent, RoundedCornerShape(24.dp))
+                .skinSurface(skin, false, accent, cornerDp = minOf(skin.corner, 18), opaque = true)
                 .padding(24.dp)
         ) {
-            Text("Выбор города", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text("Выбор города", color = skin.text, fontSize = 20.sp, fontFamily = skin.heading, fontWeight = skin.headingWeight)
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
                 singleLine = true,
                 placeholder = { Text("Начните вводить название…") },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = skin.text,
+                    unfocusedTextColor = skin.text,
+                    focusedBorderColor = accent,
+                    unfocusedBorderColor = skin.line,
+                    cursorColor = accent,
+                    focusedPlaceholderColor = skin.faint,
+                    unfocusedPlaceholderColor = skin.faint
+                ),
                 modifier = Modifier.fillMaxWidth()
             )
             if (status.isNotEmpty()) {
                 Spacer(Modifier.height(6.dp))
-                Text(status, color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+                Text(status, color = skin.faint, fontSize = 13.sp)
             }
             Spacer(Modifier.height(10.dp))
             LazyColumn(
                 modifier = Modifier.heightIn(max = 260.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(vertical = 4.dp)
             ) {
                 items(shown) { c ->
                     val title = if (c.subtitle.isBlank()) c.name else "${c.name} — ${c.subtitle}"
