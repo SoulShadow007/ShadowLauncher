@@ -1,0 +1,80 @@
+name: Build SlimBox Pulse Launcher APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Arrange flat files into Gradle project layout
+        shell: bash
+        run: |
+          set -e
+          SRC=app/src/main
+          mkdir -p $SRC/java/com/slimbox/pulselauncher $SRC/res/values $SRC/res/drawable gradle/wrapper
+
+          for f in Apps.kt LauncherScreen.kt MainActivity.kt Ui.kt Weather.kt; do
+            [ -f "$f" ] && mv "$f" $SRC/java/com/slimbox/pulselauncher/
+          done
+          [ -f AndroidManifest.xml ] && mv AndroidManifest.xml $SRC/
+          [ -f themes.xml ]          && mv themes.xml $SRC/res/values/
+          [ -f ic_banner.xml ]       && mv ic_banner.xml $SRC/res/drawable/
+          [ -f proguard-rules.pro ]  && mv proguard-rules.pro app/
+          [ -f gradle-wrapper.properties ] && mv gradle-wrapper.properties gradle/wrapper/
+          [ -f gradle-wrapper.jar ]  && mv gradle-wrapper.jar gradle/wrapper/
+
+          # Два файла build.gradle*.kts: тот, где есть namespace — модульный (app), второй — корневой
+          mkdir -p /tmp/bg
+          i=0
+          for f in build.gradle*.kts; do
+            [ -e "$f" ] || continue
+            cp "$f" "/tmp/bg/$i.kts"
+            rm "$f"
+            i=$((i+1))
+          done
+          for f in /tmp/bg/*.kts; do
+            if grep -q "namespace" "$f"; then cp "$f" app/build.gradle.kts; else cp "$f" build.gradle.kts; fi
+          done
+
+          echo "--- структура проекта:"
+          find . -path ./.git -prune -o -type f -not -path './.github/*' -print | sort
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.4'
+
+      - name: Restore signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/pulse.jks"
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/pulse.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::KEYSTORE_BASE64 не задан: APK подписан временным ключом и не обновит ранее установленную версию"
+          fi
+
+      - name: Build Debug & Release APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle assembleDebug assembleRelease
+
+      - name: Upload Ready APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SlimBox-Pulse-APK
+          path: app/build/outputs/apk/**/*.apk
