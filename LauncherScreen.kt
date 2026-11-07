@@ -12,7 +12,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,8 +28,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -44,13 +43,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -70,7 +69,8 @@ import java.util.Locale
 
 enum class Screen { HOME, ALL_APPS, SETTINGS, ZEN }
 
-private val DefaultAccent = Color(0xFF10B981)
+private val DefaultAccent = Color(0xFFFF5B2E)
+private val SIDE = 44.dp
 
 private fun greetingFor(hour: Int, name: String): String {
     val base = when {
@@ -156,7 +156,8 @@ fun LauncherScreen(homeTick: Int) {
     val recentApps = remember(recents, allApps, hiddenPackages) {
         recents.mapNotNull { p -> allApps.find { it.packageName == p } }.filter { it.packageName !in hiddenPackages }
     }
-    val accent = settings.accent.color ?: (focusedApp?.dominantColor ?: DefaultAccent)
+    val skin = remember(settings.shell) { skinFor(settings.shell) }
+    val accent = resolveAccent(settings.accent, skin, focusedApp?.dominantColor)
     val animSpeed = settings.animSpeed.factor
 
     // ---------------- действия
@@ -178,7 +179,7 @@ fun LauncherScreen(homeTick: Int) {
     fun applyGif(uri: String) {
         settings.update {
             gifUri = uri
-            theme = LauncherTheme.CUSTOM_GIF
+            bgMode = BgMode.CUSTOM_GIF
         }
     }
 
@@ -316,7 +317,7 @@ fun LauncherScreen(homeTick: Int) {
     }
 
     // Погода нужна виджету и теме «По погоде»; обновляем раз в 30 минут, при ошибке — через 2
-    val needWeather = settings.weatherShow || settings.theme == LauncherTheme.WEATHER
+    val needWeather = settings.weatherShow || settings.bgMode == BgMode.WEATHER
     LaunchedEffect(city, weatherTick, needWeather) {
         if (!needWeather) return@LaunchedEffect
         while (true) {
@@ -343,11 +344,15 @@ fun LauncherScreen(homeTick: Int) {
     val weatherLine = weather?.let { "${fmtTemp(it.temp, settings.fahrenheit)} · ${weatherText(it.code)} · ${it.city}" } ?: ""
 
     // ---------------- интерфейс
-    CompositionLocalProvider(LocalDensity provides virtualDensity) {
+    CompositionLocalProvider(
+        LocalDensity provides virtualDensity,
+        LocalSkin provides skin,
+        LocalTextStyle provides TextStyle(fontFamily = skin.body)
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFF04070B))
+                .background(skin.bg)
                 .onPreviewKeyEvent { lastInteraction[0] = System.currentTimeMillis(); false }
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
@@ -362,8 +367,8 @@ fun LauncherScreen(homeTick: Int) {
                 }
         ) {
             ThemeBackground(
-                theme = settings.theme,
-                accent = accent,
+                skin = skin,
+                bgMode = settings.bgMode,
                 speed = animSpeed,
                 animated = settings.animations,
                 dim = settings.dim.alpha,
@@ -378,20 +383,26 @@ fun LauncherScreen(homeTick: Int) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 44.dp, vertical = 26.dp)
+                        .padding(vertical = 22.dp)
                 ) {
-                    // ---- верхняя строка: часы слева, погода справа
+                    // ---- верхняя панель: часы | навигация | погода
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = SIDE),
                         verticalAlignment = Alignment.Top
                     ) {
-                        Column {
-                            if (settings.showGreeting && greetStr.isNotBlank()) {
-                                Text(greetStr, color = accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                            Text(timeStr, color = Color.White, fontSize = 54.sp, fontWeight = FontWeight.Light)
-                            Text(dateStr, color = Color.White.copy(alpha = 0.7f), fontSize = 15.sp)
+                        ClockBlock(timeStr, dateStr, if (settings.showGreeting) greetStr else "", skin, accent)
+                        Box(
+                            modifier = Modifier.weight(1f).padding(top = 12.dp, start = 12.dp, end = 12.dp),
+                            contentAlignment = Alignment.TopCenter
+                        ) {
+                            NavBar(
+                                skin = skin,
+                                accent = accent,
+                                current = activeScreen,
+                                onHome = { activeScreen = Screen.HOME },
+                                onApps = { activeScreen = Screen.ALL_APPS },
+                                onSettings = { activeScreen = Screen.SETTINGS }
+                            )
                         }
                         if (settings.weatherShow) {
                             WeatherWidget(
@@ -407,83 +418,83 @@ fun LauncherScreen(homeTick: Int) {
                         }
                     }
 
-                    Spacer(Modifier.height(12.dp))
-
-                    // ---- навигация
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(Color.White.copy(alpha = 0.08f))
-                            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(50))
-                            .padding(6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        GedyNavPill("Главная", activeScreen == Screen.HOME, accent) { activeScreen = Screen.HOME }
-                        GedyNavPill("Приложения (${visibleApps.size})", activeScreen == Screen.ALL_APPS, accent) {
-                            activeScreen = Screen.ALL_APPS
-                        }
-                        GedyNavPill("Заставка", false, accent) { activeScreen = Screen.ZEN }
-                        GedyNavPill("Настройки", activeScreen == Screen.SETTINGS, accent) { activeScreen = Screen.SETTINGS }
-                    }
-
                     when (activeScreen) {
                         Screen.HOME -> {
                             Spacer(Modifier.weight(1f))
 
                             if (settings.showRecent && recentApps.isNotEmpty()) {
-                                Text("НЕДАВНИЕ", color = Color.White.copy(alpha = 0.45f), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    skin.label("Недавние"),
+                                    color = skin.faint,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = skin.tracking.sp,
+                                    modifier = Modifier.padding(horizontal = SIDE)
+                                )
+                                // ряд на всю ширину экрана; отступы — внутри, поэтому края не обрезают плитки
                                 LazyRow(
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 10.dp, bottom = 10.dp)
                                 ) {
                                     items(recentApps, key = { it.packageName }) { app ->
                                         MiniTile(
                                             app = app,
-                                            tileAccent = settings.accent.color ?: app.dominantColor,
+                                            skin = skin,
+                                            tileAccent = resolveAccent(settings.accent, skin, app.dominantColor),
                                             onFocused = { focusedApp = app },
                                             onClick = { launchApp(app) }
                                         )
                                     }
                                 }
-                                Spacer(Modifier.height(8.dp))
                             }
 
                             val current = focusedApp ?: visibleApps.firstOrNull()
-                            Text(
-                                if (current?.isSystemApp == true) "СИСТЕМНОЕ ПРИЛОЖЕНИЕ" else "ПРИЛОЖЕНИЕ",
-                                color = accent,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                current?.label ?: "",
-                                color = Color.White,
-                                fontSize = 40.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            if (settings.showHint) {
+                            Column(Modifier.padding(horizontal = SIDE)) {
                                 Text(
-                                    "ОК — запуск  ·  удерживайте ОК (или MENU) — сортировка и скрытие",
-                                    color = Color.White.copy(alpha = 0.5f),
-                                    fontSize = 13.sp
+                                    skin.label(if (current?.isSystemApp == true) "Системное приложение" else "Приложение"),
+                                    color = accent,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = skin.tracking.sp
                                 )
+                                Text(
+                                    skin.title(current?.label ?: ""),
+                                    color = skin.text,
+                                    fontSize = 40.sp,
+                                    fontFamily = skin.heading,
+                                    fontWeight = skin.headingWeight,
+                                    letterSpacing = if (skin.upperHeading) (skin.tracking / 2).sp else 0.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (settings.showHint) {
+                                    Text(
+                                        "ОК — запуск  ·  удерживайте ОК (или MENU) — сортировка и скрытие",
+                                        color = skin.faint,
+                                        fontSize = 13.sp
+                                    )
+                                }
                             }
-                            Spacer(Modifier.height(12.dp))
 
                             if (isLoading) {
-                                CircularProgressIndicator(color = accent)
+                                Box(Modifier.padding(horizontal = SIDE, vertical = 24.dp)) {
+                                    CircularProgressIndicator(color = accent)
+                                }
                             } else {
+                                // Ряд на всю ширину: плитки уходят под край экрана, а не обрезаются на отступе.
+                                // Вертикальный запас больше увеличения и жёсткой тени — ничего не режется.
                                 LazyRow(
-                                    horizontalArrangement = Arrangement.spacedBy(18.dp),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(22.dp),
+                                    contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 24.dp, bottom = 24.dp)
                                 ) {
                                     items(visibleApps, key = { it.packageName }) { app ->
                                         AppTile(
                                             app = app,
                                             st = settings,
-                                            tileAccent = settings.accent.color ?: app.dominantColor,
+                                            skin = skin,
+                                            tileAccent = resolveAccent(settings.accent, skin, app.dominantColor),
                                             onFocused = {
                                                 focusedApp = app
                                                 if (settings.focusSound) audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK)
@@ -496,28 +507,39 @@ fun LauncherScreen(homeTick: Int) {
                             }
 
                             // ---- строка системных показателей
-                            Spacer(Modifier.height(10.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                                if (settings.showRam) StatusItem("ОЗУ", ramStr, accent)
-                                if (settings.showDisk) StatusItem("ДИСК", storageStr, accent)
-                                if (settings.showTemp && tmp != null) StatusItem("ТЕМП.", tmp, accent)
-                                if (settings.showNet) StatusItem("СЕТЬ", netStr, accent)
-                                if (settings.showUptime) StatusItem("РАБОТАЕТ", uptimeStr, accent)
+                            val statusItems = buildList {
+                                if (settings.showRam) add("ОЗУ" to ramStr)
+                                if (settings.showDisk) add("Диск" to storageStr)
+                                if (settings.showTemp && tmp != null) add("Темп." to tmp)
+                                if (settings.showNet) add("Сеть" to netStr)
+                                if (settings.showUptime) add("Работает" to uptimeStr)
+                            }
+                            if (statusItems.isNotEmpty()) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = SIDE),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    statusItems.forEachIndexed { i, item ->
+                                        if (i > 0) StatusDivider(skin)
+                                        StatusItem(item.first, item.second, skin)
+                                    }
+                                }
                             }
                         }
 
                         Screen.ALL_APPS -> {
-                            Spacer(Modifier.height(16.dp))
+                            Spacer(Modifier.height(18.dp))
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = SIDE),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    "Приложения (${visibleApps.size})",
-                                    color = Color.White,
+                                    skin.title("Приложения (${visibleApps.size})"),
+                                    color = skin.text,
                                     fontSize = 24.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontFamily = skin.heading,
+                                    fontWeight = skin.headingWeight
                                 )
                                 if (hiddenPackages.isNotEmpty()) {
                                     Box(Modifier.width(280.dp)) {
@@ -527,19 +549,19 @@ fun LauncherScreen(homeTick: Int) {
                                     }
                                 }
                             }
-                            Spacer(Modifier.height(10.dp))
                             LazyVerticalGrid(
-                                columns = GridCells.Adaptive(minSize = (settings.tileSize.widthDp + 16).dp),
-                                modifier = Modifier.weight(1f),
-                                contentPadding = PaddingValues(12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(18.dp)
+                                columns = GridCells.Adaptive(minSize = (settings.tileSize.widthDp + 22).dp),
+                                modifier = Modifier.fillMaxWidth().weight(1f),
+                                contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 24.dp, bottom = 24.dp),
+                                horizontalArrangement = Arrangement.spacedBy(22.dp),
+                                verticalArrangement = Arrangement.spacedBy(26.dp)
                             ) {
                                 gridItems(visibleApps, key = { it.packageName }) { app ->
                                     AppTile(
                                         app = app,
                                         st = settings,
-                                        tileAccent = settings.accent.color ?: app.dominantColor,
+                                        skin = skin,
+                                        tileAccent = resolveAccent(settings.accent, skin, app.dominantColor),
                                         onFocused = { focusedApp = app },
                                         onClick = { launchApp(app) },
                                         onLongClick = { menuTargetApp = app }
@@ -549,7 +571,7 @@ fun LauncherScreen(homeTick: Int) {
                         }
 
                         Screen.SETTINGS -> {
-                            Spacer(Modifier.height(16.dp))
+                            Spacer(Modifier.height(18.dp))
                             SettingsScreen(
                                 st = settings,
                                 accent = accent,
@@ -570,7 +592,7 @@ fun LauncherScreen(homeTick: Int) {
                                 onOpenAndroidSettings = { openSystemSettings(context) },
                                 onEditName = { showNameDialog = true },
                                 onReset = { settings = LauncherSettings.reset(prefs) },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f).padding(horizontal = SIDE)
                             )
                         }
 
@@ -583,7 +605,7 @@ fun LauncherScreen(homeTick: Int) {
             menuTargetApp?.let { app ->
                 GedyCardOptionsModal(
                     app = app,
-                    accent = settings.accent.color ?: app.dominantColor,
+                    accent = resolveAccent(settings.accent, skin, app.dominantColor),
                     onMoveToFront = {
                         saveOrder(listOf(app.packageName) + sortedNames.filter { it != app.packageName })
                         menuTargetApp = null
