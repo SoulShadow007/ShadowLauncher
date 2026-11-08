@@ -7,6 +7,8 @@ import android.content.SharedPreferences
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
+import android.Manifest
+import android.os.Build
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
@@ -39,10 +41,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import org.json.JSONArray
+import org.json.JSONObject
+import androidx.core.content.ContextCompat
 import java.util.Collections
 import java.util.Locale
 
-const val APP_VERSION = "2.3.0"
+const val APP_VERSION = "2.4.0"
 
 // ============================================================ настройки
 
@@ -76,7 +85,20 @@ enum class UiScale(val label: String, val widthDp: Int) {
 enum class BgMode(val label: String) {
     SKIN("Рисунок оболочки"),
     WEATHER("По погоде"),
-    CUSTOM_GIF("Свой GIF")
+    CUSTOM("Свои картинки")
+}
+
+enum class SlideInterval(val label: String, val seconds: Int) {
+    S30("30 секунд", 30), M1("1 минута", 60), M5("5 минут", 300),
+    M15("15 минут", 900), M30("30 минут", 1800), H1("1 час", 3600)
+}
+
+/** Ленты превью на фоне. «Недосмотренное» собирается локально из того, что показывали при запуске. */
+enum class PreviewCat(val label: String) {
+    TRENDING("Сейчас смотрят"),
+    POPULAR("Популярное"),
+    NEW("Новинки"),
+    CONTINUE("Недосмотренное")
 }
 
 // ============================================================ оболочки (скины)
@@ -86,14 +108,22 @@ enum class Shell(val label: String, val blurb: String) {
     TERMINAL("Терминал", "Фосфор и моноширинный шрифт"),
     PAPER("Бумага", "Светлая, типографская"),
     DECO("Арт-деко", "Латунь на чёрном"),
-    POP("Поп", "Плоская, яркая, с контуром")
+    POP("Поп", "Плоская, яркая, с контуром"),
+    PLAYSTATION("Стиль PlayStation", "Квадратные плитки, синий"),
+    XBOX("Стиль Xbox", "Сетка в два ряда, зелёный"),
+    TVOS("Стиль Apple TV", "Крупные постеры, мягкие тени"),
+    METRO("Метро", "Цветные плоские плитки")
 }
 
+enum class TileKind { WIDE, SQUARE }
+enum class LabelMode { BELOW, FOCUSED_ONLY, INSIDE }
+enum class HomeArrangement { ROW, GRID2 }
+
 /** Как выглядит выбранный элемент. */
-enum class FocusStyle { UNDERLINE, TERMINAL, HARD_SHADOW, FRAME }
+enum class FocusStyle { UNDERLINE, TERMINAL, HARD_SHADOW, FRAME, RING, SHADOW_LIFT, FRAME_THICK }
 
 /** Как выглядят кнопки «Главная / Приложения / Настройки». */
-enum class NavStyle { UNDERLINE, BRACKETS, BLOCK, SPACED, CHUNKY }
+enum class NavStyle { UNDERLINE, BRACKETS, BLOCK, SPACED, CHUNKY, GLASS }
 
 enum class ShapeKind { ROUND, SQUARE, CUT }
 
@@ -120,7 +150,13 @@ data class Skin(
     val corner: Int,
     val focus: FocusStyle,
     val nav: NavStyle,
-    val shadowDp: Int
+    val shadowDp: Int,
+    val tileKind: TileKind = TileKind.WIDE,
+    val labelMode: LabelMode = LabelMode.BELOW,
+    val arrangement: HomeArrangement = HomeArrangement.ROW,
+    val colorTiles: Boolean = false,
+    val bgTop: Color? = null,
+    val bgBottom: Color? = null
 ) {
     val dim: Color get() = text.copy(alpha = 0.70f)
     val faint: Color get() = text.copy(alpha = 0.48f)
@@ -181,6 +217,49 @@ fun skinFor(shell: Shell): Skin = when (shell) {
         upperLabels = false, upperHeading = false, prompt = false, tracking = 0f,
         shapeKind = ShapeKind.ROUND, corner = 22, focus = FocusStyle.HARD_SHADOW, nav = NavStyle.CHUNKY, shadowDp = 5
     )
+    Shell.PLAYSTATION -> Skin(
+        shell = shell, isLight = false,
+        bg = Color(0xFF050B1F), surface = Color(0xFF14213F), text = Color(0xFFF5F8FF),
+        line = Color(0x33FFFFFF), accent = Color(0xFF3A9BFF), ink = Color(0xFF000000),
+        heading = FontFamily.SansSerif, body = FontFamily.SansSerif,
+        clockSize = 40, clockWeight = FontWeight.Light, headingWeight = FontWeight.Light,
+        upperLabels = false, upperHeading = false, prompt = false, tracking = 0f,
+        shapeKind = ShapeKind.ROUND, corner = 16, focus = FocusStyle.RING, nav = NavStyle.UNDERLINE, shadowDp = 0,
+        tileKind = TileKind.SQUARE, labelMode = LabelMode.FOCUSED_ONLY,
+        bgTop = Color(0xFF0B2A78), bgBottom = Color(0xFF020512)
+    )
+    Shell.XBOX -> Skin(
+        shell = shell, isLight = false,
+        bg = Color(0xFF080808), surface = Color(0xFF1B1B1B), text = Color(0xFFF2F2F2),
+        line = Color(0x33FFFFFF), accent = Color(0xFF5DC21E), ink = Color(0xFF000000),
+        heading = FontFamily.SansSerif, body = FontFamily.SansSerif,
+        clockSize = 44, clockWeight = FontWeight.Normal, headingWeight = FontWeight.SemiBold,
+        upperLabels = false, upperHeading = false, prompt = false, tracking = 0f,
+        shapeKind = ShapeKind.SQUARE, corner = 0, focus = FocusStyle.FRAME_THICK, nav = NavStyle.UNDERLINE, shadowDp = 0,
+        tileKind = TileKind.WIDE, labelMode = LabelMode.INSIDE, arrangement = HomeArrangement.GRID2,
+        bgTop = Color(0xFF123B17), bgBottom = Color(0xFF040404)
+    )
+    Shell.TVOS -> Skin(
+        shell = shell, isLight = false,
+        bg = Color(0xFF14161F), surface = Color(0xFF262A38), text = Color(0xFFFFFFFF),
+        line = Color(0x26FFFFFF), accent = Color(0xFFFFFFFF), ink = Color(0xFF000000),
+        heading = FontFamily.SansSerif, body = FontFamily.SansSerif,
+        clockSize = 40, clockWeight = FontWeight.Medium, headingWeight = FontWeight.Medium,
+        upperLabels = false, upperHeading = false, prompt = false, tracking = 0f,
+        shapeKind = ShapeKind.ROUND, corner = 20, focus = FocusStyle.SHADOW_LIFT, nav = NavStyle.GLASS, shadowDp = 0,
+        tileKind = TileKind.WIDE, labelMode = LabelMode.FOCUSED_ONLY,
+        bgTop = Color(0xFF3A3F5C), bgBottom = Color(0xFF0C0E16)
+    )
+    Shell.METRO -> Skin(
+        shell = shell, isLight = false,
+        bg = Color(0xFF000000), surface = Color(0xFF1F1F1F), text = Color(0xFFFFFFFF),
+        line = Color(0x44FFFFFF), accent = Color(0xFFFFFFFF), ink = Color(0xFF000000),
+        heading = FontFamily.SansSerif, body = FontFamily.SansSerif,
+        clockSize = 56, clockWeight = FontWeight.Light, headingWeight = FontWeight.Light,
+        upperLabels = false, upperHeading = false, prompt = false, tracking = 0f,
+        shapeKind = ShapeKind.SQUARE, corner = 0, focus = FocusStyle.FRAME_THICK, nav = NavStyle.UNDERLINE, shadowDp = 0,
+        tileKind = TileKind.WIDE, labelMode = LabelMode.INSIDE, arrangement = HomeArrangement.GRID2, colorTiles = true
+    )
 }
 
 enum class DimLevel(val label: String, val alpha: Float) {
@@ -235,6 +314,14 @@ class LauncherSettings(private val prefs: SharedPreferences) {
     var animSpeed by mutableStateOf(load("s_anim_speed", AnimSpeed.NORMAL))
     var dim by mutableStateOf(load("s_dim", DimLevel.NONE))
     var gifUri by mutableStateOf(prefs.getString("gif_uri", "") ?: "")
+    var bgFolder by mutableStateOf(prefs.getString("s_bg_folder", "") ?: "")
+    var slideInterval by mutableStateOf(load("s_slide_interval", SlideInterval.M5))
+    var slideShuffle by mutableStateOf(prefs.getBoolean("s_slide_shuffle", false))
+
+    // превью на фоне
+    var previewEnabled by mutableStateOf(prefs.getBoolean("s_pv_enabled", true))
+    var previewDefault by mutableStateOf(load("s_pv_default", PreviewCat.TRENDING))
+    var tmdbKey by mutableStateOf(prefs.getString("s_tmdb_key", "") ?: "")
 
     // погода
     var weatherShow by mutableStateOf(prefs.getBoolean("s_weather_show", true))
@@ -272,6 +359,12 @@ class LauncherSettings(private val prefs: SharedPreferences) {
             .putString("s_anim_speed", animSpeed.name)
             .putString("s_dim", dim.name)
             .putString("gif_uri", gifUri)
+            .putString("s_bg_folder", bgFolder)
+            .putString("s_slide_interval", slideInterval.name)
+            .putBoolean("s_slide_shuffle", slideShuffle)
+            .putBoolean("s_pv_enabled", previewEnabled)
+            .putString("s_pv_default", previewDefault.name)
+            .putString("s_tmdb_key", tmdbKey)
             .putBoolean("s_weather_show", weatherShow)
             .putBoolean("s_weather_anim", weatherAnimated)
             .putBoolean("s_fahrenheit", fahrenheit)
@@ -314,13 +407,22 @@ data class InstalledApp(
     val icon: ImageBitmap,
     val banner: ImageBitmap?,
     val dominantColor: Color,
-    val isSystemApp: Boolean
+    val isSystemApp: Boolean,
+    val isMedia: Boolean
 )
 
 /** Приложения, которые по умолчанию идут первыми (если порядок ещё не сохранён). */
 val defaultPriority = listOf(
     "com.google.android.youtube.tv", "org.xbmc.kodi", "com.netflix.ninja",
     "ru.yourok.torrserve", "com.v2ray.ang", "com.android.vending", "com.android.settings"
+)
+
+/** Приложения с видео — для них по умолчанию показываем превью. */
+val mediaPackages = setOf(
+    "com.netflix.ninja", "com.google.android.youtube.tv", "org.xbmc.kodi", "ru.kinopoisk",
+    "ru.ivi.client", "ru.more.play", "ru.rt.video.app.tv", "ru.start.androidmobile",
+    "com.amazon.amazonvideo.livingroom", "com.disney.disneyplus", "tv.twitch.android.app",
+    "com.apple.atve.androidtv.appletv", "com.hbo.hbonow"
 )
 
 suspend fun scanDeviceApps(context: Context, fallbackAccent: Color): List<InstalledApp> =
@@ -349,7 +451,9 @@ suspend fun scanDeviceApps(context: Context, fallbackAccent: Color): List<Instal
                 val banner = bannerDrawable?.let { renderDrawable(it, 400, 225) }
                 val color = pickVibrantColor(icon, fallbackAccent)
                 val isSys = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-                list.add(InstalledApp(label, pkg, icon.asImageBitmap(), banner?.asImageBitmap(), color, isSys))
+                val isMedia = pkg in mediaPackages ||
+                    (Build.VERSION.SDK_INT >= 26 && appInfo.category == ApplicationInfo.CATEGORY_VIDEO)
+                list.add(InstalledApp(label, pkg, icon.asImageBitmap(), banner?.asImageBitmap(), color, isSys, isMedia))
             } catch (_: Exception) {
                 // пропускаем «битое» приложение
             }
@@ -408,6 +512,16 @@ fun openAppDetails(context: Context, pkg: String) {
     }
 }
 
+fun uninstallApp(context: Context, pkg: String) {
+    try {
+        val i = Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg"))
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(i)
+    } catch (_: Exception) {
+        Toast.makeText(context, "Не удалось запустить удаление", Toast.LENGTH_SHORT).show()
+    }
+}
+
 fun openSystemSettings(context: Context) {
     try {
         context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -415,6 +529,155 @@ fun openSystemSettings(context: Context) {
         Toast.makeText(context, "Настройки недоступны", Toast.LENGTH_SHORT).show()
     }
 }
+
+// ---------------- главная: закреплённые приложения
+
+fun loadPinned(prefs: SharedPreferences): List<String> =
+    prefs.getString("pinned", "")?.split(",")?.filter { it.isNotBlank() } ?: emptyList()
+
+fun savePinned(prefs: SharedPreferences, list: List<String>) {
+    prefs.edit().putString("pinned", list.joinToString(",")).apply()
+}
+
+// ---------------- превью: выбор ленты для приложения
+
+/** Значения: нет записи — «Авто», "OFF" — выключено, иначе имя [PreviewCat]. */
+fun loadAppPreview(prefs: SharedPreferences): Map<String, String> {
+    val raw = prefs.getString("app_preview", "") ?: ""
+    val out = LinkedHashMap<String, String>()
+    raw.split("\n").forEach { line ->
+        val k = line.substringBefore("=", "")
+        val v = line.substringAfter("=", "")
+        if (k.isNotBlank() && v.isNotBlank()) out[k] = v
+    }
+    return out
+}
+
+fun saveAppPreview(prefs: SharedPreferences, map: Map<String, String>) {
+    prefs.edit().putString("app_preview", map.entries.joinToString("\n") { "${it.key}=${it.value}" }).apply()
+}
+
+/** Авто -> Сейчас смотрят -> Популярное -> Новинки -> Недосмотренное -> Выкл -> Авто. */
+fun nextPreviewMode(cur: String?): String? = when (cur) {
+    null -> PreviewCat.TRENDING.name
+    PreviewCat.TRENDING.name -> PreviewCat.POPULAR.name
+    PreviewCat.POPULAR.name -> PreviewCat.NEW.name
+    PreviewCat.NEW.name -> PreviewCat.CONTINUE.name
+    PreviewCat.CONTINUE.name -> "OFF"
+    else -> null
+}
+
+fun previewModeLabel(mode: String?): String = when (mode) {
+    null -> "Авто"
+    "OFF" -> "Выкл"
+    else -> PreviewCat.entries.firstOrNull { it.name == mode }?.label ?: "Авто"
+}
+
+// ---------------- превью: данные TMDB (нужен бесплатный ключ пользователя)
+
+data class PreviewItem(val title: String, val meta: String, val backdrop: String)
+
+private fun httpGetText(urlStr: String, bearer: String? = null): String {
+    val conn = URL(urlStr).openConnection() as HttpURLConnection
+    return try {
+        conn.connectTimeout = 8000
+        conn.readTimeout = 8000
+        conn.requestMethod = "GET"
+        conn.setRequestProperty("Accept", "application/json")
+        if (bearer != null) conn.setRequestProperty("Authorization", "Bearer $bearer")
+        if (conn.responseCode !in 200..299) throw IOException("HTTP ${conn.responseCode}")
+        conn.inputStream.bufferedReader().use { it.readText() }
+    } finally {
+        conn.disconnect()
+    }
+}
+
+object TmdbRepo {
+    /** Ключ v3 (короткий) или токен v4 (длинный, начинается с eyJ). */
+    suspend fun fetch(cat: PreviewCat, key: String): List<PreviewItem> = withContext(Dispatchers.IO) {
+        val path = when (cat) {
+            PreviewCat.TRENDING -> "trending/all/day"
+            PreviewCat.POPULAR -> "movie/popular"
+            PreviewCat.NEW -> "movie/now_playing"
+            PreviewCat.CONTINUE -> return@withContext emptyList<PreviewItem>()
+        }
+        val isToken = key.length > 60
+        val region = if (cat == PreviewCat.NEW) "&region=RU" else ""
+        val auth = if (isToken) "" else "&api_key=" + URLEncoder.encode(key, "UTF-8")
+        val url = "https://api.themoviedb.org/3/$path?language=ru-RU$region$auth"
+        val root = JSONObject(httpGetText(url, if (isToken) key else null))
+        val arr = root.optJSONArray("results") ?: return@withContext emptyList<PreviewItem>()
+        val out = ArrayList<PreviewItem>()
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            val back = o.optString("backdrop_path", "")
+            if (back.isBlank() || back == "null") continue
+            val title = o.optString("title", "").ifBlank { o.optString("name", "") }
+            if (title.isBlank()) continue
+            val date = o.optString("release_date", "").ifBlank { o.optString("first_air_date", "") }
+            val year = if (date.length >= 4) date.substring(0, 4) else ""
+            val rating = o.optDouble("vote_average", 0.0)
+            val meta = listOf(year, if (rating > 0) "★ " + String.format(Locale.US, "%.1f", rating) else "")
+                .filter { it.isNotBlank() }.joinToString("  ·  ")
+            out.add(PreviewItem(title, meta, "https://image.tmdb.org/t/p/w1280$back"))
+            if (out.size >= 15) break
+        }
+        out
+    }
+}
+
+fun loadContinue(prefs: SharedPreferences, pkg: String): List<PreviewItem> {
+    val raw = prefs.getString("cont_$pkg", null) ?: return emptyList()
+    return try {
+        val arr = JSONArray(raw)
+        (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            PreviewItem(o.getString("t"), o.optString("m", ""), o.getString("b"))
+        }
+    } catch (_: Exception) {
+        emptyList()
+    }
+}
+
+fun pushContinue(prefs: SharedPreferences, pkg: String, item: PreviewItem) {
+    val list = (listOf(item) + loadContinue(prefs, pkg).filter { it.backdrop != item.backdrop }).take(10)
+    val arr = JSONArray()
+    list.forEach { arr.put(JSONObject().put("t", it.title).put("m", it.meta).put("b", it.backdrop)) }
+    prefs.edit().putString("cont_$pkg", arr.toString()).apply()
+}
+
+// ---------------- свои фоновые картинки: файлы и папки
+
+val IMAGE_EXT = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp")
+
+fun isImageFile(f: File): Boolean = f.isFile && f.extension.lowercase(Locale.ROOT) in IMAGE_EXT
+
+fun listImages(path: String): List<File> = try {
+    File(path).listFiles()?.filter { isImageFile(it) }?.sortedBy { it.name.lowercase(Locale.ROOT) } ?: emptyList()
+} catch (_: Exception) {
+    emptyList()
+}
+
+fun storageRoots(context: Context): List<Pair<String, File>> {
+    val out = ArrayList<Pair<String, File>>()
+    @Suppress("DEPRECATION")
+    out.add("Память приставки" to Environment.getExternalStorageDirectory())
+    try {
+        File("/storage").listFiles()?.forEach { f ->
+            if (f.isDirectory && f.name != "emulated" && f.name != "self" && f.canRead()) {
+                out.add("Накопитель ${f.name}" to f)
+            }
+        }
+    } catch (_: Exception) { }
+    context.getExternalFilesDir("backgrounds")?.let { out.add("Папка лаунчера" to it) }
+    return out
+}
+
+fun mediaPermission(): String =
+    if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
+
+fun hasMediaPermission(context: Context): Boolean =
+    ContextCompat.checkSelfPermission(context, mediaPermission()) == PackageManager.PERMISSION_GRANTED
 
 // ---------------- недавние
 

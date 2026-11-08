@@ -2,6 +2,7 @@ package com.slimbox.pulselauncher
 
 import android.net.Uri
 import android.view.KeyEvent
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -17,24 +18,30 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
@@ -53,18 +60,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onKeyEvent
@@ -79,10 +86,15 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import coil.ImageLoader
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -96,8 +108,18 @@ val LocalSkin = compositionLocalOf { skinFor(Shell.GRAPHITE) }
 /** Читаемый цвет текста поверх заливки [c]. */
 fun onColorFor(c: Color): Color = if (c.luminance() > 0.5f) Color(0xFF0B0B0B) else Color(0xFFFFFBF2)
 
+/** Ориентировочная ширина блока навигации (dp) — чтобы верхняя панель не теряла кнопки. */
+fun navWidthEstimate(nav: NavStyle): Int = when (nav) {
+    NavStyle.UNDERLINE -> 360
+    NavStyle.BRACKETS -> 440
+    NavStyle.BLOCK -> 400
+    NavStyle.SPACED -> 440
+    NavStyle.CHUNKY -> 440
+    NavStyle.GLASS -> 400
+}
+
 /**
- * Поверхность элемента в стиле оболочки: фон, рамка, «жёсткая тень» или рамка в рамке.
+ * Поверхность элемента в стиле оболочки: фон, рамка, «жёсткая тень», кольцо и т.д.
  * [fill] — сплошная заливка (для нажатых кнопок), [opaque] — непрозрачный фон (для окон).
  */
 fun Modifier.skinSurface(
@@ -160,6 +182,32 @@ fun Modifier.skinSurface(
                     )
                 }
             }
+
+        FocusStyle.RING -> this
+            .then(
+                if (active) Modifier.shadow(22.dp, shape, ambientColor = accent, spotColor = accent) else Modifier
+            )
+            .clip(shape)
+            .background(skin.surface)
+            .then(fillMod)
+            .border(if (active) 3.dp else 1.dp, if (active) skin.text else skin.line, shape)
+
+        FocusStyle.SHADOW_LIFT -> this
+            .shadow(
+                if (active) 36.dp else 6.dp,
+                shape,
+                ambientColor = Color.Black,
+                spotColor = Color.Black
+            )
+            .clip(shape)
+            .background(if (opaque) skin.surface else skin.text.copy(alpha = if (active) 0.20f else 0.09f))
+            .then(fillMod)
+
+        FocusStyle.FRAME_THICK -> this
+            .clip(shape)
+            .background(skin.surface)
+            .then(fillMod)
+            .border(if (active) 4.dp else 1.dp, if (active) accent else skin.line, shape)
     }
 }
 
@@ -172,35 +220,56 @@ fun ThemeBackground(
     speed: Float,
     animated: Boolean,
     dim: Float,
-    gifUri: String,
+    bgSources: List<String>,
+    slideMs: Long,
     gifLoader: ImageLoader,
     weather: WeatherData?
 ) {
     Box(Modifier.fillMaxSize()) {
-        val fallbackToSkin = bgMode == BgMode.CUSTOM_GIF && gifUri.isBlank()
-        if (bgMode == BgMode.SKIN || fallbackToSkin) {
+        val customEmpty = bgMode == BgMode.CUSTOM && bgSources.isEmpty()
+        if (bgMode == BgMode.SKIN || customEmpty) {
             SkinBackdrop(skin)
         } else {
             if (bgMode == BgMode.WEATHER) {
                 WeatherBackground(weather, speed, animated)
             } else {
-                val ctx = LocalContext.current
-                // Ограничиваем размер декодирования: полноразмерный GIF душит слабый бокс
-                val request = remember(gifUri) {
-                    ImageRequest.Builder(ctx).data(Uri.parse(gifUri)).size(1280, 720).build()
-                }
-                AsyncImage(
-                    model = request,
-                    imageLoader = gifLoader,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
+                CustomBackground(bgSources, slideMs, gifLoader)
             }
             // вуаль цвета оболочки: текст читается и на картинке, и на светлых оболочках
             Box(Modifier.fillMaxSize().background(skin.bg.copy(alpha = if (skin.isLight) 0.80f else 0.42f)))
         }
         if (dim > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim)))
+    }
+}
+
+// Свои картинки: одна или целая папка с плавной сменой через заданный интервал
+@Composable
+private fun CustomBackground(sources: List<String>, intervalMs: Long, loader: ImageLoader) {
+    var idx by remember(sources) { mutableStateOf(0) }
+    LaunchedEffect(sources, intervalMs) {
+        if (sources.size > 1) {
+            while (true) {
+                delay(intervalMs)
+                idx = (idx + 1) % sources.size
+            }
+        }
+    }
+    val current = sources.getOrNull(idx)
+    val ctx = LocalContext.current
+    Crossfade(targetState = current, animationSpec = tween(1400), label = "CustomBg") { src ->
+        if (src != null) {
+            // Ограничиваем размер декодирования: полноразмерная картинка душит слабый бокс
+            val request = remember(src) {
+                ImageRequest.Builder(ctx).data(Uri.parse(src)).size(1280, 720).build()
+            }
+            AsyncImage(
+                model = request,
+                imageLoader = loader,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
     }
 }
 
@@ -210,7 +279,12 @@ private fun SkinBackdrop(skin: Skin) {
     Canvas(Modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
-        drawRect(skin.bg)
+        val top = skin.bgTop
+        if (top != null) {
+            drawRect(Brush.verticalGradient(listOf(top, skin.bgBottom ?: skin.bg)))
+        } else {
+            drawRect(skin.bg)
+        }
         when (skin.shell) {
             Shell.GRAPHITE -> {
                 // чуть светлее сверху: «свет из окна», без цветных пятен
@@ -265,6 +339,31 @@ private fun SkinBackdrop(skin: Skin) {
                 drawCircle(Color(0xFF2EC4F1), radius = w * 0.12f, center = Offset(w * 0.03f, h * 0.60f))
                 drawCircle(skin.ink, radius = w * 0.09f, center = Offset(w * 0.66f, h * 0.97f), style = Stroke(6.dp.toPx()))
             }
+            Shell.PLAYSTATION -> {
+                // мягкие широкие дуги «волн» снизу
+                val c = Offset(w * 0.2f, h * 1.25f)
+                for (k in 1..4) {
+                    drawCircle(Color.White.copy(alpha = 0.045f), radius = h * 0.45f * k, center = c, style = Stroke(2.dp.toPx()))
+                }
+            }
+            Shell.XBOX -> {
+                // диагональный световой клин слева
+                val p = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(0f, 0f)
+                    lineTo(w * 0.55f, 0f)
+                    lineTo(0f, h * 0.9f)
+                    close()
+                }
+                drawPath(p, skin.accent.copy(alpha = 0.07f))
+            }
+            Shell.TVOS -> {
+                drawCircle(
+                    brush = Brush.radialGradient(listOf(Color.White.copy(alpha = 0.07f), Color.Transparent), center = Offset(w * 0.5f, 0f), radius = w * 0.7f),
+                    radius = w * 0.7f,
+                    center = Offset(w * 0.5f, 0f)
+                )
+            }
+            Shell.METRO -> { /* чистый чёрный: плитки — единственный цвет */ }
         }
     }
 }
@@ -321,6 +420,36 @@ private fun WeatherBackground(weather: WeatherData?, speed: Float, animated: Boo
                         strokeWidth = w * 0.0015f
                     )
                 }
+            }
+        }
+    }
+}
+
+/** Превью на фоне: кадр из ленты (фильм/сериал) с затемнением под текст интерфейса. */
+@Composable
+fun PreviewBackdrop(url: String?, skin: Skin, loader: ImageLoader) {
+    val ctx = LocalContext.current
+    Crossfade(targetState = url, animationSpec = tween(900), label = "PreviewBackdrop") { u ->
+        if (u != null) {
+            val request = remember(u) { ImageRequest.Builder(ctx).data(u).size(1280, 720).build() }
+            Box(Modifier.fillMaxSize()) {
+                AsyncImage(
+                    model = request,
+                    imageLoader = loader,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.horizontalGradient(listOf(skin.bg.copy(alpha = 0.88f), skin.bg.copy(alpha = 0.10f)))
+                    )
+                )
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(0.45f to Color.Transparent, 1f to skin.bg.copy(alpha = 0.92f))
+                    )
+                )
             }
         }
     }
@@ -433,7 +562,8 @@ private fun NavButton(text: String, selected: Boolean, skin: Skin, accent: Color
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = skin.tracking.sp,
-                maxLines = 1
+                maxLines = 1,
+                softWrap = false
             )
             Spacer(Modifier.height(5.dp))
             Box(
@@ -455,7 +585,8 @@ private fun NavButton(text: String, selected: Boolean, skin: Skin, accent: Color
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = skin.tracking.sp,
-                maxLines = 1
+                maxLines = 1,
+                softWrap = false
             )
         }
 
@@ -467,14 +598,15 @@ private fun NavButton(text: String, selected: Boolean, skin: Skin, accent: Color
                 }
                 .background(if (isActive) accent else if (selected) skin.ink else skin.surface)
                 .border(2.dp, skin.ink)
-                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .padding(horizontal = 14.dp, vertical = 7.dp)
         ) {
             Text(
                 text,
                 color = if (isActive) onAcc else if (selected) skin.surface else skin.text,
-                fontSize = 15.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
-                maxLines = 1
+                maxLines = 1,
+                softWrap = false
             )
         }
 
@@ -488,7 +620,8 @@ private fun NavButton(text: String, selected: Boolean, skin: Skin, accent: Color
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Normal,
                 letterSpacing = skin.tracking.sp,
-                maxLines = 1
+                maxLines = 1,
+                softWrap = false
             )
             Spacer(Modifier.height(5.dp))
             Box(
@@ -510,14 +643,34 @@ private fun NavButton(text: String, selected: Boolean, skin: Skin, accent: Color
                     .clip(pill)
                     .background(if (isActive) accent else if (selected) skin.ink else skin.surface)
                     .border(3.dp, skin.ink, pill)
-                    .padding(horizontal = 18.dp, vertical = 8.dp)
+                    .padding(horizontal = 16.dp, vertical = 7.dp)
             ) {
                 Text(
                     text,
                     color = if (isActive) onAcc else if (selected) skin.surface else skin.text,
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.Black,
-                    maxLines = 1
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+
+        NavStyle.GLASS -> {
+            val pill = RoundedCornerShape(50)
+            Box(
+                modifier = click
+                    .clip(pill)
+                    .background(if (isActive) skin.text else if (selected) skin.text.copy(alpha = 0.22f) else Color.Transparent)
+                    .padding(horizontal = 16.dp, vertical = 7.dp)
+            ) {
+                Text(
+                    text,
+                    color = if (isActive) onColorFor(skin.text) else skin.text,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }
@@ -526,7 +679,14 @@ private fun NavButton(text: String, selected: Boolean, skin: Skin, accent: Color
 
 @Composable
 fun NavBar(skin: Skin, accent: Color, current: Screen, onHome: () -> Unit, onApps: () -> Unit, onSettings: () -> Unit) {
+    val glass = skin.nav == NavStyle.GLASS
+    val container = if (glass) {
+        Modifier.clip(RoundedCornerShape(50)).background(skin.text.copy(alpha = 0.10f)).padding(4.dp)
+    } else {
+        Modifier
+    }
     Row(
+        modifier = container,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (skin.nav == NavStyle.BLOCK || skin.nav == NavStyle.CHUNKY) 12.dp else 4.dp)
     ) {
@@ -547,6 +707,8 @@ fun AppTile(
     st: LauncherSettings,
     skin: Skin,
     tileAccent: Color,
+    pinned: Boolean = false,
+    focusRequester: FocusRequester? = null,
     onFocused: () -> Unit,
     onClick: () -> Unit,
     onLongClick: () -> Unit
@@ -554,14 +716,21 @@ fun AppTile(
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
+    // Пульт — основной ввод: реакция (превью, подсказка, звук) только на настоящий фокус.
+    // Наведение мыши лишь подсвечивает плитку.
     val isActive = isFocused || isHovered
     val longFired = remember { BooleanArray(1) }
 
-    LaunchedEffect(isActive) { if (isActive) onFocused() }
+    LaunchedEffect(isFocused) { if (isFocused) onFocused() }
 
+    val boost = when (skin.focus) {
+        FocusStyle.RING -> 1.08f
+        FocusStyle.SHADOW_LIFT -> 1.06f
+        else -> 1f
+    }
     // Плавный ease вместо пружины: без «подпрыгивания»
     val scale by animateFloatAsState(
-        targetValue = if (isActive) st.focusScale.value else 1f,
+        targetValue = if (isActive) (if (st.focusScale == FocusScale.NONE) 1f else st.focusScale.value * boost) else 1f,
         animationSpec = tween(380, easing = FastOutSlowInEasing),
         label = "TileScale"
     )
@@ -576,14 +745,20 @@ fun AppTile(
         animationSpec = tween(300, easing = FastOutSlowInEasing),
         label = "TileBar"
     )
+    val labelAlpha by animateFloatAsState(
+        targetValue = if (isActive) 1f else 0f,
+        animationSpec = tween(300),
+        label = "TileLabel"
+    )
 
     // «Как в оболочке» — форма оболочки; иначе скругление, выбранное в настройках
     val tileSkin = remember(skin, st.tileCorner) {
         if (st.tileCorner == TileCorner.AUTO) skin
         else skin.copy(shapeKind = ShapeKind.ROUND, corner = st.tileCorner.dp)
     }
-    val w = st.tileSize.widthDp.dp
-    val h = w * 9 / 16
+    val square = skin.tileKind == TileKind.SQUARE
+    val w = if (square) (st.tileSize.widthDp * 0.75f).dp else st.tileSize.widthDp.dp
+    val h = if (square) w else w * 9 / 16
     val mono = skin.focus == FocusStyle.TERMINAL && !isActive
     val tint: ColorFilter? = if (mono) ColorFilter.tint(skin.text.copy(alpha = 0.9f), BlendMode.Modulate) else null
 
@@ -620,6 +795,7 @@ fun AppTile(
                 }
                 .skinSurface(tileSkin, isActive, tileAccent)
                 .clip(tileSkin.shape())
+                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                 .hoverable(interactionSource)
                 .combinedClickable(
                     interactionSource = interactionSource,
@@ -630,12 +806,16 @@ fun AppTile(
             contentAlignment = Alignment.Center
         ) {
             val banner = app.banner
-            // слабый оттенок цвета приложения поверх плоского фона оболочки
-            Box(Modifier.fillMaxSize().background(app.dominantColor.copy(alpha = 0.18f)))
+            // плоский фон: у «Метро» — сплошной цвет приложения, у остальных слабый оттенок
+            Box(
+                Modifier.fillMaxSize().background(
+                    if (skin.colorTiles) app.dominantColor else app.dominantColor.copy(alpha = 0.18f)
+                )
+            )
             if (st.tileStyle == TileStyle.BANNER && banner != null) {
                 val ratio = banner.width.toFloat() / banner.height.toFloat()
                 // Баннер почти 16:9 — заполняем плитку; иначе вписываем целиком, ничего не обрезая
-                val fill = abs(ratio - 16f / 9f) < 0.3f
+                val fill = !square && abs(ratio - 16f / 9f) < 0.3f
                 Image(
                     bitmap = banner,
                     contentDescription = app.label,
@@ -648,11 +828,34 @@ fun AppTile(
                     bitmap = app.icon,
                     contentDescription = app.label,
                     colorFilter = tint,
-                    modifier = Modifier.size(h * 0.56f)
+                    modifier = Modifier.size(h * (if (square) 0.62f else 0.56f))
+                )
+            }
+            if (st.tileLabels && skin.labelMode == LabelMode.INSIDE) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .background(Color.Black.copy(alpha = 0.55f))
+                        .padding(horizontal = 8.dp, vertical = 5.dp)
+                ) {
+                    Text(app.label, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (pinned) {
+                // отметка «уже на главной» в списке приложений
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(tileAccent)
+                        .border(1.5.dp, Color.Black.copy(alpha = 0.6f), CircleShape)
                 )
             }
         }
-        if (st.tileLabels) {
+        if (st.tileLabels && skin.labelMode == LabelMode.BELOW) {
             Spacer(Modifier.height(if (skin.focus == FocusStyle.HARD_SHADOW) 16.dp else 9.dp))
             val labelText = when (skin.focus) {
                 FocusStyle.TERMINAL -> (if (isActive) "> " else "  ") + skin.label(app.label)
@@ -666,6 +869,18 @@ fun AppTile(
                 letterSpacing = skin.tracking.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (st.tileLabels && skin.labelMode == LabelMode.FOCUSED_ONLY) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                app.label,
+                color = skin.text,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.graphicsLayer { alpha = labelAlpha }
             )
         }
         if (underline) {
@@ -683,7 +898,7 @@ fun MiniTile(app: InstalledApp, skin: Skin, tileAccent: Color, onFocused: () -> 
     val isFocused by interactionSource.collectIsFocusedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isActive = isFocused || isHovered
-    LaunchedEffect(isActive) { if (isActive) onFocused() }
+    LaunchedEffect(isFocused) { if (isFocused) onFocused() }
     Column(modifier = Modifier.width(84.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier
@@ -724,13 +939,18 @@ fun StatusDivider(skin: Skin) {
 
 // ============================================================ кнопки и окна
 
-/** Кнопка в стиле оболочки; [selected] — отмеченная (раздел настроек), [onFocused] — реакция на фокус. */
+/**
+ * Кнопка в стиле оболочки. [selected] — отмеченная (раздел настроек), [onFocused] — реакция на фокус пульта,
+ * [autoFocus]/[focusRequester] — чтобы пульт сразу работал в открывшемся окне.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SkinButton(
     text: String,
     accent: Color,
     selected: Boolean = false,
+    autoFocus: Boolean = false,
+    focusRequester: FocusRequester? = null,
     onFocused: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
@@ -739,13 +959,21 @@ fun SkinButton(
     val isFocused by interactionSource.collectIsFocusedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isActive = isFocused || isHovered
-    if (onFocused != null) LaunchedEffect(isActive) { if (isActive) onFocused() }
+    val fr = focusRequester ?: remember { FocusRequester() }
+    if (autoFocus) {
+        LaunchedEffect(Unit) {
+            delay(60)
+            try { fr.requestFocus() } catch (_: Exception) { }
+        }
+    }
+    if (onFocused != null) LaunchedEffect(isFocused) { if (isFocused) onFocused() }
     val onAcc = onColorFor(accent)
     val fill = if (isActive) accent else if (selected) skin.text.copy(alpha = 0.14f) else null
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .skinSurface(skin, isActive, accent, cornerDp = minOf(skin.corner, 10), fill = fill)
+            .focusRequester(fr)
             .hoverable(interactionSource)
             .combinedClickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -778,15 +1006,21 @@ private fun DialogPanel(width: Int, accent: Color, content: @Composable () -> Un
     ) { content() }
 }
 
+/** Меню приложения (удержание ОК): главная, порядок, превью, сведения, удаление. */
 @Composable
-fun GedyCardOptionsModal(
+fun AppOptionsModal(
     app: InstalledApp,
     accent: Color,
+    pinned: Boolean,
+    onHome: Boolean,
+    previewLabel: String,
+    onTogglePin: () -> Unit,
     onMoveToFront: () -> Unit,
     onMoveLeft: () -> Unit,
     onMoveRight: () -> Unit,
-    onHide: () -> Unit,
+    onCyclePreview: () -> Unit,
     onDetails: () -> Unit,
+    onUninstall: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val skin = LocalSkin.current
@@ -809,7 +1043,7 @@ fun GedyCardOptionsModal(
                 }
             }
         ) {
-            DialogPanel(width = 420, accent = accent) {
+            DialogPanel(width = 440, accent = accent) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(40.dp))
                     Spacer(Modifier.width(12.dp))
@@ -823,11 +1057,19 @@ fun GedyCardOptionsModal(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                SkinButton("В начало списка", accent) { if (armed) onMoveToFront() }
-                SkinButton("Сдвинуть влево", accent) { if (armed) onMoveLeft() }
-                SkinButton("Сдвинуть вправо", accent) { if (armed) onMoveRight() }
-                SkinButton("Скрыть с главного экрана", accent) { if (armed) onHide() }
+                SkinButton(if (pinned) "Убрать с главной" else "Добавить на главную", accent, autoFocus = true) {
+                    if (armed) onTogglePin()
+                }
+                if (onHome) {
+                    SkinButton("В начало списка", accent) { if (armed) onMoveToFront() }
+                    SkinButton("Сдвинуть влево", accent) { if (armed) onMoveLeft() }
+                    SkinButton("Сдвинуть вправо", accent) { if (armed) onMoveRight() }
+                }
+                SkinButton("Превью на фоне: $previewLabel", accent) { if (armed) onCyclePreview() }
                 SkinButton("Сведения о приложении", accent) { if (armed) onDetails() }
+                if (!app.isSystemApp) {
+                    SkinButton("Удалить приложение", accent) { if (armed) onUninstall() }
+                }
                 SkinButton("Закрыть", accent, onClick = onDismiss)
             }
         }
@@ -841,7 +1083,7 @@ fun InfoDialog(title: String, text: String, accent: Color, onDismiss: () -> Unit
         DialogPanel(width = 520, accent = accent) {
             Text(title, color = skin.text, fontSize = 20.sp, fontFamily = skin.heading, fontWeight = skin.headingWeight)
             Text(text, color = skin.dim, fontSize = 14.sp)
-            SkinButton("Понятно", accent, onClick = onDismiss)
+            SkinButton("Понятно", accent, autoFocus = true, onClick = onDismiss)
         }
     }
 }
@@ -872,11 +1114,114 @@ fun TextInputDialog(title: String, initial: String, accent: Color, onConfirm: (S
     }
 }
 
+/**
+ * Выбор фона пультом: накопители → папки → картинки.
+ * Системный файловый менеджер на приставках часто не управляется пультом, поэтому свой.
+ */
+@Composable
+fun FilePickerDialog(
+    accent: Color,
+    roots: List<Pair<String, File>>,
+    onPickFile: (File) -> Unit,
+    onPickFolder: (File) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val skin = LocalSkin.current
+    var dir by remember { mutableStateOf<File?>(null) }   // null — список накопителей
+    var entries by remember { mutableStateOf<List<File>>(emptyList()) }
+    var status by remember { mutableStateOf("") }
+    val listFocus = remember { FocusRequester() }
+
+    LaunchedEffect(dir) {
+        val d = dir
+        if (d == null) {
+            entries = emptyList()
+            status = ""
+        } else {
+            val res = withContext(Dispatchers.IO) {
+                try {
+                    d.listFiles()
+                        ?.filter { !it.name.startsWith(".") && (it.isDirectory || isImageFile(it)) }
+                        ?.sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase(Locale.ROOT) }))
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            if (res == null) {
+                entries = emptyList()
+                status = "Нет доступа к папке"
+            } else {
+                entries = res
+                status = if (res.isEmpty()) "Здесь нет папок и картинок" else ""
+            }
+        }
+        // фокус на первую строку списка — пульт сразу работает
+        delay(120)
+        try { listFocus.requestFocus() } catch (_: Exception) { }
+    }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            modifier = Modifier
+                .width(640.dp)
+                .skinSurface(skin, false, accent, cornerDp = minOf(skin.corner, 18), opaque = true)
+                .padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("Выбор фона", color = skin.text, fontSize = 20.sp, fontFamily = skin.heading, fontWeight = skin.headingWeight)
+            Text(
+                dir?.absolutePath ?: "Выберите накопитель",
+                color = skin.faint,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            val d = dir
+            if (d != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.weight(1f)) { SkinButton("Эта папка — слайдшоу", accent) { onPickFolder(d) } }
+                    Box(Modifier.weight(1f)) {
+                        SkinButton("Вверх", accent) {
+                            val parent = d.parentFile
+                            // выше корня накопителя — возвращаемся к списку накопителей
+                            dir = if (parent != null && roots.none { it.second == d }) parent else null
+                        }
+                    }
+                }
+            }
+            if (status.isNotEmpty()) Text(status, color = skin.faint, fontSize = 13.sp)
+            LazyColumn(
+                modifier = Modifier.heightIn(max = 300.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(vertical = 4.dp)
+            ) {
+                if (d == null) {
+                    itemsIndexed(roots) { i, r ->
+                        SkinButton(r.first, accent, focusRequester = if (i == 0) listFocus else null) { dir = r.second }
+                    }
+                } else {
+                    itemsIndexed(entries) { i, f ->
+                        SkinButton(
+                            if (f.isDirectory) "[папка]  ${f.name}" else f.name,
+                            accent,
+                            focusRequester = if (i == 0) listFocus else null
+                        ) {
+                            if (f.isDirectory) dir = f else onPickFile(f)
+                        }
+                    }
+                }
+            }
+            SkinButton("Закрыть", accent, onClick = onDismiss)
+        }
+    }
+}
+
 // ============================================================ экран настроек
 
 enum class SettingsCategory(val title: String) {
     THEME("Оболочка и фон"),
     TILES("Плитки"),
+    PREVIEW("Превью на фоне"),
     WEATHER("Погода"),
     INTERFACE("Интерфейс"),
     METRICS("Показатели"),
@@ -888,19 +1233,30 @@ enum class SettingsCategory(val title: String) {
 @Composable
 private fun ShellPreview(shell: Shell, selected: Boolean, accent: Color, onClick: () -> Unit) {
     val s = remember(shell) { skinFor(shell) }
+    val cur = LocalSkin.current
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isActive = isFocused || isHovered
     val shape = RoundedCornerShape(10.dp)
+    val top = s.bgTop
+    val bgMod = if (top != null) {
+        Modifier.background(Brush.verticalGradient(listOf(top, s.bgBottom ?: s.bg)), shape)
+    } else {
+        Modifier.background(s.bg, shape)
+    }
     Column(modifier = Modifier.width(150.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(92.dp)
                 .clip(shape)
-                .background(s.bg)
-                .border(if (isActive) 3.dp else if (selected) 2.dp else 1.dp, if (isActive) accent else if (selected) s.accent else Color.Gray.copy(alpha = 0.5f), shape)
+                .then(bgMod)
+                .border(
+                    if (isActive) 3.dp else if (selected) 2.dp else 1.dp,
+                    if (isActive) accent else if (selected) s.accent else Color.Gray.copy(alpha = 0.5f),
+                    shape
+                )
                 .hoverable(interactionSource)
                 .combinedClickable(interactionSource = interactionSource, indication = null, onClick = onClick)
                 .padding(10.dp)
@@ -909,13 +1265,17 @@ private fun ShellPreview(shell: Shell, selected: Boolean, accent: Color, onClick
                 Text("20:45", color = s.text, fontSize = 18.sp, fontFamily = s.heading, fontWeight = s.clockWeight)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val tileShape = s.shape(minOf(s.corner, 6))
                     for (i in 0 until 3) {
                         Box(
                             Modifier
-                                .size(width = 32.dp, height = 20.dp)
-                                .clip(s.shape(minOf(s.corner, 6)))
+                                .size(
+                                    width = if (s.tileKind == TileKind.SQUARE) 20.dp else 32.dp,
+                                    height = 20.dp
+                                )
+                                .clip(tileShape)
                                 .background(if (i == 0) s.accent else s.surface)
-                                .border(1.dp, if (s.focus == FocusStyle.HARD_SHADOW) s.ink else s.line, s.shape(minOf(s.corner, 6)))
+                                .border(1.dp, if (s.focus == FocusStyle.HARD_SHADOW) s.ink else s.line, tileShape)
                         )
                     }
                 }
@@ -924,7 +1284,7 @@ private fun ShellPreview(shell: Shell, selected: Boolean, accent: Color, onClick
         Spacer(Modifier.height(6.dp))
         Text(
             shell.label,
-            color = if (isActive || selected) LocalSkin.current.text else LocalSkin.current.dim,
+            color = if (isActive || selected) cur.text else cur.dim,
             fontSize = 13.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
             textAlign = TextAlign.Center,
@@ -996,13 +1356,17 @@ fun SettingsScreen(
     st: LauncherSettings,
     accent: Color,
     cityName: String,
+    bgSummary: String,
     pxWidth: Int,
     pxHeight: Int,
     designWidthDp: Int,
     tempNow: String?,
     isDefaultHome: Boolean,
     cleaning: Boolean,
-    onPickGif: () -> Unit,
+    firstFocus: FocusRequester,
+    onPickBackground: () -> Unit,
+    onClearBackground: () -> Unit,
+    onEditTmdbKey: () -> Unit,
     onPickCity: () -> Unit,
     onRefreshWeather: () -> Unit,
     onSetHome: () -> Unit,
@@ -1016,9 +1380,18 @@ fun SettingsScreen(
     var confirmReset by remember { mutableStateOf(false) }
 
     Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-        Column(Modifier.width(240.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SettingsCategory.entries.forEach { c ->
-                SkinButton(c.title, accent, selected = c == cat, onFocused = { cat = c; confirmReset = false }) {
+        Column(
+            Modifier.width(250.dp).verticalScroll(rememberScrollState()).padding(vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            SettingsCategory.entries.forEachIndexed { i, c ->
+                SkinButton(
+                    c.title,
+                    accent,
+                    selected = c == cat,
+                    focusRequester = if (i == 0) firstFocus else null,
+                    onFocused = { cat = c; confirmReset = false }
+                ) {
                     cat = c
                     confirmReset = false
                 }
@@ -1030,7 +1403,7 @@ fun SettingsScreen(
         ) {
             when (cat) {
                 SettingsCategory.THEME -> {
-                    InfoLine("Оболочка меняет весь вид: цвета, шрифты, формы, рамки и навигацию")
+                    InfoLine("Оболочка меняет весь вид: цвета, шрифты, формы плиток, рамки и навигацию")
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -1042,29 +1415,54 @@ fun SettingsScreen(
                     SettingRow("Фон", st.bgMode.label, accent, hint = "«По погоде» — небо и осадки как за окном") {
                         st.update { bgMode = bgMode.next() }
                     }
+                    SettingRow(
+                        "Свои картинки",
+                        bgSummary,
+                        accent,
+                        hint = "Одна картинка или целая папка — выбор пультом"
+                    ) { onPickBackground() }
+                    SettingRow("Смена картинок", st.slideInterval.label, accent, hint = "Если выбрана папка") {
+                        st.update { slideInterval = slideInterval.next() }
+                    }
+                    SettingRow("Порядок картинок", if (st.slideShuffle) "Случайно" else "По порядку", accent) {
+                        st.update { slideShuffle = !slideShuffle }
+                    }
+                    SettingRow("Убрать свои картинки", "Очистить", accent) { onClearBackground() }
                     SettingRow("Анимации (погода, осадки)", onOff(st.animations), accent, on = st.animations) {
                         st.update { animations = !animations }
                     }
                     SettingRow("Скорость анимаций", st.animSpeed.label, accent) { st.update { animSpeed = animSpeed.next() } }
                     SettingRow("Затемнение фона", st.dim.label, accent) { st.update { dim = dim.next() } }
-                    SettingRow(
-                        "Свой GIF-фон",
-                        if (st.gifUri.isBlank()) "Выбрать" else "Заменить",
-                        accent,
-                        hint = "Без файлового менеджера: папка Android/data/com.slimbox.pulselauncher/files/backgrounds"
-                    ) { onPickGif() }
                 }
                 SettingsCategory.TILES -> {
                     SettingRow("Размер плиток", st.tileSize.label, accent) { st.update { tileSize = tileSize.next() } }
                     SettingRow("Стиль плиток", st.tileStyle.label, accent, hint = "Баннеры — картинка приложения; иконки — крупный значок") {
                         st.update { tileStyle = tileStyle.next() }
                     }
-                    SettingRow("Подписи под плитками", onOff(st.tileLabels), accent, on = st.tileLabels) {
+                    SettingRow("Подписи на плитках", onOff(st.tileLabels), accent, on = st.tileLabels) {
                         st.update { tileLabels = !tileLabels }
                     }
                     SettingRow("Углы плиток", st.tileCorner.label, accent) { st.update { tileCorner = tileCorner.next() } }
                     SettingRow("Увеличение при фокусе", st.focusScale.label, accent) { st.update { focusScale = focusScale.next() } }
                     SettingRow("Цвет выделения", st.accent.label, accent) { st.update { this.accent = this.accent.next() } }
+                }
+                SettingsCategory.PREVIEW -> {
+                    InfoLine("При выборе приложения на фоне показываются кадры из ленты. Меню выбора ленты — удержание ОК на приложении")
+                    SettingRow("Превью на фоне", onOff(st.previewEnabled), accent, on = st.previewEnabled) {
+                        st.update { previewEnabled = !previewEnabled }
+                    }
+                    SettingRow("Лента для видео-приложений", st.previewDefault.label, accent, hint = "Для остальных приложений превью выключено, пока не включите его в меню") {
+                        st.update { previewDefault = previewDefault.next() }
+                    }
+                    SettingRow(
+                        "Ключ TMDB",
+                        if (st.tmdbKey.isBlank()) "Не задан" else "Задан",
+                        accent,
+                        on = if (st.tmdbKey.isBlank()) null else true,
+                        hint = "Бесплатный: themoviedb.org → Настройки → API. Нужен для лент «Сейчас смотрят», «Популярное», «Новинки»"
+                    ) { onEditTmdbKey() }
+                    InfoLine("«Недосмотренное» работает без ключа: запоминает, что показывали при запуске приложения")
+                    InfoLine("Данные и изображения — TMDB. Лаунчер не связан с TMDB и не подтверждён им")
                 }
                 SettingsCategory.WEATHER -> {
                     SettingRow("Виджет погоды", onOff(st.weatherShow), accent, on = st.weatherShow) {
