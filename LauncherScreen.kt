@@ -531,7 +531,7 @@ fun LauncherScreen(homeTick: Int) {
                                 Text(
                                     skin.label("Недавние"),
                                     color = skin.faint,
-                                    fontSize = 12.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = skin.tracking.sp,
                                     modifier = Modifier.padding(horizontal = SIDE)
@@ -583,7 +583,7 @@ fun LauncherScreen(homeTick: Int) {
                                     Text(
                                         skin.label(if (current?.isSystemApp == true) "Системное приложение" else "Приложение"),
                                         color = accent,
-                                        fontSize = 12.sp,
+                                        fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = skin.tracking.sp
                                     )
@@ -603,7 +603,7 @@ fun LauncherScreen(homeTick: Int) {
                                             skin.label(previewCat.label) + "  ·  " + shown.title +
                                                 (if (shown.meta.isNotBlank()) "  ·  " + shown.meta else ""),
                                             color = skin.dim,
-                                            fontSize = 14.sp,
+                                            fontSize = 16.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -611,7 +611,7 @@ fun LauncherScreen(homeTick: Int) {
                                         Text(
                                             "ОК — запуск  ·  удерживайте ОК (или MENU) — меню приложения",
                                             color = skin.faint,
-                                            fontSize = 13.sp
+                                            fontSize = 15.sp
                                         )
                                     }
                                 }
@@ -706,9 +706,9 @@ fun LauncherScreen(homeTick: Int) {
                                 )
                                 if (settings.showHint) {
                                     Text(
-                                        "Удерживайте ОК на приложении — меню. Точка на плитке: приложение уже на главной",
+                                        "Удерживайте ОК на приложении — меню. Галочка на плитке: приложение уже на главной",
                                         color = skin.faint,
-                                        fontSize = 13.sp
+                                        fontSize = 15.sp
                                     )
                                 }
                             }

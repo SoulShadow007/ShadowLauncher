@@ -26,6 +26,7 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -72,6 +73,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onKeyEvent
@@ -110,12 +113,12 @@ fun onColorFor(c: Color): Color = if (c.luminance() > 0.5f) Color(0xFF0B0B0B) el
 
 /** Ориентировочная ширина блока навигации (dp) — чтобы верхняя панель не теряла кнопки. */
 fun navWidthEstimate(nav: NavStyle): Int = when (nav) {
-    NavStyle.UNDERLINE -> 360
-    NavStyle.BRACKETS -> 440
-    NavStyle.BLOCK -> 400
-    NavStyle.SPACED -> 440
-    NavStyle.CHUNKY -> 440
-    NavStyle.GLASS -> 400
+    NavStyle.UNDERLINE -> 380
+    NavStyle.BRACKETS -> 470
+    NavStyle.BLOCK -> 420
+    NavStyle.SPACED -> 460
+    NavStyle.CHUNKY -> 460
+    NavStyle.GLASS -> 420
 }
 
 /**
@@ -200,7 +203,8 @@ fun Modifier.skinSurface(
                 spotColor = Color.Black
             )
             .clip(shape)
-            .background(if (opaque) skin.surface else skin.text.copy(alpha = if (active) 0.20f else 0.09f))
+            // фон непрозрачный: сквозь полупрозрачный фон просвечивала тень прямоугольником
+            .background(if (opaque) skin.surface else lerp(skin.surface, skin.text, if (active) 0.16f else 0.05f))
             .then(fillMod)
 
         FocusStyle.FRAME_THICK -> this
@@ -521,7 +525,7 @@ fun ClockBlock(timeStr: String, dateStr: String, greeting: String, skin: Skin, a
             Text(
                 skin.label(if (skin.prompt) "> $greeting" else greeting),
                 color = accent,
-                fontSize = 13.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = skin.tracking.sp,
                 maxLines = 1
@@ -535,7 +539,7 @@ fun ClockBlock(timeStr: String, dateStr: String, greeting: String, skin: Skin, a
             fontWeight = skin.clockWeight,
             maxLines = 1
         )
-        Text(skin.label(dateStr), color = skin.dim, fontSize = 14.sp, letterSpacing = skin.tracking.sp, maxLines = 1)
+        Text(skin.label(dateStr), color = skin.dim, fontSize = 16.sp, letterSpacing = skin.tracking.sp, maxLines = 1)
     }
 }
 
@@ -611,7 +615,8 @@ private fun NavButton(text: String, selected: Boolean, skin: Skin, accent: Color
         }
 
         NavStyle.SPACED -> Column(
-            modifier = click.padding(horizontal = 12.dp, vertical = 6.dp),
+            // ширина по тексту: иначе линия-подчёркивание занимает всё место и выталкивает соседние кнопки
+            modifier = click.padding(horizontal = 12.dp, vertical = 6.dp).width(IntrinsicSize.Max),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -735,8 +740,8 @@ fun AppTile(
         label = "TileScale"
     )
     val underline = skin.focus == FocusStyle.UNDERLINE
-    val dimAlpha by animateFloatAsState(
-        targetValue = if (underline && !isActive) 0.62f else 1f,
+    val dimOverlay by animateFloatAsState(
+        targetValue = if (underline && !isActive) 0.40f else 0f,
         animationSpec = tween(300),
         label = "TileDim"
     )
@@ -766,7 +771,7 @@ fun AppTile(
         modifier = Modifier
             .width(w)
             // всё читается в слое, а не при композиции — без перекомпоновки на каждом кадре
-            .graphicsLayer { scaleX = scale; scaleY = scale; alpha = dimAlpha },
+            .graphicsLayer { scaleX = scale; scaleY = scale },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
@@ -793,7 +798,7 @@ fun AppTile(
                         else -> false
                     }
                 }
-                .skinSurface(tileSkin, isActive, tileAccent)
+                .skinSurface(tileSkin, if (underline) false else isActive, tileAccent)
                 .clip(tileSkin.shape())
                 .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                 .hoverable(interactionSource)
@@ -806,22 +811,28 @@ fun AppTile(
             contentAlignment = Alignment.Center
         ) {
             val banner = app.banner
-            // плоский фон: у «Метро» — сплошной цвет приложения, у остальных слабый оттенок
+            val showBanner = st.tileStyle == TileStyle.BANNER && banner != null
+            // непрозрачная основа: обои не просвечивают сквозь плитку
+            Box(Modifier.fillMaxSize().background(skin.surface))
             Box(
                 Modifier.fillMaxSize().background(
-                    if (skin.colorTiles) app.dominantColor else app.dominantColor.copy(alpha = 0.18f)
+                    when {
+                        skin.colorTiles -> app.dominantColor
+                        showBanner -> app.bannerBg
+                        else -> app.dominantColor.copy(alpha = 0.12f)
+                    }
                 )
             )
-            if (st.tileStyle == TileStyle.BANNER && banner != null) {
+            if (showBanner && banner != null) {
                 val ratio = banner.width.toFloat() / banner.height.toFloat()
-                // Баннер почти 16:9 — заполняем плитку; иначе вписываем целиком, ничего не обрезая
-                val fill = !square && abs(ratio - 16f / 9f) < 0.3f
+                // Баннер почти 16:9 — заполняем плитку; иначе вписываем целиком на подложке его цвета
+                val fill = !square && abs(ratio - 16f / 9f) < 0.12f
                 Image(
                     bitmap = banner,
                     contentDescription = app.label,
                     contentScale = if (fill) ContentScale.Crop else ContentScale.Fit,
                     colorFilter = tint,
-                    modifier = if (fill) Modifier.fillMaxSize() else Modifier.fillMaxSize().padding(8.dp)
+                    modifier = Modifier.fillMaxSize()
                 )
             } else {
                 Image(
@@ -831,6 +842,9 @@ fun AppTile(
                     modifier = Modifier.size(h * (if (square) 0.62f else 0.56f))
                 )
             }
+            if (dimOverlay > 0f) {
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = dimOverlay }.background(Color.Black))
+            }
             if (st.tileLabels && skin.labelMode == LabelMode.INSIDE) {
                 Box(
                     modifier = Modifier
@@ -839,20 +853,23 @@ fun AppTile(
                         .background(Color.Black.copy(alpha = 0.55f))
                         .padding(horizontal = 8.dp, vertical = 5.dp)
                 ) {
-                    Text(app.label, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(app.label, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (pinned) {
-                // отметка «уже на главной» в списке приложений
-                Box(
+                // галочка: приложение уже добавлено на главную
+                Canvas(
                     Modifier
                         .align(Alignment.TopEnd)
-                        .padding(8.dp)
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(tileAccent)
-                        .border(1.5.dp, Color.Black.copy(alpha = 0.6f), CircleShape)
-                )
+                        .padding(7.dp)
+                        .size(20.dp)
+                ) {
+                    drawCircle(tileAccent)
+                    val c = onColorFor(tileAccent)
+                    val sw = 2.2.dp.toPx()
+                    drawLine(c, Offset(size.width * 0.27f, size.height * 0.52f), Offset(size.width * 0.44f, size.height * 0.69f), strokeWidth = sw, cap = StrokeCap.Round)
+                    drawLine(c, Offset(size.width * 0.44f, size.height * 0.69f), Offset(size.width * 0.75f, size.height * 0.33f), strokeWidth = sw, cap = StrokeCap.Round)
+                }
             }
         }
         if (st.tileLabels && skin.labelMode == LabelMode.BELOW) {
@@ -864,7 +881,7 @@ fun AppTile(
             Text(
                 labelText,
                 color = if (isActive) skin.text else skin.dim,
-                fontSize = if (skin.upperLabels) 12.sp else 14.sp,
+                fontSize = if (skin.upperLabels) 14.sp else 16.sp,
                 fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
                 letterSpacing = skin.tracking.sp,
                 maxLines = 1,
@@ -876,7 +893,7 @@ fun AppTile(
             Text(
                 app.label,
                 color = skin.text,
-                fontSize = 14.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -914,7 +931,7 @@ fun MiniTile(app: InstalledApp, skin: Skin, tileAccent: Color, onFocused: () -> 
         Text(
             app.label,
             color = if (isActive) skin.text else skin.dim,
-            fontSize = 12.sp,
+            fontSize = 14.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -926,9 +943,9 @@ fun MiniTile(app: InstalledApp, skin: Skin, tileAccent: Color, onFocused: () -> 
 @Composable
 fun StatusItem(label: String, value: String, skin: Skin) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(skin.label(label), color = skin.faint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = skin.tracking.sp)
+        Text(skin.label(label), color = skin.faint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = skin.tracking.sp)
         Spacer(Modifier.width(8.dp))
-        Text(value, color = skin.text, fontSize = 13.sp, maxLines = 1)
+        Text(value, color = skin.text, fontSize = 15.sp, maxLines = 1)
     }
 }
 
@@ -1344,7 +1361,7 @@ private fun InfoLine(text: String) {
     Text(
         text,
         color = LocalSkin.current.faint,
-        fontSize = 12.sp,
+        fontSize = 14.sp,
         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
     )
 }
