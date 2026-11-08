@@ -51,7 +51,7 @@ import androidx.core.content.ContextCompat
 import java.util.Collections
 import java.util.Locale
 
-const val APP_VERSION = "2.4.0"
+const val APP_VERSION = "2.4.1"
 
 // ============================================================ настройки
 
@@ -408,7 +408,8 @@ data class InstalledApp(
     val banner: ImageBitmap?,
     val dominantColor: Color,
     val isSystemApp: Boolean,
-    val isMedia: Boolean
+    val isMedia: Boolean,
+    val bannerBg: Color
 )
 
 /** Приложения, которые по умолчанию идут первыми (если порядок ещё не сохранён). */
@@ -453,7 +454,8 @@ suspend fun scanDeviceApps(context: Context, fallbackAccent: Color): List<Instal
                 val isSys = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
                 val isMedia = pkg in mediaPackages ||
                     (Build.VERSION.SDK_INT >= 26 && appInfo.category == ApplicationInfo.CATEGORY_VIDEO)
-                list.add(InstalledApp(label, pkg, icon.asImageBitmap(), banner?.asImageBitmap(), color, isSys, isMedia))
+                val bannerBg = if (banner != null) edgeColor(banner, color) else color
+                list.add(InstalledApp(label, pkg, icon.asImageBitmap(), banner?.asImageBitmap(), color, isSys, isMedia, bannerBg))
             } catch (_: Exception) {
                 // пропускаем «битое» приложение
             }
@@ -477,6 +479,27 @@ fun renderDrawable(d: Drawable, maxW: Int, maxH: Int): Bitmap? {
     } catch (_: Exception) {
         null
     }
+}
+
+/** Цвет по краям баннера: им заливаем поля, если баннер не 16:9 — без «коробки в коробке». */
+fun edgeColor(bmp: Bitmap, fallback: Color): Color = try {
+    val pts = listOf(
+        1 to 1, bmp.width - 2 to 1, 1 to bmp.height - 2, bmp.width - 2 to bmp.height - 2
+    )
+    var a = 0
+    var r = 0
+    var g = 0
+    var b = 0
+    pts.forEach { (x, y) ->
+        val p = bmp.getPixel(x.coerceIn(0, bmp.width - 1), y.coerceIn(0, bmp.height - 1))
+        a += p ushr 24
+        r += (p shr 16) and 0xFF
+        g += (p shr 8) and 0xFF
+        b += p and 0xFF
+    }
+    if (a / 4 < 200) fallback else Color(r / 4, g / 4, b / 4)
+} catch (_: Exception) {
+    fallback
 }
 
 fun pickVibrantColor(bmp: Bitmap, fallback: Color): Color {
