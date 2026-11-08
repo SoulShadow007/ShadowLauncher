@@ -417,6 +417,7 @@ fun WeatherWidget(
     fahrenheit: Boolean,
     animated: Boolean,
     speed: Float,
+    compact: Boolean = false,
     onClick: () -> Unit
 ) {
     val skin = LocalSkin.current
@@ -428,7 +429,7 @@ fun WeatherWidget(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .width(240.dp)
+            .width(if (compact) 150.dp else 240.dp)
             .skinSurface(skin, isActive, accent, cornerDp = minOf(skin.corner, 14))
             .hoverable(interactionSource)
             .combinedClickable(interactionSource = interactionSource, indication = null, onClick = onClick)
@@ -452,8 +453,10 @@ fun WeatherWidget(
                     fontFamily = skin.heading,
                     fontWeight = skin.headingWeight
                 )
-                Text(weatherText(weather.code), color = skin.dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(weather.city, color = skin.faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!compact) {
+                    Text(weatherText(weather.code), color = skin.dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(weather.city, color = skin.faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         } else {
             Column(modifier = Modifier.weight(1f)) {

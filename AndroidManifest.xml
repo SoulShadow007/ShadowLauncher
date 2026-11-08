@@ -6,6 +6,11 @@
         tools:ignore="QueryAllPackagesPermission" />
     <!-- Погода (Open-Meteo) -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Выбор своих фоновых картинок и папок со слайдшоу -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <!-- Удаление приложений из меню (удержание ОК) -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- Показатель «Сеть»: тип подключения и скорость Wi‑Fi -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
