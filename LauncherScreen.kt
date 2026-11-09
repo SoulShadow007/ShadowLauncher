@@ -53,6 +53,9 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -118,13 +121,6 @@ fun LauncherScreen(homeTick: Int) {
     // Главная: только то, что пользователь добавил сам (по умолчанию пусто)
     var pinned by remember { mutableStateOf(loadPinned(prefs)) }
 
-    // Превью на фоне
-    val appPreview = remember { mutableStateMapOf<String, String>().apply { putAll(loadAppPreview(prefs)) } }
-    val feeds = remember { mutableStateMapOf<PreviewCat, List<PreviewItem>>() }
-    var previewApp by remember { mutableStateOf<InstalledApp?>(null) }
-    var pvIndex by remember { mutableIntStateOf(0) }
-    var continueTick by remember { mutableIntStateOf(0) }
-
     // Свои фоновые картинки
     var bgSources by remember { mutableStateOf<List<String>>(emptyList()) }
     var showPicker by remember { mutableStateOf(false) }
@@ -147,7 +143,6 @@ fun LauncherScreen(homeTick: Int) {
     var showWeather by remember { mutableStateOf(false) }
     var showCityPicker by remember { mutableStateOf(false) }
     var showNameDialog by remember { mutableStateOf(false) }
-    var showTmdbDialog by remember { mutableStateOf(false) }
     var showHomeHint by remember { mutableStateOf(false) }
 
     // ---------------- масштаб интерфейса («разрешение»)
@@ -169,29 +164,6 @@ fun LauncherScreen(homeTick: Int) {
     val pinnedApps = remember(pinned, allApps) { pinned.mapNotNull { p -> allApps.find { it.packageName == p } } }
     val recentApps = remember(recents, allApps) { recents.mapNotNull { p -> allApps.find { it.packageName == p } } }
 
-    // какая лента показывается для выбранного приложения
-    fun previewCatFor(app: InstalledApp?): PreviewCat? {
-        if (!settings.previewEnabled || app == null) return null
-        return when (val mode = appPreview[app.packageName]) {
-            "OFF" -> null
-            null -> if (app.isMedia) settings.previewDefault else null
-            else -> PreviewCat.entries.firstOrNull { it.name == mode }
-        }
-    }
-
-    val pa = previewApp
-    val previewCat = previewCatFor(pa)
-    val continueItems = remember(pa?.packageName, previewCat, continueTick) {
-        if (previewCat == PreviewCat.CONTINUE && pa != null) loadContinue(prefs, pa.packageName) else emptyList()
-    }
-    val previewItems: List<PreviewItem> = when {
-        previewCat == null -> emptyList()
-        previewCat == PreviewCat.CONTINUE -> continueItems
-        else -> feeds[previewCat] ?: emptyList()
-    }
-    val shownItem: PreviewItem? = previewItems.getOrNull(pvIndex)
-    val previewVisible = (activeScreen == Screen.HOME || activeScreen == Screen.ALL_APPS) && shownItem != null
-
     // ---------------- действия
     fun savePinnedList(list: List<String>) {
         pinned = list
@@ -204,12 +176,6 @@ fun LauncherScreen(homeTick: Int) {
 
     fun launchApp(app: InstalledApp) {
         recents = pushRecent(prefs, app.packageName)
-        // запоминаем, что показывали в момент запуска — из этого собирается «Недосмотренное»
-        val shown = shownItem
-        if (shown != null && previewApp?.packageName == app.packageName) {
-            pushContinue(prefs, app.packageName, shown)
-            continueTick++
-        }
         launchPackage(context, app.packageName)
     }
 
@@ -252,7 +218,6 @@ fun LauncherScreen(homeTick: Int) {
             showWeather = false
             showCityPicker = false
             showNameDialog = false
-            showTmdbDialog = false
             showHomeHint = false
             showPicker = false
         }
@@ -296,13 +261,32 @@ fun LauncherScreen(homeTick: Int) {
         }
     }
 
+    // Лаунчер на экране или нет. Пока открыто другое приложение, лаунчер приостановлен:
+    // время простоя не считаем и после возврата начинаем отсчёт заново
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var resumed by remember { mutableStateOf(true) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    lastInteraction[0] = System.currentTimeMillis()
+                    resumed = true
+                }
+                Lifecycle.Event.ON_PAUSE -> resumed = false
+                else -> { }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     // Заставка при бездействии (только пока лаунчер на экране)
-    LaunchedEffect(settings.idle, activeScreen) {
-        if (settings.idle == IdleMode.OFF || activeScreen == Screen.ZEN) return@LaunchedEffect
+    LaunchedEffect(settings.idle, activeScreen, resumed) {
+        if (settings.idle == IdleMode.OFF || activeScreen == Screen.ZEN || !resumed) return@LaunchedEffect
         while (true) {
             delay(10_000L)
             val noDialogs = menuTargetApp == null && !showWeather && !showCityPicker &&
-                !showNameDialog && !showTmdbDialog && !showHomeHint && !showPicker
+                !showNameDialog && !showHomeHint && !showPicker
             val idleMs = System.currentTimeMillis() - lastInteraction[0]
             if (noDialogs && idleMs > settings.idle.minutes * 60_000L) {
                 activeScreen = Screen.ZEN
@@ -366,35 +350,6 @@ fun LauncherScreen(homeTick: Int) {
         }
     }
 
-    // Превью: небольшая задержка, чтобы не мигало при быстром перемещении по плиткам
-    LaunchedEffect(focusedApp) {
-        delay(450)
-        previewApp = focusedApp
-    }
-    LaunchedEffect(settings.tmdbKey) { feeds.clear() }
-    LaunchedEffect(previewCat, settings.tmdbKey) {
-        val c = previewCat
-        if (c != null && c != PreviewCat.CONTINUE && settings.tmdbKey.isNotBlank() && feeds[c] == null) {
-            try {
-                feeds[c] = TmdbRepo.fetch(c, settings.tmdbKey.trim())
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // нет сети или неверный ключ — просто остаёмся без превью
-            }
-        }
-    }
-    // кадры сменяются медленно, с плавным переходом
-    LaunchedEffect(pa?.packageName, previewCat, previewItems.size) {
-        pvIndex = 0
-        if (previewItems.size > 1) {
-            while (true) {
-                delay(9000)
-                pvIndex = (pvIndex + 1) % previewItems.size
-            }
-        }
-    }
-
     BackHandler(enabled = true) {
         if (activeScreen != Screen.HOME) activeScreen = Screen.HOME
     }
@@ -439,10 +394,11 @@ fun LauncherScreen(homeTick: Int) {
                 dim = settings.dim.alpha,
                 bgSources = bgSources,
                 slideMs = settings.slideInterval.seconds * 1000L,
+                targetW = pxW,
+                targetH = pxH,
                 gifLoader = gifImageLoader,
                 weather = weather
             )
-            PreviewBackdrop(if (previewVisible) shownItem?.backdrop else null, skin, gifImageLoader)
 
             if (activeScreen == Screen.ZEN) {
                 ZenScreen(timeStr, dateStr, weatherLine, accent) { activeScreen = Screen.HOME }
@@ -597,17 +553,7 @@ fun LauncherScreen(homeTick: Int) {
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    val shown = shownItem
-                                    if (previewVisible && shown != null && previewCat != null) {
-                                        Text(
-                                            skin.label(previewCat.label) + "  ·  " + shown.title +
-                                                (if (shown.meta.isNotBlank()) "  ·  " + shown.meta else ""),
-                                            color = skin.dim,
-                                            fontSize = 16.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    } else if (settings.showHint && !grid2) {
+                                    if (settings.showHint && !grid2) {
                                         Text(
                                             "ОК — запуск  ·  удерживайте ОК (или MENU) — меню приложения",
                                             color = skin.faint,
@@ -718,9 +664,9 @@ fun LauncherScreen(homeTick: Int) {
                                     else settings.tileSize.widthDp.toFloat()) + 22f).dp
                                 ),
                                 modifier = Modifier.fillMaxWidth().weight(1f),
-                                contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 24.dp, bottom = 24.dp),
+                                contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 40.dp, bottom = 40.dp),
                                 horizontalArrangement = Arrangement.spacedBy(22.dp),
-                                verticalArrangement = Arrangement.spacedBy(26.dp)
+                                verticalArrangement = Arrangement.spacedBy(30.dp)
                             ) {
                                 gridItems(allApps, key = { it.packageName }) { app ->
                                     AppTile(
@@ -760,7 +706,6 @@ fun LauncherScreen(homeTick: Int) {
                                         if (bgMode == BgMode.CUSTOM) bgMode = BgMode.SKIN
                                     }
                                 },
-                                onEditTmdbKey = { showTmdbDialog = true },
                                 onPickCity = { showCityPicker = true },
                                 onRefreshWeather = { weatherTick++ },
                                 onSetHome = {
@@ -787,7 +732,6 @@ fun LauncherScreen(homeTick: Int) {
                     accent = resolveAccent(settings.accent, skin, app.dominantColor),
                     pinned = isPinned,
                     onHome = menuFromHome && isPinned,
-                    previewLabel = previewModeLabel(appPreview[app.packageName]),
                     onTogglePin = {
                         togglePin(app.packageName)
                         if (focusedApp?.packageName == app.packageName) focusedApp = null
@@ -800,11 +744,6 @@ fun LauncherScreen(homeTick: Int) {
                     // Сдвиг не закрывает окно — можно нажимать несколько раз подряд
                     onMoveLeft = { savePinnedList(moveInOrder(pinned, emptySet(), app.packageName, -1)) },
                     onMoveRight = { savePinnedList(moveInOrder(pinned, emptySet(), app.packageName, 1)) },
-                    onCyclePreview = {
-                        val next = nextPreviewMode(appPreview[app.packageName])
-                        if (next == null) appPreview.remove(app.packageName) else appPreview[app.packageName] = next
-                        saveAppPreview(prefs, appPreview.toMap())
-                    },
                     onDetails = {
                         openAppDetails(context, app.packageName)
                         menuTargetApp = null
@@ -880,19 +819,6 @@ fun LauncherScreen(homeTick: Int) {
                         showNameDialog = false
                     },
                     onDismiss = { showNameDialog = false }
-                )
-            }
-
-            if (showTmdbDialog) {
-                TextInputDialog(
-                    title = "Ключ TMDB (API v3 или токен v4)",
-                    initial = settings.tmdbKey,
-                    accent = accent,
-                    onConfirm = { key ->
-                        settings.update { tmdbKey = key }
-                        showTmdbDialog = false
-                    },
-                    onDismiss = { showTmdbDialog = false }
                 )
             }
 
