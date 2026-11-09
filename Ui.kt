@@ -38,6 +38,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -66,6 +69,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -81,11 +85,14 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -93,6 +100,7 @@ import androidx.compose.ui.window.DialogProperties
 import coil.ImageLoader
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import coil.size.Scale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -226,6 +234,8 @@ fun ThemeBackground(
     dim: Float,
     bgSources: List<String>,
     slideMs: Long,
+    targetW: Int,
+    targetH: Int,
     gifLoader: ImageLoader,
     weather: WeatherData?
 ) {
@@ -237,7 +247,7 @@ fun ThemeBackground(
             if (bgMode == BgMode.WEATHER) {
                 WeatherBackground(weather, speed, animated)
             } else {
-                CustomBackground(bgSources, slideMs, gifLoader)
+                CustomBackground(bgSources, slideMs, targetW, targetH, gifLoader)
             }
             // вуаль цвета оболочки: текст читается и на картинке, и на светлых оболочках
             Box(Modifier.fillMaxSize().background(skin.bg.copy(alpha = if (skin.isLight) 0.80f else 0.42f)))
@@ -248,7 +258,7 @@ fun ThemeBackground(
 
 // Свои картинки: одна или целая папка с плавной сменой через заданный интервал
 @Composable
-private fun CustomBackground(sources: List<String>, intervalMs: Long, loader: ImageLoader) {
+private fun CustomBackground(sources: List<String>, intervalMs: Long, targetW: Int, targetH: Int, loader: ImageLoader) {
     var idx by remember(sources) { mutableStateOf(0) }
     LaunchedEffect(sources, intervalMs) {
         if (sources.size > 1) {
@@ -262,9 +272,14 @@ private fun CustomBackground(sources: List<String>, intervalMs: Long, loader: Im
     val ctx = LocalContext.current
     Crossfade(targetState = current, animationSpec = tween(1400), label = "CustomBg") { src ->
         if (src != null) {
-            // Ограничиваем размер декодирования: полноразмерная картинка душит слабый бокс
-            val request = remember(src) {
-                ImageRequest.Builder(ctx).data(Uri.parse(src)).size(1280, 720).build()
+            // Декодируем в реальном разрешении экрана (раньше было 1280×720 и картинка «мылилась» при растяжении).
+            // Если файл больше экрана — уменьшаем до экрана, меньше — не растягиваем при декодировании.
+            val request = remember(src, targetW, targetH) {
+                ImageRequest.Builder(ctx)
+                    .data(Uri.parse(src))
+                    .size(targetW, targetH)
+                    .scale(Scale.FILL)
+                    .build()
             }
             AsyncImage(
                 model = request,
@@ -424,36 +439,6 @@ private fun WeatherBackground(weather: WeatherData?, speed: Float, animated: Boo
                         strokeWidth = w * 0.0015f
                     )
                 }
-            }
-        }
-    }
-}
-
-/** Превью на фоне: кадр из ленты (фильм/сериал) с затемнением под текст интерфейса. */
-@Composable
-fun PreviewBackdrop(url: String?, skin: Skin, loader: ImageLoader) {
-    val ctx = LocalContext.current
-    Crossfade(targetState = url, animationSpec = tween(900), label = "PreviewBackdrop") { u ->
-        if (u != null) {
-            val request = remember(u) { ImageRequest.Builder(ctx).data(u).size(1280, 720).build() }
-            Box(Modifier.fillMaxSize()) {
-                AsyncImage(
-                    model = request,
-                    imageLoader = loader,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-                Box(
-                    Modifier.fillMaxSize().background(
-                        Brush.horizontalGradient(listOf(skin.bg.copy(alpha = 0.88f), skin.bg.copy(alpha = 0.10f)))
-                    )
-                )
-                Box(
-                    Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(0.45f to Color.Transparent, 1f to skin.bg.copy(alpha = 0.92f))
-                    )
-                )
             }
         }
     }
@@ -726,8 +711,6 @@ fun AppTile(
     val isActive = isFocused || isHovered
     val longFired = remember { BooleanArray(1) }
 
-    LaunchedEffect(isFocused) { if (isFocused) onFocused() }
-
     val boost = when (skin.focus) {
         FocusStyle.RING -> 1.08f
         FocusStyle.SHADOW_LIFT -> 1.06f
@@ -767,9 +750,33 @@ fun AppTile(
     val mono = skin.focus == FocusStyle.TERMINAL && !isActive
     val tint: ColorFilter? = if (mono) ColorFilter.tint(skin.text.copy(alpha = 0.9f), BlendMode.Modulate) else null
 
+    // В сетке «Приложения» ячейка шире плитки, и обычный width() растягивался до ширины ячейки
+    // при прежней высоте: плитки становились вытянутыми, баннеры обрезались. wrapContentWidth это снимает.
+    val bringRequester = remember { BringIntoViewRequester() }
+    var tileBox by remember { mutableStateOf(IntSize.Zero) }
+    val marginPx = with(LocalDensity.current) { 48.dp.toPx() }
+
+    // Пульт: при фокусе докручиваем список так, чтобы вокруг плитки оставался запас
+    // (увеличение, тень и подпись не упирались в край экрана и не обрезались)
+    LaunchedEffect(isFocused) {
+        if (isFocused) {
+            onFocused()
+            if (tileBox.width > 0) {
+                try {
+                    bringRequester.bringIntoView(
+                        Rect(-marginPx, -marginPx, tileBox.width + marginPx, tileBox.height + marginPx)
+                    )
+                } catch (_: Exception) { }
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
+            .wrapContentWidth(Alignment.CenterHorizontally)
             .width(w)
+            .bringIntoViewRequester(bringRequester)
+            .onSizeChanged { tileBox = it }
             // всё читается в слое, а не при композиции — без перекомпоновки на каждом кадре
             .graphicsLayer { scaleX = scale; scaleY = scale },
         horizontalAlignment = Alignment.CenterHorizontally
@@ -1023,19 +1030,17 @@ private fun DialogPanel(width: Int, accent: Color, content: @Composable () -> Un
     ) { content() }
 }
 
-/** Меню приложения (удержание ОК): главная, порядок, превью, сведения, удаление. */
+/** Меню приложения (удержание ОК): главная, порядок, сведения, удаление. */
 @Composable
 fun AppOptionsModal(
     app: InstalledApp,
     accent: Color,
     pinned: Boolean,
     onHome: Boolean,
-    previewLabel: String,
     onTogglePin: () -> Unit,
     onMoveToFront: () -> Unit,
     onMoveLeft: () -> Unit,
     onMoveRight: () -> Unit,
-    onCyclePreview: () -> Unit,
     onDetails: () -> Unit,
     onUninstall: () -> Unit,
     onDismiss: () -> Unit
@@ -1082,7 +1087,6 @@ fun AppOptionsModal(
                     SkinButton("Сдвинуть влево", accent) { if (armed) onMoveLeft() }
                     SkinButton("Сдвинуть вправо", accent) { if (armed) onMoveRight() }
                 }
-                SkinButton("Превью на фоне: $previewLabel", accent) { if (armed) onCyclePreview() }
                 SkinButton("Сведения о приложении", accent) { if (armed) onDetails() }
                 if (!app.isSystemApp) {
                     SkinButton("Удалить приложение", accent) { if (armed) onUninstall() }
@@ -1238,7 +1242,6 @@ fun FilePickerDialog(
 enum class SettingsCategory(val title: String) {
     THEME("Оболочка и фон"),
     TILES("Плитки"),
-    PREVIEW("Превью на фоне"),
     WEATHER("Погода"),
     INTERFACE("Интерфейс"),
     METRICS("Показатели"),
@@ -1383,7 +1386,6 @@ fun SettingsScreen(
     firstFocus: FocusRequester,
     onPickBackground: () -> Unit,
     onClearBackground: () -> Unit,
-    onEditTmdbKey: () -> Unit,
     onPickCity: () -> Unit,
     onRefreshWeather: () -> Unit,
     onSetHome: () -> Unit,
@@ -1462,24 +1464,6 @@ fun SettingsScreen(
                     SettingRow("Углы плиток", st.tileCorner.label, accent) { st.update { tileCorner = tileCorner.next() } }
                     SettingRow("Увеличение при фокусе", st.focusScale.label, accent) { st.update { focusScale = focusScale.next() } }
                     SettingRow("Цвет выделения", st.accent.label, accent) { st.update { this.accent = this.accent.next() } }
-                }
-                SettingsCategory.PREVIEW -> {
-                    InfoLine("При выборе приложения на фоне показываются кадры из ленты. Меню выбора ленты — удержание ОК на приложении")
-                    SettingRow("Превью на фоне", onOff(st.previewEnabled), accent, on = st.previewEnabled) {
-                        st.update { previewEnabled = !previewEnabled }
-                    }
-                    SettingRow("Лента для видео-приложений", st.previewDefault.label, accent, hint = "Для остальных приложений превью выключено, пока не включите его в меню") {
-                        st.update { previewDefault = previewDefault.next() }
-                    }
-                    SettingRow(
-                        "Ключ TMDB",
-                        if (st.tmdbKey.isBlank()) "Не задан" else "Задан",
-                        accent,
-                        on = if (st.tmdbKey.isBlank()) null else true,
-                        hint = "Бесплатный: themoviedb.org → Настройки → API. Нужен для лент «Сейчас смотрят», «Популярное», «Новинки»"
-                    ) { onEditTmdbKey() }
-                    InfoLine("«Недосмотренное» работает без ключа: запоминает, что показывали при запуске приложения")
-                    InfoLine("Данные и изображения — TMDB. Лаунчер не связан с TMDB и не подтверждён им")
                 }
                 SettingsCategory.WEATHER -> {
                     SettingRow("Виджет погоды", onOff(st.weatherShow), accent, on = st.weatherShow) {

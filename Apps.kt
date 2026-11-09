@@ -51,7 +51,7 @@ import androidx.core.content.ContextCompat
 import java.util.Collections
 import java.util.Locale
 
-const val APP_VERSION = "2.4.1"
+const val APP_VERSION = "2.5.0"
 
 // ============================================================ настройки
 
@@ -93,14 +93,6 @@ enum class SlideInterval(val label: String, val seconds: Int) {
     M15("15 минут", 900), M30("30 минут", 1800), H1("1 час", 3600)
 }
 
-/** Ленты превью на фоне. «Недосмотренное» собирается локально из того, что показывали при запуске. */
-enum class PreviewCat(val label: String) {
-    TRENDING("Сейчас смотрят"),
-    POPULAR("Популярное"),
-    NEW("Новинки"),
-    CONTINUE("Недосмотренное")
-}
-
 // ============================================================ оболочки (скины)
 
 enum class Shell(val label: String, val blurb: String) {
@@ -109,7 +101,7 @@ enum class Shell(val label: String, val blurb: String) {
     PAPER("Бумага", "Светлая, типографская"),
     DECO("Арт-деко", "Латунь на чёрном"),
     POP("Поп", "Плоская, яркая, с контуром"),
-    PLAYSTATION("Стиль PlayStation", "Квадратные плитки, синий"),
+    PLAYSTATION("Стиль PlayStation", "Синий, кольцо выбора, крупное увеличение"),
     XBOX("Стиль Xbox", "Сетка в два ряда, зелёный"),
     TVOS("Стиль Apple TV", "Крупные постеры, мягкие тени"),
     METRO("Метро", "Цветные плоские плитки")
@@ -225,7 +217,7 @@ fun skinFor(shell: Shell): Skin = when (shell) {
         clockSize = 40, clockWeight = FontWeight.Light, headingWeight = FontWeight.Light,
         upperLabels = false, upperHeading = false, prompt = false, tracking = 0f,
         shapeKind = ShapeKind.ROUND, corner = 16, focus = FocusStyle.RING, nav = NavStyle.UNDERLINE, shadowDp = 0,
-        tileKind = TileKind.SQUARE, labelMode = LabelMode.FOCUSED_ONLY,
+        tileKind = TileKind.WIDE, labelMode = LabelMode.FOCUSED_ONLY,
         bgTop = Color(0xFF0B2A78), bgBottom = Color(0xFF020512)
     )
     Shell.XBOX -> Skin(
@@ -318,10 +310,6 @@ class LauncherSettings(private val prefs: SharedPreferences) {
     var slideInterval by mutableStateOf(load("s_slide_interval", SlideInterval.M5))
     var slideShuffle by mutableStateOf(prefs.getBoolean("s_slide_shuffle", false))
 
-    // превью на фоне
-    var previewEnabled by mutableStateOf(prefs.getBoolean("s_pv_enabled", true))
-    var previewDefault by mutableStateOf(load("s_pv_default", PreviewCat.TRENDING))
-    var tmdbKey by mutableStateOf(prefs.getString("s_tmdb_key", "") ?: "")
 
     // погода
     var weatherShow by mutableStateOf(prefs.getBoolean("s_weather_show", true))
@@ -362,9 +350,6 @@ class LauncherSettings(private val prefs: SharedPreferences) {
             .putString("s_bg_folder", bgFolder)
             .putString("s_slide_interval", slideInterval.name)
             .putBoolean("s_slide_shuffle", slideShuffle)
-            .putBoolean("s_pv_enabled", previewEnabled)
-            .putString("s_pv_default", previewDefault.name)
-            .putString("s_tmdb_key", tmdbKey)
             .putBoolean("s_weather_show", weatherShow)
             .putBoolean("s_weather_anim", weatherAnimated)
             .putBoolean("s_fahrenheit", fahrenheit)
@@ -408,7 +393,6 @@ data class InstalledApp(
     val banner: ImageBitmap?,
     val dominantColor: Color,
     val isSystemApp: Boolean,
-    val isMedia: Boolean,
     val bannerBg: Color
 )
 
@@ -416,14 +400,6 @@ data class InstalledApp(
 val defaultPriority = listOf(
     "com.google.android.youtube.tv", "org.xbmc.kodi", "com.netflix.ninja",
     "ru.yourok.torrserve", "com.v2ray.ang", "com.android.vending", "com.android.settings"
-)
-
-/** Приложения с видео — для них по умолчанию показываем превью. */
-val mediaPackages = setOf(
-    "com.netflix.ninja", "com.google.android.youtube.tv", "org.xbmc.kodi", "ru.kinopoisk",
-    "ru.ivi.client", "ru.more.play", "ru.rt.video.app.tv", "ru.start.androidmobile",
-    "com.amazon.amazonvideo.livingroom", "com.disney.disneyplus", "tv.twitch.android.app",
-    "com.apple.atve.androidtv.appletv", "com.hbo.hbonow"
 )
 
 suspend fun scanDeviceApps(context: Context, fallbackAccent: Color): List<InstalledApp> =
@@ -452,10 +428,8 @@ suspend fun scanDeviceApps(context: Context, fallbackAccent: Color): List<Instal
                 val banner = bannerDrawable?.let { renderDrawable(it, 400, 225) }
                 val color = pickVibrantColor(icon, fallbackAccent)
                 val isSys = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-                val isMedia = pkg in mediaPackages ||
-                    (Build.VERSION.SDK_INT >= 26 && appInfo.category == ApplicationInfo.CATEGORY_VIDEO)
                 val bannerBg = if (banner != null) edgeColor(banner, color) else color
-                list.add(InstalledApp(label, pkg, icon.asImageBitmap(), banner?.asImageBitmap(), color, isSys, isMedia, bannerBg))
+                list.add(InstalledApp(label, pkg, icon.asImageBitmap(), banner?.asImageBitmap(), color, isSys, bannerBg))
             } catch (_: Exception) {
                 // пропускаем «битое» приложение
             }
@@ -560,113 +534,6 @@ fun loadPinned(prefs: SharedPreferences): List<String> =
 
 fun savePinned(prefs: SharedPreferences, list: List<String>) {
     prefs.edit().putString("pinned", list.joinToString(",")).apply()
-}
-
-// ---------------- превью: выбор ленты для приложения
-
-/** Значения: нет записи — «Авто», "OFF" — выключено, иначе имя [PreviewCat]. */
-fun loadAppPreview(prefs: SharedPreferences): Map<String, String> {
-    val raw = prefs.getString("app_preview", "") ?: ""
-    val out = LinkedHashMap<String, String>()
-    raw.split("\n").forEach { line ->
-        val k = line.substringBefore("=", "")
-        val v = line.substringAfter("=", "")
-        if (k.isNotBlank() && v.isNotBlank()) out[k] = v
-    }
-    return out
-}
-
-fun saveAppPreview(prefs: SharedPreferences, map: Map<String, String>) {
-    prefs.edit().putString("app_preview", map.entries.joinToString("\n") { "${it.key}=${it.value}" }).apply()
-}
-
-/** Авто -> Сейчас смотрят -> Популярное -> Новинки -> Недосмотренное -> Выкл -> Авто. */
-fun nextPreviewMode(cur: String?): String? = when (cur) {
-    null -> PreviewCat.TRENDING.name
-    PreviewCat.TRENDING.name -> PreviewCat.POPULAR.name
-    PreviewCat.POPULAR.name -> PreviewCat.NEW.name
-    PreviewCat.NEW.name -> PreviewCat.CONTINUE.name
-    PreviewCat.CONTINUE.name -> "OFF"
-    else -> null
-}
-
-fun previewModeLabel(mode: String?): String = when (mode) {
-    null -> "Авто"
-    "OFF" -> "Выкл"
-    else -> PreviewCat.entries.firstOrNull { it.name == mode }?.label ?: "Авто"
-}
-
-// ---------------- превью: данные TMDB (нужен бесплатный ключ пользователя)
-
-data class PreviewItem(val title: String, val meta: String, val backdrop: String)
-
-private fun httpGetText(urlStr: String, bearer: String? = null): String {
-    val conn = URL(urlStr).openConnection() as HttpURLConnection
-    return try {
-        conn.connectTimeout = 8000
-        conn.readTimeout = 8000
-        conn.requestMethod = "GET"
-        conn.setRequestProperty("Accept", "application/json")
-        if (bearer != null) conn.setRequestProperty("Authorization", "Bearer $bearer")
-        if (conn.responseCode !in 200..299) throw IOException("HTTP ${conn.responseCode}")
-        conn.inputStream.bufferedReader().use { it.readText() }
-    } finally {
-        conn.disconnect()
-    }
-}
-
-object TmdbRepo {
-    /** Ключ v3 (короткий) или токен v4 (длинный, начинается с eyJ). */
-    suspend fun fetch(cat: PreviewCat, key: String): List<PreviewItem> = withContext(Dispatchers.IO) {
-        val path = when (cat) {
-            PreviewCat.TRENDING -> "trending/all/day"
-            PreviewCat.POPULAR -> "movie/popular"
-            PreviewCat.NEW -> "movie/now_playing"
-            PreviewCat.CONTINUE -> return@withContext emptyList<PreviewItem>()
-        }
-        val isToken = key.length > 60
-        val region = if (cat == PreviewCat.NEW) "&region=RU" else ""
-        val auth = if (isToken) "" else "&api_key=" + URLEncoder.encode(key, "UTF-8")
-        val url = "https://api.themoviedb.org/3/$path?language=ru-RU$region$auth"
-        val root = JSONObject(httpGetText(url, if (isToken) key else null))
-        val arr = root.optJSONArray("results") ?: return@withContext emptyList<PreviewItem>()
-        val out = ArrayList<PreviewItem>()
-        for (i in 0 until arr.length()) {
-            val o = arr.getJSONObject(i)
-            val back = o.optString("backdrop_path", "")
-            if (back.isBlank() || back == "null") continue
-            val title = o.optString("title", "").ifBlank { o.optString("name", "") }
-            if (title.isBlank()) continue
-            val date = o.optString("release_date", "").ifBlank { o.optString("first_air_date", "") }
-            val year = if (date.length >= 4) date.substring(0, 4) else ""
-            val rating = o.optDouble("vote_average", 0.0)
-            val meta = listOf(year, if (rating > 0) "★ " + String.format(Locale.US, "%.1f", rating) else "")
-                .filter { it.isNotBlank() }.joinToString("  ·  ")
-            out.add(PreviewItem(title, meta, "https://image.tmdb.org/t/p/w1280$back"))
-            if (out.size >= 15) break
-        }
-        out
-    }
-}
-
-fun loadContinue(prefs: SharedPreferences, pkg: String): List<PreviewItem> {
-    val raw = prefs.getString("cont_$pkg", null) ?: return emptyList()
-    return try {
-        val arr = JSONArray(raw)
-        (0 until arr.length()).map { i ->
-            val o = arr.getJSONObject(i)
-            PreviewItem(o.getString("t"), o.optString("m", ""), o.getString("b"))
-        }
-    } catch (_: Exception) {
-        emptyList()
-    }
-}
-
-fun pushContinue(prefs: SharedPreferences, pkg: String, item: PreviewItem) {
-    val list = (listOf(item) + loadContinue(prefs, pkg).filter { it.backdrop != item.backdrop }).take(10)
-    val arr = JSONArray()
-    list.forEach { arr.put(JSONObject().put("t", it.title).put("m", it.meta).put("b", it.backdrop)) }
-    prefs.edit().putString("cont_$pkg", arr.toString()).apply()
 }
 
 // ---------------- свои фоновые картинки: файлы и папки
