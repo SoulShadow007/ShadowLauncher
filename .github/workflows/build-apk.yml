@@ -7,6 +7,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # нужно только чтобы при ошибке сборки выложить лог в ветку ci-logs
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -48,6 +50,31 @@ jobs:
           grep -E '^(e: |.*error:|FAILURE|\* What went wrong)' build.log | head -25 | sed 's/%/%25/g' | while IFS= read -r line; do
             echo "::error::$line"
           done
+
+      # Полный лог сборки у GitHub скачать нельзя, поэтому ошибки компилятора выкладываем
+      # в ветку ci-logs (файл errors.txt) — её можно прочитать обычным способом
+      - name: Publish build errors to branch ci-logs
+        if: failure()
+        shell: bash
+        run: |
+          mkdir -p /tmp/ci
+          {
+            echo "run: ${{ github.run_id }}  sha: ${{ github.sha }}  ref: ${{ github.ref_name }}"
+            echo "=== compiler errors ==="
+            grep -E '^(e: |.*error:)' build.log | head -80 || true
+            echo "=== what went wrong ==="
+            grep -A8 '\* What went wrong' build.log | head -40 || true
+            echo "=== tail ==="
+            tail -120 build.log
+          } > /tmp/ci/errors.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan ci-logs-tmp
+          git rm -rf -q . || true
+          cp /tmp/ci/errors.txt errors.txt
+          git add errors.txt
+          git commit -q -m "build errors for run ${{ github.run_id }} (${{ github.ref_name }})"
+          git push -f origin HEAD:refs/heads/ci-logs
 
       - name: Upload Ready APK
         uses: actions/upload-artifact@v7
