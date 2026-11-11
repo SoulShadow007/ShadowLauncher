@@ -11,8 +11,8 @@ android {
         applicationId = "com.slimbox.pulselauncher"
         minSdk = 24
         targetSdk = 34
-        versionCode = 8
-        versionName = "2.5.0"
+        versionCode = 9
+        versionName = "2.6.0"
     }
 
     // Постоянный ключ подписи берётся из переменных окружения (в CI — из GitHub Secrets).

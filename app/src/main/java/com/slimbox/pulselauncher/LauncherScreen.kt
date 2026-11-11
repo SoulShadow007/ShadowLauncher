@@ -9,6 +9,13 @@ import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -92,6 +99,7 @@ private fun greetingFor(hour: Int, name: String): String {
     return if (name.isBlank()) base else "$base, $name"
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LauncherScreen(homeTick: Int) {
     val context = LocalContext.current
@@ -140,6 +148,10 @@ fun LauncherScreen(homeTick: Int) {
     var weather by remember { mutableStateOf(loadWeatherCache(prefs, loadCity(prefs))) }
     var weatherFailed by remember { mutableStateOf(false) }
     var weatherTick by remember { mutableIntStateOf(0) }
+    var weatherBusy by remember { mutableStateOf(false) }
+    var weatherError by remember { mutableStateOf(false) }
+    var manualRefresh by remember { mutableStateOf(false) }
+    var weatherUpdatedAt by remember { mutableStateOf(prefs.getLong("w_time", 0L)) }
     var showWeather by remember { mutableStateOf(false) }
     var showCityPicker by remember { mutableStateOf(false) }
     var showNameDialog by remember { mutableStateOf(false) }
@@ -256,7 +268,7 @@ fun LauncherScreen(homeTick: Int) {
     }
     LaunchedEffect(activeScreen, isLoading, pinnedApps.isEmpty()) {
         if (activeScreen != Screen.ZEN) {
-            delay(220)
+            delay(450)
             try { contentFocus.requestFocus() } catch (_: Exception) { }
         }
     }
@@ -316,21 +328,39 @@ fun LauncherScreen(homeTick: Int) {
         isLoading = false
     }
 
-    // Погода нужна виджету и фону «По погоде»; обновляем раз в 30 минут, при ошибке — через 2
+    // Погода нужна виджету и фону «По погоде»; обновляем раз в 30 минут, при ошибке — через 2.
+    // Ручное обновление (кнопка) работает всегда и сообщает результат.
     val needWeather = settings.weatherShow || settings.bgMode == BgMode.WEATHER
     LaunchedEffect(city, weatherTick, needWeather) {
-        if (!needWeather) return@LaunchedEffect
+        if (!needWeather && !manualRefresh) return@LaunchedEffect
         while (true) {
+            weatherBusy = true
             try {
                 val w = WeatherRepo.fetch(city)
                 weather = w
                 weatherFailed = false
-                prefs.edit().putString("w_cache", w.toJson()).apply()
+                weatherError = false
+                weatherUpdatedAt = System.currentTimeMillis()
+                prefs.edit().putString("w_cache", w.toJson()).putLong("w_time", weatherUpdatedAt).apply()
+                weatherBusy = false
+                if (manualRefresh) {
+                    manualRefresh = false
+                    Toast.makeText(context, "Погода обновлена", Toast.LENGTH_SHORT).show()
+                }
+                if (!needWeather) return@LaunchedEffect
                 delay(30 * 60 * 1000L)
             } catch (e: CancellationException) {
+                weatherBusy = false
                 throw e
             } catch (e: Exception) {
                 weatherFailed = weather == null
+                weatherError = true
+                weatherBusy = false
+                if (manualRefresh) {
+                    manualRefresh = false
+                    Toast.makeText(context, "Не удалось обновить погоду — проверьте сеть", Toast.LENGTH_LONG).show()
+                }
+                if (!needWeather) return@LaunchedEffect
                 delay(2 * 60 * 1000L)
             }
         }
@@ -355,6 +385,19 @@ fun LauncherScreen(homeTick: Int) {
     }
 
     val tmp = tempStr
+    val weatherStatus = when {
+        weatherBusy -> "Обновляется…"
+        weatherError -> "Ошибка сети — повторю"
+        weatherUpdatedAt > 0L -> "Обновлено " + SimpleDateFormat("HH:mm", Locale("ru")).format(Date(weatherUpdatedAt))
+        else -> "Ещё не загружено"
+    }
+    // положение выбранной плитки в списке (-1…1): фон слегка сдвигается вслед за ней
+    val focusIdx = focusedApp?.let { f ->
+        if (activeScreen == Screen.HOME) pinnedApps.indexOfFirst { it.packageName == f.packageName }
+        else allApps.indexOfFirst { it.packageName == f.packageName }
+    } ?: -1
+    val focusCount = if (activeScreen == Screen.HOME) pinnedApps.size else allApps.size
+    val parallax = if (focusIdx >= 0 && focusCount > 1) focusIdx.toFloat() / (focusCount - 1) * 2f - 1f else 0f
     val weatherLine = weather?.let { "${fmtTemp(it.temp, settings.fahrenheit)} · ${weatherText(it.code)} · ${it.city}" } ?: ""
     val bgSummary = when {
         settings.bgFolder.isNotBlank() -> "Папка: ${File(settings.bgFolder).name} (${bgSources.size})"
@@ -396,6 +439,7 @@ fun LauncherScreen(homeTick: Int) {
                 slideMs = settings.slideInterval.seconds * 1000L,
                 targetW = pxW,
                 targetH = pxH,
+                parallax = parallax,
                 gifLoader = gifImageLoader,
                 weather = weather
             )
@@ -454,7 +498,7 @@ fun LauncherScreen(homeTick: Int) {
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = SIDE),
                                 verticalAlignment = Alignment.Top
                             ) {
-                                ClockBlock(timeStr, dateStr, greeting, skin, accent)
+                                ClockBlock(timeStr, dateStr, greeting, skin, accent, settings.animations)
                                 Box(
                                     modifier = Modifier.weight(1f).padding(top = 12.dp, start = 12.dp, end = 12.dp),
                                     contentAlignment = Alignment.TopCenter
@@ -468,7 +512,7 @@ fun LauncherScreen(homeTick: Int) {
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.Top
                                 ) {
-                                    ClockBlock(timeStr, dateStr, greeting, skin, accent)
+                                    ClockBlock(timeStr, dateStr, greeting, skin, accent, settings.animations)
                                     if (settings.weatherShow) WeatherSlot(true)
                                 }
                                 Spacer(Modifier.height(8.dp))
@@ -477,7 +521,19 @@ fun LauncherScreen(homeTick: Int) {
                         }
                     }
 
-                    when (activeScreen) {
+                    // Раздел меняется плавно: старый гаснет, новый выезжает чуть снизу
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                    AnimatedContent(
+                        targetState = activeScreen,
+                        transitionSpec = {
+                            (fadeIn(tween(260, delayMillis = 100)) +
+                                slideInVertically(tween(260, delayMillis = 100)) { it / 16 }) togetherWith
+                                fadeOut(tween(120))
+                        },
+                        label = "ScreenSwitch"
+                    ) { screen ->
+                    Column(Modifier.fillMaxSize()) {
+                    when (screen) {
                         Screen.HOME -> {
                             val grid2 = skin.arrangement == HomeArrangement.GRID2
                             val current = focusedApp?.takeIf { it.packageName in pinned } ?: pinnedApps.firstOrNull()
@@ -659,14 +715,16 @@ fun LauncherScreen(homeTick: Int) {
                                 }
                             }
                             LazyVerticalGrid(
-                                columns = GridCells.Adaptive(
-                                    minSize = ((if (skin.tileKind == TileKind.SQUARE) settings.tileSize.widthDp * 0.75f
-                                    else settings.tileSize.widthDp.toFloat()) + 22f).dp
+                                // Ячейка равна ширине плитки, лишнее место делится по краям:
+                                // плитки стоят близко друг к другу и группа центрируется
+                                columns = GridCells.FixedSize(
+                                    (if (skin.tileKind == TileKind.SQUARE) settings.tileSize.widthDp * 0.75f
+                                    else settings.tileSize.widthDp.toFloat()).dp
                                 ),
                                 modifier = Modifier.fillMaxWidth().weight(1f),
                                 contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 40.dp, bottom = 40.dp),
-                                horizontalArrangement = Arrangement.spacedBy(22.dp),
-                                verticalArrangement = Arrangement.spacedBy(30.dp)
+                                horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
+                                verticalArrangement = Arrangement.spacedBy(20.dp)
                             ) {
                                 gridItems(allApps, key = { it.packageName }) { app ->
                                     AppTile(
@@ -697,6 +755,8 @@ fun LauncherScreen(homeTick: Int) {
                                 tempNow = tmp,
                                 isDefaultHome = isHome,
                                 cleaning = cleaning,
+                                weatherStatus = weatherStatus,
+                                weatherBusy = weatherBusy,
                                 firstFocus = contentFocus,
                                 onPickBackground = { openPicker() },
                                 onClearBackground = {
@@ -707,7 +767,7 @@ fun LauncherScreen(homeTick: Int) {
                                     }
                                 },
                                 onPickCity = { showCityPicker = true },
-                                onRefreshWeather = { weatherTick++ },
+                                onRefreshWeather = { manualRefresh = true; weatherTick++ },
                                 onSetHome = {
                                     if (!requestDefaultHome(context)) showHomeHint = true
                                 },
@@ -720,6 +780,9 @@ fun LauncherScreen(homeTick: Int) {
                         }
 
                         Screen.ZEN -> { }
+                    }
+                    }
+                    }
                     }
                 }
             }
@@ -765,7 +828,7 @@ fun LauncherScreen(homeTick: Int) {
                     animated = settings.animations && settings.weatherAnimated,
                     speed = animSpeed,
                     onChangeCity = { showWeather = false; showCityPicker = true },
-                    onRefresh = { weatherTick++ },
+                    onRefresh = { manualRefresh = true; weatherTick++ },
                     onDismiss = { showWeather = false }
                 )
             }
