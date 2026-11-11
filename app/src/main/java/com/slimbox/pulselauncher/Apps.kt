@@ -51,7 +51,7 @@ import androidx.core.content.ContextCompat
 import java.util.Collections
 import java.util.Locale
 
-const val APP_VERSION = "2.5.0"
+const val APP_VERSION = "2.6.0"
 
 // ============================================================ настройки
 
@@ -97,11 +97,11 @@ enum class SlideInterval(val label: String, val seconds: Int) {
 
 enum class Shell(val label: String, val blurb: String) {
     GRAPHITE("Графит", "Строгий минимализм"),
-    TERMINAL("Терминал", "Фосфор и моноширинный шрифт"),
     PAPER("Бумага", "Светлая, типографская"),
     DECO("Арт-деко", "Латунь на чёрном"),
-    POP("Поп", "Плоская, яркая, с контуром"),
-    PLAYSTATION("Стиль PlayStation", "Синий, кольцо выбора, крупное увеличение"),
+    CINEMA("Кинозал", "Бархат, золото и бегущие огни"),
+    OCEAN("Глубина", "Подводный свет и пузырьки"),
+    PLAYSTATION("Стиль PlayStation", "Синий, кольцо выбора, волны"),
     XBOX("Стиль Xbox", "Сетка в два ряда, зелёный"),
     TVOS("Стиль Apple TV", "Крупные постеры, мягкие тени"),
     METRO("Метро", "Цветные плоские плитки")
@@ -112,10 +112,10 @@ enum class LabelMode { BELOW, FOCUSED_ONLY, INSIDE }
 enum class HomeArrangement { ROW, GRID2 }
 
 /** Как выглядит выбранный элемент. */
-enum class FocusStyle { UNDERLINE, TERMINAL, HARD_SHADOW, FRAME, RING, SHADOW_LIFT, FRAME_THICK }
+enum class FocusStyle { UNDERLINE, HARD_SHADOW, FRAME, RING, SHADOW_LIFT, FRAME_THICK, MARQUEE, GLOW }
 
 /** Как выглядят кнопки «Главная / Приложения / Настройки». */
-enum class NavStyle { UNDERLINE, BRACKETS, BLOCK, SPACED, CHUNKY, GLASS }
+enum class NavStyle { UNDERLINE, BLOCK, SPACED, GLASS, TICKET }
 
 enum class ShapeKind { ROUND, SQUARE, CUT }
 
@@ -173,15 +173,6 @@ fun skinFor(shell: Shell): Skin = when (shell) {
         upperLabels = true, upperHeading = false, prompt = false, tracking = 1.6f,
         shapeKind = ShapeKind.ROUND, corner = 6, focus = FocusStyle.UNDERLINE, nav = NavStyle.UNDERLINE, shadowDp = 0
     )
-    Shell.TERMINAL -> Skin(
-        shell = shell, isLight = false,
-        bg = Color(0xFF040704), surface = Color(0xFF0A130A), text = Color(0xFF5CFF93),
-        line = Color(0x665CFF93), accent = Color(0xFF9DFFBE), ink = Color(0xFF000000),
-        heading = FontFamily.Monospace, body = FontFamily.Monospace,
-        clockSize = 54, clockWeight = FontWeight.Normal, headingWeight = FontWeight.Bold,
-        upperLabels = true, upperHeading = true, prompt = true, tracking = 1f,
-        shapeKind = ShapeKind.SQUARE, corner = 0, focus = FocusStyle.TERMINAL, nav = NavStyle.BRACKETS, shadowDp = 0
-    )
     Shell.PAPER -> Skin(
         shell = shell, isLight = true,
         bg = Color(0xFFF1EBDC), surface = Color(0xFFFFFBEF), text = Color(0xFF1A1A1A),
@@ -200,14 +191,27 @@ fun skinFor(shell: Shell): Skin = when (shell) {
         upperLabels = true, upperHeading = true, prompt = false, tracking = 3f,
         shapeKind = ShapeKind.CUT, corner = 12, focus = FocusStyle.FRAME, nav = NavStyle.SPACED, shadowDp = 0
     )
-    Shell.POP -> Skin(
-        shell = shell, isLight = true,
-        bg = Color(0xFFFFD84D), surface = Color(0xFFFFFFFF), text = Color(0xFF111111),
-        line = Color(0xFF111111), accent = Color(0xFFFF4F8B), ink = Color(0xFF111111),
+    Shell.CINEMA -> Skin(
+        shell = shell, isLight = false,
+        bg = Color(0xFF14040A), surface = Color(0xFF2A0C14), text = Color(0xFFF6E7CF),
+        line = Color(0x66E0B35A), accent = Color(0xFFFFC857), ink = Color(0xFF000000),
+        heading = FontFamily.Serif, body = FontFamily.Serif,
+        clockSize = 60, clockWeight = FontWeight.Bold, headingWeight = FontWeight.Bold,
+        upperLabels = true, upperHeading = false, prompt = false, tracking = 2f,
+        shapeKind = ShapeKind.ROUND, corner = 4, focus = FocusStyle.MARQUEE, nav = NavStyle.TICKET, shadowDp = 0,
+        tileKind = TileKind.WIDE, labelMode = LabelMode.BELOW,
+        bgTop = Color(0xFF3A0A14), bgBottom = Color(0xFF0A0206)
+    )
+    Shell.OCEAN -> Skin(
+        shell = shell, isLight = false,
+        bg = Color(0xFF031C2C), surface = Color(0xFF0C3A52), text = Color(0xFFE6F6FF),
+        line = Color(0x40BFEAFF), accent = Color(0xFF5FE3D3), ink = Color(0xFF000000),
         heading = FontFamily.SansSerif, body = FontFamily.SansSerif,
-        clockSize = 62, clockWeight = FontWeight.Black, headingWeight = FontWeight.Black,
+        clockSize = 62, clockWeight = FontWeight.Light, headingWeight = FontWeight.Normal,
         upperLabels = false, upperHeading = false, prompt = false, tracking = 0f,
-        shapeKind = ShapeKind.ROUND, corner = 22, focus = FocusStyle.HARD_SHADOW, nav = NavStyle.CHUNKY, shadowDp = 5
+        shapeKind = ShapeKind.ROUND, corner = 28, focus = FocusStyle.GLOW, nav = NavStyle.GLASS, shadowDp = 0,
+        tileKind = TileKind.WIDE, labelMode = LabelMode.BELOW,
+        bgTop = Color(0xFF0B5C7A), bgBottom = Color(0xFF021520)
     )
     Shell.PLAYSTATION -> Skin(
         shell = shell, isLight = false,

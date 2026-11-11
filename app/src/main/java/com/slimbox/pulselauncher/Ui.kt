@@ -88,7 +88,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -122,11 +125,10 @@ fun onColorFor(c: Color): Color = if (c.luminance() > 0.5f) Color(0xFF0B0B0B) el
 /** Ориентировочная ширина блока навигации (dp) — чтобы верхняя панель не теряла кнопки. */
 fun navWidthEstimate(nav: NavStyle): Int = when (nav) {
     NavStyle.UNDERLINE -> 380
-    NavStyle.BRACKETS -> 470
     NavStyle.BLOCK -> 420
     NavStyle.SPACED -> 460
-    NavStyle.CHUNKY -> 460
     NavStyle.GLASS -> 420
+    NavStyle.TICKET -> 450
 }
 
 /**
@@ -152,14 +154,6 @@ fun Modifier.skinSurface(
             )
             .then(fillMod)
             .border(if (active) 1.5.dp else 1.dp, if (active) accent else skin.line, shape)
-
-        FocusStyle.TERMINAL -> this
-            .background(
-                if (opaque) skin.bg else if (active) accent.copy(alpha = 0.16f) else skin.surface.copy(alpha = 0.6f),
-                shape
-            )
-            .then(fillMod)
-            .border(if (active) 2.dp else 1.dp, if (active) accent else skin.line, shape)
 
         FocusStyle.HARD_SHADOW -> this
             .drawBehind {
@@ -220,6 +214,24 @@ fun Modifier.skinSurface(
             .background(skin.surface)
             .then(fillMod)
             .border(if (active) 4.dp else 1.dp, if (active) accent else skin.line, shape)
+
+        FocusStyle.MARQUEE -> this
+            .then(
+                if (active) Modifier.shadow(20.dp, shape, ambientColor = accent, spotColor = accent) else Modifier
+            )
+            .clip(shape)
+            .background(skin.surface)
+            .then(fillMod)
+            .border(if (active) 2.dp else 1.dp, if (active) accent else skin.line, shape)
+
+        FocusStyle.GLOW -> this
+            .then(
+                if (active) Modifier.shadow(26.dp, shape, ambientColor = accent, spotColor = accent) else Modifier
+            )
+            .clip(shape)
+            .background(skin.surface)
+            .then(fillMod)
+            .border(if (active) 2.5.dp else 1.dp, if (active) accent else skin.line, shape)
     }
 }
 
@@ -236,19 +248,36 @@ fun ThemeBackground(
     slideMs: Long,
     targetW: Int,
     targetH: Int,
+    parallax: Float,
     gifLoader: ImageLoader,
     weather: WeatherData?
 ) {
+    // Лёгкий параллакс: фон чуть сдвигается вслед за выбранной плиткой (только по горизонтали)
+    val shift by animateFloatAsState(
+        targetValue = if (animated) parallax else 0f,
+        animationSpec = tween(900, easing = FastOutSlowInEasing),
+        label = "Parallax"
+    )
     Box(Modifier.fillMaxSize()) {
         val customEmpty = bgMode == BgMode.CUSTOM && bgSources.isEmpty()
-        if (bgMode == BgMode.SKIN || customEmpty) {
-            SkinBackdrop(skin)
-        } else {
-            if (bgMode == BgMode.WEATHER) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = 1.06f
+                    scaleY = 1.06f
+                    translationX = -shift * size.width * 0.02f
+                }
+        ) {
+            if (bgMode == BgMode.SKIN || customEmpty) {
+                SkinBackdrop(skin, animated, speed)
+            } else if (bgMode == BgMode.WEATHER) {
                 WeatherBackground(weather, speed, animated)
             } else {
                 CustomBackground(bgSources, slideMs, targetW, targetH, gifLoader)
             }
+        }
+        if (!(bgMode == BgMode.SKIN || customEmpty)) {
             // вуаль цвета оболочки: текст читается и на картинке, и на светлых оболочках
             Box(Modifier.fillMaxSize().background(skin.bg.copy(alpha = if (skin.isLight) 0.80f else 0.42f)))
         }
@@ -292,12 +321,29 @@ private fun CustomBackground(sources: List<String>, intervalMs: Long, targetW: I
     }
 }
 
-// Статичный рисунок оболочки. Перерисовывается только при смене оболочки.
+// Рисунок оболочки. Движение — только у оболочек, где оно красиво; остальные рисуются один раз.
+// Все циклы целочисленные, поэтому зацикливание бесшовное.
 @Composable
-private fun SkinBackdrop(skin: Skin) {
+private fun SkinBackdrop(skin: Skin, animated: Boolean, speed: Float) {
+    val dynamic = animated && when (skin.shell) {
+        Shell.DECO, Shell.CINEMA, Shell.OCEAN, Shell.PLAYSTATION, Shell.XBOX, Shell.TVOS -> true
+        else -> false
+    }
+    val t: State<Float> = if (dynamic) {
+        rememberInfiniteTransition(label = "Backdrop").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween((90000 / speed).toInt(), easing = LinearEasing), RepeatMode.Restart),
+            label = "BackdropT"
+        )
+    } else {
+        remember { mutableStateOf(0f) }
+    }
     Canvas(Modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
+        val tv = t.value
+        val pi = Math.PI.toFloat()
         val top = skin.bgTop
         if (top != null) {
             drawRect(Brush.verticalGradient(listOf(top, skin.bgBottom ?: skin.bg)))
@@ -308,20 +354,6 @@ private fun SkinBackdrop(skin: Skin) {
             Shell.GRAPHITE -> {
                 // чуть светлее сверху: «свет из окна», без цветных пятен
                 drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.04f), Color.Transparent), endY = h * 0.55f))
-            }
-            Shell.TERMINAL -> {
-                drawCircle(
-                    brush = Brush.radialGradient(listOf(skin.text.copy(alpha = 0.07f), Color.Transparent), center = Offset(w / 2, h / 2), radius = w * 0.65f),
-                    radius = w * 0.65f,
-                    center = Offset(w / 2, h / 2)
-                )
-                // строки развёртки ЭЛТ-монитора
-                val step = 3.dp.toPx()
-                var y = 0f
-                while (y < h) {
-                    drawLine(Color.Black.copy(alpha = 0.28f), Offset(0f, y), Offset(w, y), strokeWidth = 1.dp.toPx())
-                    y += step
-                }
             }
             Shell.PAPER -> {
                 // типографская точечная сетка
@@ -338,10 +370,10 @@ private fun SkinBackdrop(skin: Skin) {
                 }
             }
             Shell.DECO -> {
-                // веер лучей и дуги, как на афишах 20-х
+                // веер лучей медленно «проворачивается», дуги мерцают
                 val c = Offset(w / 2, h * 1.08f)
-                for (i in 0..40) {
-                    val a = Math.PI.toFloat() + i * (Math.PI.toFloat() / 40f)
+                for (i in -1..41) {
+                    val a = pi + (i + tv) * (pi / 40f)
                     drawLine(
                         skin.accent.copy(alpha = 0.10f),
                         c,
@@ -349,37 +381,96 @@ private fun SkinBackdrop(skin: Skin) {
                         strokeWidth = 1.dp.toPx()
                     )
                 }
+                val shimmer = 0.08f + 0.05f * sin(tv * TWO_PI * 3f)
                 for (k in 1..3) {
-                    drawCircle(skin.accent.copy(alpha = 0.10f), radius = h * 0.28f * k, center = c, style = Stroke(1.dp.toPx()))
+                    drawCircle(skin.accent.copy(alpha = shimmer), radius = h * 0.28f * k, center = c, style = Stroke(1.dp.toPx()))
                 }
             }
-            Shell.POP -> {
-                drawCircle(Color(0xFFFF4F8B), radius = w * 0.20f, center = Offset(w * 0.93f, h * 0.05f))
-                drawCircle(Color(0xFF2EC4F1), radius = w * 0.12f, center = Offset(w * 0.03f, h * 0.60f))
-                drawCircle(skin.ink, radius = w * 0.09f, center = Offset(w * 0.66f, h * 0.97f), style = Stroke(6.dp.toPx()))
+            Shell.CINEMA -> {
+                // складки бархатного занавеса
+                val n = 36
+                val sw = w / n
+                for (i in 0 until n) {
+                    val a = 0.20f * (0.5f + 0.5f * sin(i * 1.7f))
+                    drawRect(Color.Black.copy(alpha = a), Offset(i * sw, 0f), Size(sw + 1f, h))
+                }
+                drawRect(Color.Black.copy(alpha = 0.45f), Offset(0f, 0f), Size(w, h * 0.06f))
+                // луч проектора покачивается, в нём плавает пыль
+                val sway = sin(tv * TWO_PI * 3f) * w * 0.04f
+                val cone = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(w * 0.5f, -h * 0.05f)
+                    lineTo(w * 0.5f - w * 0.34f + sway, h)
+                    lineTo(w * 0.5f + w * 0.34f + sway, h)
+                    close()
+                }
+                drawPath(cone, Brush.verticalGradient(listOf(skin.accent.copy(alpha = 0.11f), Color.Transparent), startY = 0f, endY = h))
+                for (i in 0 until 18) {
+                    val gx = (i * 0.618034f) % 1f
+                    val k = 2 + (i % 3)
+                    val ph = (tv * k + i * 0.173f) % 1f
+                    val x = w * (0.28f + 0.44f * gx) + sin((tv * k + i) * TWO_PI) * w * 0.01f
+                    val y = h * (1f - ph)
+                    drawCircle(
+                        skin.accent.copy(alpha = 0.35f * sin(ph * pi)),
+                        radius = (1.2f + (i % 3) * 0.6f).dp.toPx(),
+                        center = Offset(x, y)
+                    )
+                }
+            }
+            Shell.OCEAN -> {
+                // солнечные лучи сквозь воду и всплывающие пузырьки
+                for (k in 0..2) {
+                    val x0 = w * (0.2f + 0.3f * k) + sin((tv * 2f + k * 0.3f) * TWO_PI) * w * 0.03f
+                    val ray = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(x0, 0f)
+                        lineTo(x0 + w * 0.07f, 0f)
+                        lineTo(x0 + w * 0.22f, h)
+                        lineTo(x0 - w * 0.06f, h)
+                        close()
+                    }
+                    drawPath(ray, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.07f), Color.Transparent), startY = 0f, endY = h))
+                }
+                for (i in 0 until 28) {
+                    val gx = (i * 0.618034f) % 1f
+                    val k = 6 + (i % 4) * 2
+                    val ph = (tv * k + i * 0.137f) % 1f
+                    val x = gx * w + sin((tv * k + i) * TWO_PI) * w * 0.008f
+                    val y = h * (1.05f - ph * 1.1f)
+                    val r = (2f + (i % 4) * 1.6f).dp.toPx()
+                    drawCircle(Color.White.copy(alpha = 0.05f), radius = r, center = Offset(x, y))
+                    drawCircle(Color.White.copy(alpha = 0.22f), radius = r, center = Offset(x, y), style = Stroke(1.dp.toPx()))
+                }
             }
             Shell.PLAYSTATION -> {
-                // мягкие широкие дуги «волн» снизу
+                // расходящиеся «волны» снизу слева
                 val c = Offset(w * 0.2f, h * 1.25f)
-                for (k in 1..4) {
-                    drawCircle(Color.White.copy(alpha = 0.045f), radius = h * 0.45f * k, center = c, style = Stroke(2.dp.toPx()))
+                for (k in 0 until 5) {
+                    val f = ((k + tv * 5f) % 5f) / 5f
+                    drawCircle(
+                        Color.White.copy(alpha = 0.07f * (1f - f)),
+                        radius = h * 0.25f + f * h * 1.5f,
+                        center = c,
+                        style = Stroke(2.dp.toPx())
+                    )
                 }
             }
             Shell.XBOX -> {
-                // диагональный световой клин слева
-                val p = androidx.compose.ui.graphics.Path().apply {
+                // диагональный световой клин «дышит»
+                val pulse = 0.05f + 0.03f * sin(tv * TWO_PI * 3f)
+                val wedge = androidx.compose.ui.graphics.Path().apply {
                     moveTo(0f, 0f)
                     lineTo(w * 0.55f, 0f)
                     lineTo(0f, h * 0.9f)
                     close()
                 }
-                drawPath(p, skin.accent.copy(alpha = 0.07f))
+                drawPath(wedge, skin.accent.copy(alpha = pulse))
             }
             Shell.TVOS -> {
+                val cx = w * (0.5f + 0.25f * sin(tv * TWO_PI * 2f))
                 drawCircle(
-                    brush = Brush.radialGradient(listOf(Color.White.copy(alpha = 0.07f), Color.Transparent), center = Offset(w * 0.5f, 0f), radius = w * 0.7f),
+                    brush = Brush.radialGradient(listOf(Color.White.copy(alpha = 0.08f), Color.Transparent), center = Offset(cx, 0f), radius = w * 0.7f),
                     radius = w * 0.7f,
-                    center = Offset(w * 0.5f, 0f)
+                    center = Offset(cx, 0f)
                 )
             }
             Shell.METRO -> { /* чистый чёрный: плитки — единственный цвет */ }
@@ -504,7 +595,29 @@ fun ZenScreen(timeStr: String, dateStr: String, weatherLine: String, accent: Col
 // ============================================================ верхняя панель
 
 @Composable
-fun ClockBlock(timeStr: String, dateStr: String, greeting: String, skin: Skin, accent: Color) {
+fun ClockBlock(timeStr: String, dateStr: String, greeting: String, skin: Skin, accent: Color, animated: Boolean) {
+    // двоеточие в часах мягко «дышит» раз в секунду
+    var colonOn by remember { mutableStateOf(true) }
+    LaunchedEffect(animated) {
+        colonOn = true
+        if (animated) {
+            while (true) {
+                delay(1000)
+                colonOn = !colonOn
+            }
+        }
+    }
+    val timeText = remember(timeStr, colonOn, skin.text) {
+        buildAnnotatedString {
+            timeStr.forEach { ch ->
+                if (ch == ':' && !colonOn) {
+                    withStyle(SpanStyle(color = skin.text.copy(alpha = 0.25f))) { append(ch) }
+                } else {
+                    append(ch)
+                }
+            }
+        }
+    }
     Column {
         if (greeting.isNotBlank()) {
             Text(
@@ -517,7 +630,7 @@ fun ClockBlock(timeStr: String, dateStr: String, greeting: String, skin: Skin, a
             )
         }
         Text(
-            timeStr,
+            timeText,
             color = skin.text,
             fontSize = skin.clockSize.sp,
             fontFamily = skin.heading,
@@ -560,22 +673,6 @@ private fun NavButton(text: String, selected: Boolean, skin: Skin, accent: Color
                     .height(if (isActive) 3.dp else 2.dp)
                     .width(if (selected || isActive) 28.dp else 0.dp)
                     .background(if (isActive) accent else skin.text)
-            )
-        }
-
-        NavStyle.BRACKETS -> Box(
-            modifier = click
-                .background(if (isActive) accent else Color.Transparent)
-                .padding(horizontal = 10.dp, vertical = 6.dp)
-        ) {
-            Text(
-                skin.label(if (isActive || selected) "[ $text ]" else "  $text  "),
-                color = if (isActive) onAcc else if (selected) skin.text else skin.faint,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = skin.tracking.sp,
-                maxLines = 1,
-                softWrap = false
             )
         }
 
@@ -622,24 +719,28 @@ private fun NavButton(text: String, selected: Boolean, skin: Skin, accent: Color
             )
         }
 
-        NavStyle.CHUNKY -> {
-            val pill = RoundedCornerShape(50)
+        NavStyle.TICKET -> {
+            val ticket = RoundedCornerShape(4.dp)
             Box(
                 modifier = click
-                    .drawBehind {
-                        val off = 4.dp.toPx()
-                        drawRoundRect(skin.ink, Offset(off, off), size, CornerRadius(size.height / 2))
+                    .clip(ticket)
+                    .background(if (isActive) accent else if (selected) skin.accent.copy(alpha = 0.22f) else skin.surface)
+                    .border(1.5.dp, if (isActive || selected) accent else skin.line, ticket)
+                    .drawWithContent {
+                        drawContent()
+                        // вырезы по бокам, как у билета
+                        val rr = 5.dp.toPx()
+                        drawCircle(skin.bg, rr, Offset(0f, size.height / 2))
+                        drawCircle(skin.bg, rr, Offset(size.width, size.height / 2))
                     }
-                    .clip(pill)
-                    .background(if (isActive) accent else if (selected) skin.ink else skin.surface)
-                    .border(3.dp, skin.ink, pill)
-                    .padding(horizontal = 16.dp, vertical = 7.dp)
+                    .padding(horizontal = 18.dp, vertical = 7.dp)
             ) {
                 Text(
-                    text,
-                    color = if (isActive) onAcc else if (selected) skin.surface else skin.text,
+                    skin.label(text),
+                    color = if (isActive) onAcc else skin.text,
                     fontSize = 14.sp,
-                    fontWeight = FontWeight.Black,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = skin.tracking.sp,
                     maxLines = 1,
                     softWrap = false
                 )
@@ -678,7 +779,7 @@ fun NavBar(skin: Skin, accent: Color, current: Screen, onHome: () -> Unit, onApp
     Row(
         modifier = container,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (skin.nav == NavStyle.BLOCK || skin.nav == NavStyle.CHUNKY) 12.dp else 4.dp)
+        horizontalArrangement = Arrangement.spacedBy(if (skin.nav == NavStyle.BLOCK || skin.nav == NavStyle.TICKET) 12.dp else 4.dp)
     ) {
         NavButton("Главная", current == Screen.HOME, skin, accent, onHome)
         if (skin.nav == NavStyle.SPACED) Box(Modifier.width(1.dp).height(14.dp).background(skin.line))
@@ -689,6 +790,29 @@ fun NavBar(skin: Skin, accent: Color, current: Screen, onHome: () -> Unit, onApp
 }
 
 // ============================================================ плитки
+
+/** Лампочки по периметру плитки; [phase] сдвигает «бегущий» огонь на один шаг. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBulbs(color: Color, phase: Int) {
+    val inset = 5.dp.toPx()
+    val step = 15.dp.toPx()
+    val r = 1.8.dp.toPx()
+    val w = size.width - inset * 2
+    val h = size.height - inset * 2
+    val per = 2 * (w + h)
+    val n = (per / step).toInt().coerceAtLeast(4)
+    val st = per / n
+    for (k in 0 until n) {
+        val d = k * st
+        val pt = when {
+            d < w -> Offset(inset + d, inset)
+            d < w + h -> Offset(inset + w, inset + (d - w))
+            d < 2 * w + h -> Offset(inset + w - (d - w - h), inset + h)
+            else -> Offset(inset, inset + h - (d - 2 * w - h))
+        }
+        val on = ((k + phase) % 3) == 0
+        drawCircle(color.copy(alpha = if (on) 1f else 0.30f), radius = if (on) r * 1.25f else r, center = pt)
+    }
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -714,6 +838,8 @@ fun AppTile(
     val boost = when (skin.focus) {
         FocusStyle.RING -> 1.08f
         FocusStyle.SHADOW_LIFT -> 1.06f
+        FocusStyle.GLOW -> 1.06f
+        FocusStyle.MARQUEE -> 1.05f
         else -> 1f
     }
     // Плавный ease вместо пружины: без «подпрыгивания»
@@ -723,8 +849,11 @@ fun AppTile(
         label = "TileScale"
     )
     val underline = skin.focus == FocusStyle.UNDERLINE
+    val marquee = skin.focus == FocusStyle.MARQUEE
+    // у «Графита» и «Кинозала» невыбранные плитки чуть притушены — выбранная как будто в луче света
+    val dimOthers = underline || marquee
     val dimOverlay by animateFloatAsState(
-        targetValue = if (underline && !isActive) 0.40f else 0f,
+        targetValue = if (dimOthers && !isActive) 0.40f else 0f,
         animationSpec = tween(300),
         label = "TileDim"
     )
@@ -747,8 +876,18 @@ fun AppTile(
     val square = skin.tileKind == TileKind.SQUARE
     val w = if (square) (st.tileSize.widthDp * 0.75f).dp else st.tileSize.widthDp.dp
     val h = if (square) w else w * 9 / 16
-    val mono = skin.focus == FocusStyle.TERMINAL && !isActive
-    val tint: ColorFilter? = if (mono) ColorFilter.tint(skin.text.copy(alpha = 0.9f), BlendMode.Modulate) else null
+    val tint: ColorFilter? = null
+    // бегущие огни «Кинозала» вокруг выбранной плитки
+    val bulbT: State<Float> = if (marquee && isActive) {
+        rememberInfiniteTransition(label = "Bulbs").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart),
+            label = "BulbT"
+        )
+    } else {
+        remember { mutableStateOf(0f) }
+    }
 
     // В сетке «Приложения» ячейка шире плитки, и обычный width() растягивался до ширины ячейки
     // при прежней высоте: плитки становились вытянутыми, баннеры обрезались. wrapContentWidth это снимает.
@@ -807,6 +946,10 @@ fun AppTile(
                 }
                 .skinSurface(tileSkin, if (underline) false else isActive, tileAccent)
                 .clip(tileSkin.shape())
+                .drawWithContent {
+                    drawContent()
+                    if (marquee && isActive) drawBulbs(tileAccent, (bulbT.value * 12f).toInt())
+                }
                 .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                 .hoverable(interactionSource)
                 .combinedClickable(
@@ -881,10 +1024,7 @@ fun AppTile(
         }
         if (st.tileLabels && skin.labelMode == LabelMode.BELOW) {
             Spacer(Modifier.height(if (skin.focus == FocusStyle.HARD_SHADOW) 16.dp else 9.dp))
-            val labelText = when (skin.focus) {
-                FocusStyle.TERMINAL -> (if (isActive) "> " else "  ") + skin.label(app.label)
-                else -> skin.label(app.label)
-            }
+            val labelText = skin.label(app.label)
             Text(
                 labelText,
                 color = if (isActive) skin.text else skin.dim,
@@ -1383,6 +1523,8 @@ fun SettingsScreen(
     tempNow: String?,
     isDefaultHome: Boolean,
     cleaning: Boolean,
+    weatherStatus: String,
+    weatherBusy: Boolean,
     firstFocus: FocusRequester,
     onPickBackground: () -> Unit,
     onClearBackground: () -> Unit,
@@ -1447,7 +1589,7 @@ fun SettingsScreen(
                         st.update { slideShuffle = !slideShuffle }
                     }
                     SettingRow("Убрать свои картинки", "Очистить", accent) { onClearBackground() }
-                    SettingRow("Анимации (погода, осадки)", onOff(st.animations), accent, on = st.animations) {
+                    SettingRow("Анимации (фон оболочки, погода)", onOff(st.animations), accent, on = st.animations) {
                         st.update { animations = !animations }
                     }
                     SettingRow("Скорость анимаций", st.animSpeed.label, accent) { st.update { animSpeed = animSpeed.next() } }
@@ -1474,7 +1616,13 @@ fun SettingsScreen(
                     }
                     SettingRow("Единицы", if (st.fahrenheit) "°F" else "°C", accent) { st.update { fahrenheit = !fahrenheit } }
                     SettingRow("Город", cityName, accent) { onPickCity() }
-                    SettingRow("Обновить погоду", "Сейчас", accent) { onRefreshWeather() }
+                    SettingRow(
+                        "Обновить погоду",
+                        weatherStatus,
+                        accent,
+                        on = if (weatherBusy) true else null,
+                        hint = "Нажмите, чтобы обновить сейчас"
+                    ) { onRefreshWeather() }
                 }
                 SettingsCategory.INTERFACE -> {
                     SettingRow(
