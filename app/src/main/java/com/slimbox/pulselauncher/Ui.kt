@@ -248,36 +248,19 @@ fun ThemeBackground(
     slideMs: Long,
     targetW: Int,
     targetH: Int,
-    parallax: Float,
     gifLoader: ImageLoader,
     weather: WeatherData?
 ) {
-    // Лёгкий параллакс: фон чуть сдвигается вслед за выбранной плиткой (только по горизонтали)
-    val shift by animateFloatAsState(
-        targetValue = if (animated) parallax else 0f,
-        animationSpec = tween(900, easing = FastOutSlowInEasing),
-        label = "Parallax"
-    )
     Box(Modifier.fillMaxSize()) {
         val customEmpty = bgMode == BgMode.CUSTOM && bgSources.isEmpty()
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = 1.06f
-                    scaleY = 1.06f
-                    translationX = -shift * size.width * 0.02f
-                }
-        ) {
-            if (bgMode == BgMode.SKIN || customEmpty) {
-                SkinBackdrop(skin, animated, speed)
-            } else if (bgMode == BgMode.WEATHER) {
+        if (bgMode == BgMode.SKIN || customEmpty) {
+            SkinBackdrop(skin, animated, speed)
+        } else {
+            if (bgMode == BgMode.WEATHER) {
                 WeatherBackground(weather, speed, animated)
             } else {
                 CustomBackground(bgSources, slideMs, targetW, targetH, gifLoader)
             }
-        }
-        if (!(bgMode == BgMode.SKIN || customEmpty)) {
             // вуаль цвета оболочки: текст читается и на картинке, и на светлых оболочках
             Box(Modifier.fillMaxSize().background(skin.bg.copy(alpha = if (skin.isLight) 0.80f else 0.42f)))
         }
@@ -324,7 +307,7 @@ private fun CustomBackground(sources: List<String>, intervalMs: Long, targetW: I
 // Рисунок оболочки. Движение — только у оболочек, где оно красиво; остальные рисуются один раз.
 // Все циклы целочисленные, поэтому зацикливание бесшовное.
 @Composable
-private fun SkinBackdrop(skin: Skin, animated: Boolean, speed: Float) {
+internal fun SkinBackdrop(skin: Skin, animated: Boolean, speed: Float) {
     val dynamic = animated && when (skin.shell) {
         Shell.DECO, Shell.CINEMA, Shell.OCEAN, Shell.PLAYSTATION, Shell.XBOX, Shell.TVOS -> true
         else -> false
@@ -432,7 +415,7 @@ private fun SkinBackdrop(skin: Skin, animated: Boolean, speed: Float) {
                 }
                 for (i in 0 until 28) {
                     val gx = (i * 0.618034f) % 1f
-                    val k = 6 + (i % 4) * 2
+                    val k = 2 + (i % 3)
                     val ph = (tv * k + i * 0.137f) % 1f
                     val x = gx * w + sin((tv * k + i) * TWO_PI) * w * 0.008f
                     val y = h * (1.05f - ph * 1.1f)
@@ -491,7 +474,7 @@ private fun weatherGradient(kind: WeatherKind?, day: Boolean): Pair<Color, Color
 
 // Фон по текущей погоде: цвет неба и неспешные капли или снежинки
 @Composable
-private fun WeatherBackground(weather: WeatherData?, speed: Float, animated: Boolean) {
+internal fun WeatherBackground(weather: WeatherData?, speed: Float, animated: Boolean) {
     val kind = weather?.let { weatherKind(it.code) }
     val day = weather?.isDay ?: false
     val (top, bottom) = weatherGradient(kind, day)
@@ -531,63 +514,6 @@ private fun WeatherBackground(weather: WeatherData?, speed: Float, animated: Boo
                     )
                 }
             }
-        }
-    }
-}
-
-// ============================================================ заставка
-
-@Composable
-fun ZenScreen(timeStr: String, dateStr: String, weatherLine: String, accent: Color, onExit: () -> Unit) {
-    val skin = LocalSkin.current
-    val focusRequester = remember { FocusRequester() }
-    // Без фокусируемого элемента пульт не доставляет клавиши — выйти можно было только Back
-    LaunchedEffect(Unit) {
-        delay(80)
-        try { focusRequester.requestFocus() } catch (_: Exception) { }
-    }
-    // Часы медленно «плавают» по экрану — защита от выгорания
-    val drift by rememberInfiniteTransition(label = "Zen").animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(120000, easing = LinearEasing), RepeatMode.Restart),
-        label = "ZenDrift"
-    )
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(skin.bg.copy(alpha = 0.90f))
-            .focusRequester(focusRequester)
-            .focusable()
-            .onKeyEvent { e ->
-                if (e.type == KeyEventType.KeyDown) { onExit(); true } else false
-            }
-    ) {
-        Column(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .offset {
-                    IntOffset(
-                        (sin(drift * TWO_PI) * 90.dp.toPx()).toInt(),
-                        (sin(drift * TWO_PI * 2f + 1f) * 50.dp.toPx()).toInt()
-                    )
-                },
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                timeStr,
-                color = skin.text,
-                fontSize = (skin.clockSize * 1.8f).sp,
-                fontFamily = skin.heading,
-                fontWeight = skin.clockWeight
-            )
-            Text(dateStr, color = skin.dim, fontSize = 22.sp, letterSpacing = skin.tracking.sp)
-            if (weatherLine.isNotBlank()) {
-                Spacer(Modifier.height(10.dp))
-                Text(weatherLine, color = accent, fontSize = 20.sp, fontWeight = FontWeight.Medium)
-            }
-            Spacer(Modifier.height(28.dp))
-            Text("Нажмите любую кнопку", color = skin.faint, fontSize = 13.sp)
         }
     }
 }
@@ -882,7 +808,7 @@ fun AppTile(
         rememberInfiniteTransition(label = "Bulbs").animateFloat(
             initialValue = 0f,
             targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart),
+            animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Restart),
             label = "BulbT"
         )
     } else {
@@ -1531,6 +1457,7 @@ fun SettingsScreen(
     onPickCity: () -> Unit,
     onRefreshWeather: () -> Unit,
     onSetHome: () -> Unit,
+    onShowSaver: () -> Unit,
     onCleanRam: () -> Unit,
     onOpenAndroidSettings: () -> Unit,
     onEditName: () -> Unit,
@@ -1647,6 +1574,10 @@ fun SettingsScreen(
                         st.update { focusSound = !focusSound }
                     }
                     SettingRow("Заставка при бездействии", st.idle.label, accent) { st.update { idle = idle.next() } }
+                    SettingRow("Вид заставки", st.saver.label, accent, hint = "«Слайд-шоу» берёт картинки из «Своих картинок»") {
+                        st.update { saver = saver.next() }
+                    }
+                    SettingRow("Показать заставку сейчас", "Запустить", accent) { onShowSaver() }
                 }
                 SettingsCategory.METRICS -> {
                     SettingRow("Память (ОЗУ)", onOff(st.showRam), accent, on = st.showRam) { st.update { showRam = !showRam } }
@@ -1658,7 +1589,16 @@ fun SettingsScreen(
                         on = if (tempNow == null) null else st.showTemp,
                         hint = if (tempNow == null) "Эта прошивка не отдаёт данные датчика" else null
                     ) { st.update { showTemp = !showTemp } }
-                    SettingRow("Сеть", onOff(st.showNet), accent, on = st.showNet) { st.update { showNet = !showNet } }
+                    SettingRow(
+                        "Виджет сети",
+                        onOff(st.netWidget),
+                        accent,
+                        on = st.netWidget,
+                        hint = "Скорость сейчас, график, канал и значок VPN"
+                    ) { st.update { netWidget = !netWidget } }
+                    SettingRow("Сеть (текстом)", onOff(st.showNet), accent, on = st.showNet, hint = "Скрывается, пока включён виджет сети") {
+                        st.update { showNet = !showNet }
+                    }
                     SettingRow("Время работы", onOff(st.showUptime), accent, on = st.showUptime) {
                         st.update { showUptime = !showUptime }
                     }

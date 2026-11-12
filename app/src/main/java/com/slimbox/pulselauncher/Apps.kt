@@ -51,7 +51,7 @@ import androidx.core.content.ContextCompat
 import java.util.Collections
 import java.util.Locale
 
-const val APP_VERSION = "2.6.0"
+const val APP_VERSION = "2.7.0"
 
 // ============================================================ настройки
 
@@ -262,6 +262,15 @@ enum class DimLevel(val label: String, val alpha: Float) {
     NONE("Нет", 0f), LOW("Слабое", 0.15f), MID("Среднее", 0.3f), HIGH("Сильное", 0.45f)
 }
 
+enum class ScreensaverMode(val label: String) {
+    SPACE("Полёт сквозь звёзды"),
+    ANALOG("Аналоговые часы"),
+    WEATHER("Погода как картина"),
+    PHOTOS("Слайд-шоу из своих фото"),
+    SHELL("Фон оболочки"),
+    DRIFT("Плавающие часы")
+}
+
 enum class IdleMode(val label: String, val minutes: Int) {
     OFF("Выключена", 0), M5("5 мин", 5), M10("10 мин", 10), M30("30 мин", 30)
 }
@@ -329,6 +338,7 @@ class LauncherSettings(private val prefs: SharedPreferences) {
     var showRecent by mutableStateOf(prefs.getBoolean("s_recent", true))
     var focusSound by mutableStateOf(prefs.getBoolean("s_focus_sound", true))
     var idle by mutableStateOf(load("s_idle", IdleMode.M10))
+    var saver by mutableStateOf(load("s_saver", ScreensaverMode.SPACE))
 
     // показатели
     var showRam by mutableStateOf(prefs.getBoolean("s_m_ram", true))
@@ -336,6 +346,7 @@ class LauncherSettings(private val prefs: SharedPreferences) {
     var showTemp by mutableStateOf(prefs.getBoolean("s_m_temp", true))
     var showNet by mutableStateOf(prefs.getBoolean("s_m_net", true))
     var showUptime by mutableStateOf(prefs.getBoolean("s_m_uptime", false))
+    var netWidget by mutableStateOf(prefs.getBoolean("s_net_widget", true))
 
     fun persist() {
         prefs.edit()
@@ -365,6 +376,8 @@ class LauncherSettings(private val prefs: SharedPreferences) {
             .putBoolean("s_recent", showRecent)
             .putBoolean("s_focus_sound", focusSound)
             .putString("s_idle", idle.name)
+            .putString("s_saver", saver.name)
+            .putBoolean("s_net_widget", netWidget)
             .putBoolean("s_m_ram", showRam)
             .putBoolean("s_m_disk", showDisk)
             .putBoolean("s_m_temp", showTemp)

@@ -143,6 +143,10 @@ fun LauncherScreen(homeTick: Int) {
     var uptimeStr by remember { mutableStateOf("…") }
     var cleaning by remember { mutableStateOf(false) }
     var isHome by remember { mutableStateOf(isDefaultHome(context)) }
+    var netInfo by remember { mutableStateOf(NetInfo("…", false, null)) }
+    var netDown by remember { mutableStateOf(0f) }
+    var netUp by remember { mutableStateOf(0f) }
+    var netHistory by remember { mutableStateOf<List<Float>>(emptyList()) }
 
     var city by remember { mutableStateOf(loadCity(prefs)) }
     var weather by remember { mutableStateOf(loadWeatherCache(prefs, loadCity(prefs))) }
@@ -292,6 +296,26 @@ fun LauncherScreen(homeTick: Int) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    // Живой виджет сети: замеры раз в секунду, только пока виджет нужен и лаунчер на экране
+    LaunchedEffect(settings.netWidget, resumed, activeScreen) {
+        if (!settings.netWidget || !resumed || activeScreen != Screen.HOME) return@LaunchedEffect
+        val sampler = NetSampler()
+        var tick = 0
+        netInfo = withContext(Dispatchers.IO) { readNetInfo(context) }
+        sampler.sample(netInfo.vpn)
+        while (true) {
+            delay(1000)
+            if (tick % 5 == 4) netInfo = withContext(Dispatchers.IO) { readNetInfo(context) }
+            tick++
+            val r = withContext(Dispatchers.IO) { sampler.sample(netInfo.vpn) }
+            if (r != null) {
+                netDown = r.first
+                netUp = r.second
+                netHistory = (netHistory + r.first).takeLast(40)
+            }
+        }
+    }
+
     // Заставка при бездействии (только пока лаунчер на экране)
     LaunchedEffect(settings.idle, activeScreen, resumed) {
         if (settings.idle == IdleMode.OFF || activeScreen == Screen.ZEN || !resumed) return@LaunchedEffect
@@ -391,13 +415,6 @@ fun LauncherScreen(homeTick: Int) {
         weatherUpdatedAt > 0L -> "Обновлено " + SimpleDateFormat("HH:mm", Locale("ru")).format(Date(weatherUpdatedAt))
         else -> "Ещё не загружено"
     }
-    // положение выбранной плитки в списке (-1…1): фон слегка сдвигается вслед за ней
-    val focusIdx = focusedApp?.let { f ->
-        if (activeScreen == Screen.HOME) pinnedApps.indexOfFirst { it.packageName == f.packageName }
-        else allApps.indexOfFirst { it.packageName == f.packageName }
-    } ?: -1
-    val focusCount = if (activeScreen == Screen.HOME) pinnedApps.size else allApps.size
-    val parallax = if (focusIdx >= 0 && focusCount > 1) focusIdx.toFloat() / (focusCount - 1) * 2f - 1f else 0f
     val weatherLine = weather?.let { "${fmtTemp(it.temp, settings.fahrenheit)} · ${weatherText(it.code)} · ${it.city}" } ?: ""
     val bgSummary = when {
         settings.bgFolder.isNotBlank() -> "Папка: ${File(settings.bgFolder).name} (${bgSources.size})"
@@ -439,13 +456,25 @@ fun LauncherScreen(homeTick: Int) {
                 slideMs = settings.slideInterval.seconds * 1000L,
                 targetW = pxW,
                 targetH = pxH,
-                parallax = parallax,
                 gifLoader = gifImageLoader,
                 weather = weather
             )
 
             if (activeScreen == Screen.ZEN) {
-                ZenScreen(timeStr, dateStr, weatherLine, accent) { activeScreen = Screen.HOME }
+                ScreensaverScreen(
+                    mode = settings.saver,
+                    timeStr = timeStr,
+                    dateStr = dateStr,
+                    weather = weather,
+                    fahrenheit = settings.fahrenheit,
+                    accent = accent,
+                    skin = skin,
+                    speed = animSpeed,
+                    bgSources = bgSources,
+                    targetW = pxW,
+                    targetH = pxH,
+                    loader = gifImageLoader
+                ) { activeScreen = Screen.HOME }
             } else {
                 @Composable
                 fun WeatherSlot(compact: Boolean) {
@@ -680,17 +709,21 @@ fun LauncherScreen(homeTick: Int) {
                                 if (settings.showRam) add("ОЗУ" to ramStr)
                                 if (settings.showDisk) add("Диск" to storageStr)
                                 if (settings.showTemp && tmp != null) add("Темп." to tmp)
-                                if (settings.showNet) add("Сеть" to netStr)
+                                if (settings.showNet && !settings.netWidget) add("Сеть" to netStr)
                                 if (settings.showUptime) add("Работает" to uptimeStr)
                             }
-                            if (statusItems.isNotEmpty()) {
+                            if (statusItems.isNotEmpty() || settings.netWidget) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = SIDE),
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = SIDE),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     statusItems.forEachIndexed { i, item ->
                                         if (i > 0) StatusDivider(skin)
                                         StatusItem(item.first, item.second, skin)
+                                    }
+                                    Spacer(Modifier.weight(1f))
+                                    if (settings.netWidget) {
+                                        NetWidget(netInfo, netDown, netUp, netHistory, skin, accent)
                                     }
                                 }
                             }
@@ -768,6 +801,7 @@ fun LauncherScreen(homeTick: Int) {
                                 },
                                 onPickCity = { showCityPicker = true },
                                 onRefreshWeather = { manualRefresh = true; weatherTick++ },
+                                onShowSaver = { activeScreen = Screen.ZEN },
                                 onSetHome = {
                                     if (!requestDefaultHome(context)) showHomeHint = true
                                 },
