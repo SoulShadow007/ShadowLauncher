@@ -25,6 +25,7 @@ import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
@@ -107,9 +108,24 @@ enum class Shell(val label: String, val blurb: String) {
     METRO("Метро", "Цветные плоские плитки")
 }
 
-enum class TileKind { WIDE, SQUARE }
+enum class TileKind { WIDE, SQUARE, POSTER, CIRCLE }
+
+/** Раскладка главного экрана — у каждой оболочки своя. */
+enum class HomeLayout {
+    ROW,        // Графит: ряд плиток внизу, имя приложения над ним
+    CONSOLE,    // PlayStation: большая карточка выбранного приложения + ряд квадратных значков
+    MOSAIC,     // Xbox: одна крупная плитка и две строки мелких
+    SHOWCASE,   // Apple TV: крупные плитки по центру экрана
+    CONTENTS,   // Бумага: журнальное оглавление списком + иллюстрация
+    SYMMETRIC,  // Арт-деко: симметричная композиция по центру в рамке
+    POSTERS,    // Кинозал: афиши-постеры и вывеска «Сейчас в зале»
+    BUBBLES,    // Глубина: круглые плитки-пузыри, покачиваются на воде
+    LIVE        // Метро: цветные «живые» плитки, переворачиваются
+}
+
+/** Раскладка верхней панели (часы, навигация, погода). */
+enum class HeaderLayout { CLASSIC, CENTERED, CONSOLE, SHOWCASE, MASTHEAD }
 enum class LabelMode { BELOW, FOCUSED_ONLY, INSIDE }
-enum class HomeArrangement { ROW, GRID2 }
 
 /** Как выглядит выбранный элемент. */
 enum class FocusStyle { UNDERLINE, HARD_SHADOW, FRAME, RING, SHADOW_LIFT, FRAME_THICK, MARQUEE, GLOW }
@@ -117,7 +133,7 @@ enum class FocusStyle { UNDERLINE, HARD_SHADOW, FRAME, RING, SHADOW_LIFT, FRAME_
 /** Как выглядят кнопки «Главная / Приложения / Настройки». */
 enum class NavStyle { UNDERLINE, BLOCK, SPACED, GLASS, TICKET }
 
-enum class ShapeKind { ROUND, SQUARE, CUT }
+enum class ShapeKind { ROUND, SQUARE, CUT, CIRCLE }
 
 /** Набор токенов оболочки: цвета, шрифты, формы, стиль фокуса и навигации. */
 data class Skin(
@@ -145,7 +161,8 @@ data class Skin(
     val shadowDp: Int,
     val tileKind: TileKind = TileKind.WIDE,
     val labelMode: LabelMode = LabelMode.BELOW,
-    val arrangement: HomeArrangement = HomeArrangement.ROW,
+    val home: HomeLayout = HomeLayout.ROW,
+    val header: HeaderLayout = HeaderLayout.CLASSIC,
     val colorTiles: Boolean = false,
     val bgTop: Color? = null,
     val bgBottom: Color? = null
@@ -157,6 +174,7 @@ data class Skin(
         ShapeKind.ROUND -> RoundedCornerShape(r.dp)
         ShapeKind.SQUARE -> RectangleShape
         ShapeKind.CUT -> CutCornerShape(r.dp)
+        ShapeKind.CIRCLE -> CircleShape
     }
 
     fun label(s: String): String = if (upperLabels) s.uppercase() else s
@@ -180,7 +198,8 @@ fun skinFor(shell: Shell): Skin = when (shell) {
         heading = FontFamily.Serif, body = FontFamily.SansSerif,
         clockSize = 58, clockWeight = FontWeight.Bold, headingWeight = FontWeight.Bold,
         upperLabels = false, upperHeading = false, prompt = false, tracking = 0f,
-        shapeKind = ShapeKind.ROUND, corner = 4, focus = FocusStyle.HARD_SHADOW, nav = NavStyle.BLOCK, shadowDp = 4
+        shapeKind = ShapeKind.ROUND, corner = 4, focus = FocusStyle.HARD_SHADOW, nav = NavStyle.BLOCK, shadowDp = 4,
+        home = HomeLayout.CONTENTS, header = HeaderLayout.MASTHEAD
     )
     Shell.DECO -> Skin(
         shell = shell, isLight = false,
@@ -189,7 +208,8 @@ fun skinFor(shell: Shell): Skin = when (shell) {
         heading = FontFamily.Serif, body = FontFamily.Serif,
         clockSize = 60, clockWeight = FontWeight.Light, headingWeight = FontWeight.Normal,
         upperLabels = true, upperHeading = true, prompt = false, tracking = 3f,
-        shapeKind = ShapeKind.CUT, corner = 12, focus = FocusStyle.FRAME, nav = NavStyle.SPACED, shadowDp = 0
+        shapeKind = ShapeKind.CUT, corner = 12, focus = FocusStyle.FRAME, nav = NavStyle.SPACED, shadowDp = 0,
+        home = HomeLayout.SYMMETRIC, header = HeaderLayout.CENTERED
     )
     Shell.CINEMA -> Skin(
         shell = shell, isLight = false,
@@ -199,7 +219,8 @@ fun skinFor(shell: Shell): Skin = when (shell) {
         clockSize = 60, clockWeight = FontWeight.Bold, headingWeight = FontWeight.Bold,
         upperLabels = true, upperHeading = false, prompt = false, tracking = 2f,
         shapeKind = ShapeKind.ROUND, corner = 4, focus = FocusStyle.MARQUEE, nav = NavStyle.TICKET, shadowDp = 0,
-        tileKind = TileKind.WIDE, labelMode = LabelMode.BELOW,
+        tileKind = TileKind.POSTER, labelMode = LabelMode.INSIDE,
+        home = HomeLayout.POSTERS,
         bgTop = Color(0xFF3A0A14), bgBottom = Color(0xFF0A0206)
     )
     Shell.OCEAN -> Skin(
@@ -210,7 +231,8 @@ fun skinFor(shell: Shell): Skin = when (shell) {
         clockSize = 62, clockWeight = FontWeight.Light, headingWeight = FontWeight.Normal,
         upperLabels = false, upperHeading = false, prompt = false, tracking = 0f,
         shapeKind = ShapeKind.ROUND, corner = 28, focus = FocusStyle.GLOW, nav = NavStyle.GLASS, shadowDp = 0,
-        tileKind = TileKind.WIDE, labelMode = LabelMode.BELOW,
+        tileKind = TileKind.CIRCLE, labelMode = LabelMode.FOCUSED_ONLY,
+        home = HomeLayout.BUBBLES,
         bgTop = Color(0xFF0B5C7A), bgBottom = Color(0xFF021520)
     )
     Shell.PLAYSTATION -> Skin(
@@ -222,6 +244,7 @@ fun skinFor(shell: Shell): Skin = when (shell) {
         upperLabels = false, upperHeading = false, prompt = false, tracking = 0f,
         shapeKind = ShapeKind.ROUND, corner = 16, focus = FocusStyle.RING, nav = NavStyle.UNDERLINE, shadowDp = 0,
         tileKind = TileKind.WIDE, labelMode = LabelMode.FOCUSED_ONLY,
+        home = HomeLayout.CONSOLE, header = HeaderLayout.CONSOLE,
         bgTop = Color(0xFF0B2A78), bgBottom = Color(0xFF020512)
     )
     Shell.XBOX -> Skin(
@@ -232,7 +255,7 @@ fun skinFor(shell: Shell): Skin = when (shell) {
         clockSize = 44, clockWeight = FontWeight.Normal, headingWeight = FontWeight.SemiBold,
         upperLabels = false, upperHeading = false, prompt = false, tracking = 0f,
         shapeKind = ShapeKind.SQUARE, corner = 0, focus = FocusStyle.FRAME_THICK, nav = NavStyle.UNDERLINE, shadowDp = 0,
-        tileKind = TileKind.WIDE, labelMode = LabelMode.INSIDE, arrangement = HomeArrangement.GRID2,
+        tileKind = TileKind.WIDE, labelMode = LabelMode.INSIDE, home = HomeLayout.MOSAIC,
         bgTop = Color(0xFF123B17), bgBottom = Color(0xFF040404)
     )
     Shell.TVOS -> Skin(
@@ -244,6 +267,7 @@ fun skinFor(shell: Shell): Skin = when (shell) {
         upperLabels = false, upperHeading = false, prompt = false, tracking = 0f,
         shapeKind = ShapeKind.ROUND, corner = 20, focus = FocusStyle.SHADOW_LIFT, nav = NavStyle.GLASS, shadowDp = 0,
         tileKind = TileKind.WIDE, labelMode = LabelMode.FOCUSED_ONLY,
+        home = HomeLayout.SHOWCASE, header = HeaderLayout.SHOWCASE,
         bgTop = Color(0xFF3A3F5C), bgBottom = Color(0xFF0C0E16)
     )
     Shell.METRO -> Skin(
@@ -254,7 +278,7 @@ fun skinFor(shell: Shell): Skin = when (shell) {
         clockSize = 56, clockWeight = FontWeight.Light, headingWeight = FontWeight.Light,
         upperLabels = false, upperHeading = false, prompt = false, tracking = 0f,
         shapeKind = ShapeKind.SQUARE, corner = 0, focus = FocusStyle.FRAME_THICK, nav = NavStyle.UNDERLINE, shadowDp = 0,
-        tileKind = TileKind.WIDE, labelMode = LabelMode.INSIDE, arrangement = HomeArrangement.GRID2, colorTiles = true
+        tileKind = TileKind.WIDE, labelMode = LabelMode.INSIDE, home = HomeLayout.LIVE, colorTiles = true
     )
 }
 

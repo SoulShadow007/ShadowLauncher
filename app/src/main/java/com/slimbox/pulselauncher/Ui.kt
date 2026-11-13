@@ -94,6 +94,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -521,7 +522,15 @@ internal fun WeatherBackground(weather: WeatherData?, speed: Float, animated: Bo
 // ============================================================ верхняя панель
 
 @Composable
-fun ClockBlock(timeStr: String, dateStr: String, greeting: String, skin: Skin, accent: Color, animated: Boolean) {
+fun ClockBlock(
+    timeStr: String,
+    dateStr: String,
+    greeting: String,
+    skin: Skin,
+    accent: Color,
+    animated: Boolean,
+    centered: Boolean = false
+) {
     // двоеточие в часах мягко «дышит» раз в секунду
     var colonOn by remember { mutableStateOf(true) }
     LaunchedEffect(animated) {
@@ -544,7 +553,7 @@ fun ClockBlock(timeStr: String, dateStr: String, greeting: String, skin: Skin, a
             }
         }
     }
-    Column {
+    Column(horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
         if (greeting.isNotBlank()) {
             Text(
                 skin.label(if (skin.prompt) "> $greeting" else greeting),
@@ -717,6 +726,37 @@ fun NavBar(skin: Skin, accent: Color, current: Screen, onHome: () -> Unit, onApp
 
 // ============================================================ плитки
 
+/** Удержание ОК (или MENU) на пульте = долгое нажатие; отпускание после него не считается кликом. */
+fun Modifier.remoteLongPress(longFired: BooleanArray, onLongClick: () -> Unit): Modifier =
+    this.onPreviewKeyEvent { e ->
+        val code = e.nativeKeyEvent.keyCode
+        val repeat = e.nativeKeyEvent.repeatCount
+        val isCenter = code == KeyEvent.KEYCODE_DPAD_CENTER ||
+            code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
+        val isMenu = code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_BUTTON_Y
+        when {
+            e.type == KeyEventType.KeyDown && isMenu && repeat == 0 -> { onLongClick(); true }
+            e.type == KeyEventType.KeyDown && isCenter && repeat == 0 -> { longFired[0] = false; false }
+            e.type == KeyEventType.KeyDown && isCenter && repeat > 0 -> {
+                if (!longFired[0]) { longFired[0] = true; onLongClick() }
+                true
+            }
+            e.type == KeyEventType.KeyUp && isCenter && longFired[0] -> { longFired[0] = false; true }
+            else -> false
+        }
+    }
+
+/** Размеры плитки (ширина, высота) по её типу и настройке «Размер плиток». */
+fun tileDims(st: LauncherSettings, kind: TileKind): Pair<Dp, Dp> {
+    val base = st.tileSize.widthDp.toFloat()
+    return when (kind) {
+        TileKind.WIDE -> Pair(base.dp, (base * 9f / 16f).dp)
+        TileKind.SQUARE -> Pair((base * 0.5f).dp, (base * 0.5f).dp)
+        TileKind.POSTER -> Pair((base * 0.62f).dp, (base * 0.93f).dp)
+        TileKind.CIRCLE -> Pair((base * 0.62f).dp, (base * 0.62f).dp)
+    }
+}
+
 /** Лампочки по периметру плитки; [phase] сдвигает «бегущий» огонь на один шаг. */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBulbs(color: Color, phase: Int) {
     val inset = 5.dp.toPx()
@@ -747,6 +787,11 @@ fun AppTile(
     st: LauncherSettings,
     skin: Skin,
     tileAccent: Color,
+    kind: TileKind = skin.tileKind,
+    sizeOverride: Pair<Dp, Dp>? = null,
+    bob: State<Float>? = null,
+    bobIndex: Int = 0,
+    liveFlip: Boolean = false,
     pinned: Boolean = false,
     focusRequester: FocusRequester? = null,
     onFocused: () -> Unit,
@@ -795,13 +840,25 @@ fun AppTile(
     )
 
     // «Как в оболочке» — форма оболочки; иначе скругление, выбранное в настройках
-    val tileSkin = remember(skin, st.tileCorner) {
-        if (st.tileCorner == TileCorner.AUTO) skin
-        else skin.copy(shapeKind = ShapeKind.ROUND, corner = st.tileCorner.dp)
+    val tileSkin = remember(skin, st.tileCorner, kind) {
+        when {
+            kind == TileKind.CIRCLE -> skin.copy(shapeKind = ShapeKind.CIRCLE)
+            st.tileCorner == TileCorner.AUTO -> skin
+            else -> skin.copy(shapeKind = ShapeKind.ROUND, corner = st.tileCorner.dp)
+        }
     }
-    val square = skin.tileKind == TileKind.SQUARE
-    val w = if (square) (st.tileSize.widthDp * 0.75f).dp else st.tileSize.widthDp.dp
-    val h = if (square) w else w * 9 / 16
+    val dims = sizeOverride ?: tileDims(st, kind)
+    val w = dims.first
+    val h = dims.second
+    val insideLabel = st.tileLabels && (kind == TileKind.POSTER || skin.labelMode == LabelMode.INSIDE)
+    val belowLabel = st.tileLabels && kind != TileKind.POSTER && skin.labelMode == LabelMode.BELOW
+    val focusLabel = st.tileLabels && kind != TileKind.POSTER && skin.labelMode == LabelMode.FOCUSED_ONLY
+    // «живая» плитка переворачивается и показывает название
+    val flipRot by animateFloatAsState(
+        targetValue = if (liveFlip) 180f else 0f,
+        animationSpec = tween(900, easing = FastOutSlowInEasing),
+        label = "LiveFlip"
+    )
     val tint: ColorFilter? = null
     // бегущие огни «Кинозала» вокруг выбранной плитки
     val bulbT: State<Float> = if (marquee && isActive) {
@@ -843,13 +900,21 @@ fun AppTile(
             .bringIntoViewRequester(bringRequester)
             .onSizeChanged { tileBox = it }
             // всё читается в слое, а не при композиции — без перекомпоновки на каждом кадре
-            .graphicsLayer { scaleX = scale; scaleY = scale },
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                if (bob != null) translationY = sin(bob.value * TWO_PI * 3f + bobIndex * 0.9f) * 7.dp.toPx()
+            },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(h)
+                .graphicsLayer {
+                    rotationX = flipRot
+                    cameraDistance = 14f * density
+                }
                 .onPreviewKeyEvent { e ->
                     val code = e.nativeKeyEvent.keyCode
                     val repeat = e.nativeKeyEvent.repeatCount
@@ -887,22 +952,28 @@ fun AppTile(
             contentAlignment = Alignment.Center
         ) {
             val banner = app.banner
-            val showBanner = st.tileStyle == TileStyle.BANNER && banner != null
+            val showBanner = kind == TileKind.WIDE && st.tileStyle == TileStyle.BANNER && banner != null
             // непрозрачная основа: обои не просвечивают сквозь плитку
             Box(Modifier.fillMaxSize().background(skin.surface))
             Box(
-                Modifier.fillMaxSize().background(
-                    when {
-                        skin.colorTiles -> app.dominantColor
-                        showBanner -> app.bannerBg
-                        else -> app.dominantColor.copy(alpha = 0.12f)
+                Modifier.fillMaxSize().then(
+                    if (kind == TileKind.POSTER) {
+                        Modifier.background(Brush.verticalGradient(listOf(app.dominantColor.copy(alpha = 0.70f), skin.surface)))
+                    } else {
+                        Modifier.background(
+                            when {
+                                skin.colorTiles -> app.dominantColor
+                                showBanner -> app.bannerBg
+                                else -> app.dominantColor.copy(alpha = 0.12f)
+                            }
+                        )
                     }
                 )
             )
             if (showBanner && banner != null) {
                 val ratio = banner.width.toFloat() / banner.height.toFloat()
                 // Баннер почти 16:9 — заполняем плитку; иначе вписываем целиком на подложке его цвета
-                val fill = !square && abs(ratio - 16f / 9f) < 0.12f
+                val fill = abs(ratio - 16f / 9f) < 0.12f
                 Image(
                     bitmap = banner,
                     contentDescription = app.label,
@@ -911,17 +982,22 @@ fun AppTile(
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
+                val iconSize = when (kind) {
+                    TileKind.POSTER -> w * 0.52f
+                    TileKind.SQUARE, TileKind.CIRCLE -> h * 0.62f
+                    TileKind.WIDE -> h * 0.56f
+                }
                 Image(
                     bitmap = app.icon,
                     contentDescription = app.label,
                     colorFilter = tint,
-                    modifier = Modifier.size(h * (if (square) 0.62f else 0.56f))
+                    modifier = Modifier.size(iconSize)
                 )
             }
             if (dimOverlay > 0f) {
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = dimOverlay }.background(Color.Black))
             }
-            if (st.tileLabels && skin.labelMode == LabelMode.INSIDE) {
+            if (insideLabel) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
@@ -930,6 +1006,26 @@ fun AppTile(
                         .padding(horizontal = 8.dp, vertical = 5.dp)
                 ) {
                     Text(app.label, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (flipRot >= 90f) {
+                // обратная сторона «живой» плитки
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { rotationX = 180f }
+                        .background(app.dominantColor),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        app.label,
+                        color = onColorFor(app.dominantColor),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Light,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(12.dp)
+                    )
                 }
             }
             if (pinned) {
@@ -948,7 +1044,7 @@ fun AppTile(
                 }
             }
         }
-        if (st.tileLabels && skin.labelMode == LabelMode.BELOW) {
+        if (belowLabel) {
             Spacer(Modifier.height(if (skin.focus == FocusStyle.HARD_SHADOW) 16.dp else 9.dp))
             val labelText = skin.label(app.label)
             Text(
@@ -961,7 +1057,7 @@ fun AppTile(
                 overflow = TextOverflow.Ellipsis
             )
         }
-        if (st.tileLabels && skin.labelMode == LabelMode.FOCUSED_ONLY) {
+        if (focusLabel) {
             Spacer(Modifier.height(12.dp))
             Text(
                 app.label,
