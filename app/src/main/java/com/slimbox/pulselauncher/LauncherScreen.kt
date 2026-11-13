@@ -508,47 +508,18 @@ fun LauncherScreen(homeTick: Int) {
                         .fillMaxSize()
                         .padding(vertical = 22.dp)
                 ) {
-                    // ---- верхняя панель: часы | навигация | погода.
-                    // Если места мало, погода сжимается, а при совсем узком экране навигация уходит строкой ниже:
-                    // кнопки никогда не пропадают
-                    BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        val avail = maxWidth - SIDE * 2
-                        val navW = navWidthEstimate(skin.nav).dp
-                        val clockW = 230.dp
-                        val fullW = if (settings.weatherShow) 240.dp else 0.dp
-                        val compactW = if (settings.weatherShow) 150.dp else 0.dp
-                        val compactWeather = settings.weatherShow && avail < clockW + navW + fullW + 24.dp
-                        val weatherW = if (compactWeather) compactW else fullW
-                        val inline = avail >= clockW + navW + weatherW + 24.dp
-                        val greeting = if (settings.showGreeting) greetStr else ""
-
-                        if (inline) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = SIDE),
-                                verticalAlignment = Alignment.Top
-                            ) {
-                                ClockBlock(timeStr, dateStr, greeting, skin, accent, settings.animations)
-                                Box(
-                                    modifier = Modifier.weight(1f).padding(top = 12.dp, start = 12.dp, end = 12.dp),
-                                    contentAlignment = Alignment.TopCenter
-                                ) { NavSlot() }
-                                if (settings.weatherShow) WeatherSlot(compactWeather)
-                            }
-                        } else {
-                            Column(Modifier.fillMaxWidth().padding(horizontal = SIDE)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.Top
-                                ) {
-                                    ClockBlock(timeStr, dateStr, greeting, skin, accent, settings.animations)
-                                    if (settings.weatherShow) WeatherSlot(true)
-                                }
-                                Spacer(Modifier.height(8.dp))
-                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { NavSlot() }
-                            }
-                        }
-                    }
+                    // ---- верхняя панель: у каждой оболочки своя компоновка
+                    TopHeader(
+                        skin = skin,
+                        accent = accent,
+                        timeStr = timeStr,
+                        dateStr = dateStr,
+                        greeting = if (settings.showGreeting) greetStr else "",
+                        animated = settings.animations,
+                        weatherShow = settings.weatherShow,
+                        weatherSlot = { compact -> WeatherSlot(compact) },
+                        navSlot = { NavSlot() }
+                    )
 
                     // Раздел меняется плавно: старый гаснет, новый выезжает чуть снизу
                     Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -564,169 +535,52 @@ fun LauncherScreen(homeTick: Int) {
                     Column(Modifier.fillMaxSize()) {
                     when (screen) {
                         Screen.HOME -> {
-                            val grid2 = skin.arrangement == HomeArrangement.GRID2
-                            val current = focusedApp?.takeIf { it.packageName in pinned } ?: pinnedApps.firstOrNull()
-                            Spacer(Modifier.weight(1f))
-
-                            if (!grid2 && settings.showRecent && recentApps.isNotEmpty() && pinnedApps.isNotEmpty()) {
-                                Text(
-                                    skin.label("Недавние"),
-                                    color = skin.faint,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = skin.tracking.sp,
-                                    modifier = Modifier.padding(horizontal = SIDE)
+                            // строка показателей (общая для всех раскладок)
+                            val statusRow: @Composable () -> Unit = {
+                                val statusItems = buildList {
+                                    if (settings.showRam) add("ОЗУ" to ramStr)
+                                    if (settings.showDisk) add("Диск" to storageStr)
+                                    if (settings.showTemp && tmp != null) add("Темп." to tmp)
+                                    if (settings.showNet && !settings.netWidget) add("Сеть" to netStr)
+                                    if (settings.showUptime) add("Работает" to uptimeStr)
+                                }
+                                if (statusItems.isNotEmpty() || settings.netWidget) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = SIDE),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        statusItems.forEachIndexed { i, item ->
+                                            if (i > 0) StatusDivider(skin)
+                                            StatusItem(item.first, item.second, skin)
+                                        }
+                                        Spacer(Modifier.weight(1f))
+                                        if (settings.netWidget) {
+                                            NetWidget(netInfo, netDown, netUp, netHistory, skin, accent)
+                                        }
+                                    }
+                                }
+                            }
+                            // раскладка главного экрана зависит от оболочки
+                            HomeContent(
+                                HomeCtx(
+                                    skin = skin,
+                                    st = settings,
+                                    accent = accent,
+                                    apps = pinnedApps,
+                                    focused = focusedApp?.takeIf { it.packageName in pinned } ?: pinnedApps.firstOrNull(),
+                                    contentFocus = contentFocus,
+                                    isLoading = isLoading,
+                                    recents = recentApps,
+                                    onFocused = { app ->
+                                        focusedApp = app
+                                        if (settings.focusSound) audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK)
+                                    },
+                                    onLaunch = { launchApp(it) },
+                                    onMenu = { menuFromHome = true; menuTargetApp = it },
+                                    openApps = { activeScreen = Screen.ALL_APPS },
+                                    statusRow = statusRow
                                 )
-                                // ряд на всю ширину экрана; отступы — внутри, поэтому края не обрезают плитки
-                                LazyRow(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 10.dp, bottom = 10.dp)
-                                ) {
-                                    items(recentApps, key = { it.packageName }) { app ->
-                                        MiniTile(
-                                            app = app,
-                                            skin = skin,
-                                            tileAccent = resolveAccent(settings.accent, skin, app.dominantColor),
-                                            onFocused = { focusedApp = app },
-                                            onClick = { launchApp(app) }
-                                        )
-                                    }
-                                }
-                            }
-
-                            if (pinnedApps.isEmpty()) {
-                                // ---- пустая главная: приложения добавляются из раздела «Приложения»
-                                Column(Modifier.padding(horizontal = SIDE)) {
-                                    Text(
-                                        skin.title("Главная пуста"),
-                                        color = skin.text,
-                                        fontSize = 36.sp,
-                                        fontFamily = skin.heading,
-                                        fontWeight = skin.headingWeight
-                                    )
-                                    Spacer(Modifier.height(6.dp))
-                                    Text(
-                                        "Откройте «Приложения», удерживайте ОК на нужном приложении и выберите «Добавить на главную».",
-                                        color = skin.dim,
-                                        fontSize = 15.sp
-                                    )
-                                    Spacer(Modifier.height(18.dp))
-                                    Box(Modifier.width(360.dp)) {
-                                        SkinButton("Открыть «Приложения»", accent, focusRequester = contentFocus) {
-                                            activeScreen = Screen.ALL_APPS
-                                        }
-                                    }
-                                    Spacer(Modifier.height(24.dp))
-                                }
-                            } else {
-                                Column(Modifier.padding(horizontal = SIDE)) {
-                                    Text(
-                                        skin.label(if (current?.isSystemApp == true) "Системное приложение" else "Приложение"),
-                                        color = accent,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = skin.tracking.sp
-                                    )
-                                    Text(
-                                        skin.title(current?.label ?: ""),
-                                        color = skin.text,
-                                        fontSize = 40.sp,
-                                        fontFamily = skin.heading,
-                                        fontWeight = skin.headingWeight,
-                                        letterSpacing = if (skin.upperHeading) (skin.tracking / 2).sp else 0.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    if (settings.showHint && !grid2) {
-                                        Text(
-                                            "ОК — запуск  ·  удерживайте ОК (или MENU) — меню приложения",
-                                            color = skin.faint,
-                                            fontSize = 15.sp
-                                        )
-                                    }
-                                }
-
-                                if (grid2) {
-                                    // Две строки плиток (стиль Xbox / Метро)
-                                    val tileH = settings.tileSize.widthDp.dp * 9 / 16
-                                    LazyHorizontalGrid(
-                                        rows = GridCells.Fixed(2),
-                                        modifier = Modifier.fillMaxWidth().height(tileH * 2 + 22.dp + 32.dp),
-                                        contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 16.dp, bottom = 16.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(22.dp),
-                                        verticalArrangement = Arrangement.spacedBy(22.dp)
-                                    ) {
-                                        gridItems(pinnedApps, key = { it.packageName }) { app ->
-                                            AppTile(
-                                                app = app,
-                                                st = settings,
-                                                skin = skin,
-                                                tileAccent = resolveAccent(settings.accent, skin, app.dominantColor),
-                                                focusRequester = if (app.packageName == pinnedApps.first().packageName) contentFocus else null,
-                                                onFocused = {
-                                                    focusedApp = app
-                                                    if (settings.focusSound) audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK)
-                                                },
-                                                onClick = { launchApp(app) },
-                                                onLongClick = { menuFromHome = true; menuTargetApp = app }
-                                            )
-                                        }
-                                    }
-                                } else if (isLoading) {
-                                    Box(Modifier.padding(horizontal = SIDE, vertical = 24.dp)) {
-                                        CircularProgressIndicator(color = accent)
-                                    }
-                                } else {
-                                    // Ряд на всю ширину: плитки уходят под край экрана, а не обрезаются на отступе.
-                                    // Вертикальный запас больше увеличения и тени — ничего не режется.
-                                    LazyRow(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(22.dp),
-                                        contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 24.dp, bottom = 24.dp)
-                                    ) {
-                                        items(pinnedApps, key = { it.packageName }) { app ->
-                                            AppTile(
-                                                app = app,
-                                                st = settings,
-                                                skin = skin,
-                                                tileAccent = resolveAccent(settings.accent, skin, app.dominantColor),
-                                                focusRequester = if (app.packageName == pinnedApps.first().packageName) contentFocus else null,
-                                                onFocused = {
-                                                    focusedApp = app
-                                                    if (settings.focusSound) audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK)
-                                                },
-                                                onClick = { launchApp(app) },
-                                                onLongClick = { menuFromHome = true; menuTargetApp = app }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            // ---- строка системных показателей
-                            val statusItems = buildList {
-                                if (settings.showRam) add("ОЗУ" to ramStr)
-                                if (settings.showDisk) add("Диск" to storageStr)
-                                if (settings.showTemp && tmp != null) add("Темп." to tmp)
-                                if (settings.showNet && !settings.netWidget) add("Сеть" to netStr)
-                                if (settings.showUptime) add("Работает" to uptimeStr)
-                            }
-                            if (statusItems.isNotEmpty() || settings.netWidget) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = SIDE),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    statusItems.forEachIndexed { i, item ->
-                                        if (i > 0) StatusDivider(skin)
-                                        StatusItem(item.first, item.second, skin)
-                                    }
-                                    Spacer(Modifier.weight(1f))
-                                    if (settings.netWidget) {
-                                        NetWidget(netInfo, netDown, netUp, netHistory, skin, accent)
-                                    }
-                                }
-                            }
+                            )
                         }
 
                         Screen.ALL_APPS -> {
@@ -750,10 +604,7 @@ fun LauncherScreen(homeTick: Int) {
                             LazyVerticalGrid(
                                 // Ячейка равна ширине плитки, лишнее место делится по краям:
                                 // плитки стоят близко друг к другу и группа центрируется
-                                columns = GridCells.FixedSize(
-                                    (if (skin.tileKind == TileKind.SQUARE) settings.tileSize.widthDp * 0.75f
-                                    else settings.tileSize.widthDp.toFloat()).dp
-                                ),
+                                columns = GridCells.FixedSize(tileDims(settings, skin.tileKind).first),
                                 modifier = Modifier.fillMaxWidth().weight(1f),
                                 contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 40.dp, bottom = 40.dp),
                                 horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
