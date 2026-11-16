@@ -75,6 +75,7 @@ import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -146,7 +147,6 @@ fun LauncherScreen(homeTick: Int) {
     var netInfo by remember { mutableStateOf(NetInfo("…", false, null)) }
     var netDown by remember { mutableStateOf(0f) }
     var netUp by remember { mutableStateOf(0f) }
-    var netHistory by remember { mutableStateOf<List<Float>>(emptyList()) }
 
     var city by remember { mutableStateOf(loadCity(prefs)) }
     var weather by remember { mutableStateOf(loadWeatherCache(prefs, loadCity(prefs))) }
@@ -160,6 +160,10 @@ fun LauncherScreen(homeTick: Int) {
     var showCityPicker by remember { mutableStateOf(false) }
     var showNameDialog by remember { mutableStateOf(false) }
     var showHomeHint by remember { mutableStateOf(false) }
+    var showTokenDialog by remember { mutableStateOf(false) }
+    var updateUi by remember { mutableStateOf<UpdateUi>(UpdateUi.Hidden) }
+    var updateJob by remember { mutableStateOf<Job?>(null) }
+    var updateAvailable by remember { mutableStateOf<UpdateInfo?>(null) }
 
     // ---------------- масштаб интерфейса («разрешение»)
     val dm = context.resources.displayMetrics
@@ -222,6 +226,50 @@ fun LauncherScreen(homeTick: Int) {
                 permLauncher.launch(mediaPermission())
             } catch (_: Exception) {
                 showPicker = true
+            }
+        }
+    }
+
+    // ---------------- обновление лаунчера
+    val versionLabel = remember { "v${Updater.installedVersionName(context)} (сборка ${Updater.installedBuild(context)})" }
+
+    fun checkForUpdate() {
+        updateJob?.cancel()
+        updateUi = UpdateUi.Checking
+        updateJob = scope.launch {
+            try {
+                val info = Updater.fetchLatest(settings.updateToken)
+                val newer = Updater.isNewer(context, info)
+                updateAvailable = if (newer) info else null
+                updateUi = if (newer) UpdateUi.Available(info) else UpdateUi.UpToDate(Updater.installedBuild(context))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: UpdateException) {
+                updateUi = UpdateUi.Error(e.message ?: "Ошибка обновления")
+            } catch (e: Exception) {
+                updateUi = UpdateUi.Error("Нет сети или GitHub недоступен")
+            }
+        }
+    }
+
+    fun downloadAndInstall(info: UpdateInfo) {
+        if (!Updater.canInstall(context)) {
+            updateUi = UpdateUi.NeedPermission
+            return
+        }
+        updateJob?.cancel()
+        updateUi = UpdateUi.Downloading(0)
+        updateJob = scope.launch {
+            try {
+                val file = Updater.download(context, info, settings.updateToken) { p -> updateUi = UpdateUi.Downloading(p) }
+                updateUi = UpdateUi.Installing
+                Updater.install(context, file)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: UpdateException) {
+                updateUi = UpdateUi.Error(e.message ?: "Ошибка обновления")
+            } catch (e: Exception) {
+                updateUi = UpdateUi.Error("Не удалось скачать или установить: ${e.message ?: "ошибка"}")
             }
         }
     }
@@ -296,22 +344,24 @@ fun LauncherScreen(homeTick: Int) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Живой виджет сети: замеры раз в секунду, только пока виджет нужен и лаунчер на экране
-    LaunchedEffect(settings.netWidget, resumed, activeScreen) {
-        if (!settings.netWidget || !resumed || activeScreen != Screen.HOME) return@LaunchedEffect
+    // Сеть в строке показателей: тип, значок VPN и (если включено) скорость сейчас.
+    // Замеры раз в секунду, только пока пункт виден и лаунчер на экране
+    LaunchedEffect(settings.showNet, settings.netWidget, resumed, activeScreen) {
+        if (!settings.showNet || !resumed || activeScreen != Screen.HOME) return@LaunchedEffect
         val sampler = NetSampler()
         var tick = 0
         netInfo = withContext(Dispatchers.IO) { readNetInfo(context) }
-        sampler.sample(netInfo.vpn)
+        if (settings.netWidget) sampler.sample(netInfo.vpn)
         while (true) {
             delay(1000)
             if (tick % 5 == 4) netInfo = withContext(Dispatchers.IO) { readNetInfo(context) }
             tick++
-            val r = withContext(Dispatchers.IO) { sampler.sample(netInfo.vpn) }
-            if (r != null) {
-                netDown = r.first
-                netUp = r.second
-                netHistory = (netHistory + r.first).takeLast(40)
+            if (settings.netWidget) {
+                val r = withContext(Dispatchers.IO) { sampler.sample(netInfo.vpn) }
+                if (r != null) {
+                    netDown = r.first
+                    netUp = r.second
+                }
             }
         }
     }
@@ -322,7 +372,7 @@ fun LauncherScreen(homeTick: Int) {
         while (true) {
             delay(10_000L)
             val noDialogs = menuTargetApp == null && !showWeather && !showCityPicker &&
-                !showNameDialog && !showHomeHint && !showPicker
+                !showNameDialog && !showHomeHint && !showPicker && !showTokenDialog && updateUi is UpdateUi.Hidden
             val idleMs = System.currentTimeMillis() - lastInteraction[0]
             if (noDialogs && idleMs > settings.idle.minutes * 60_000L) {
                 activeScreen = Screen.ZEN
@@ -400,6 +450,26 @@ fun LauncherScreen(homeTick: Int) {
                 listOf(settings.gifUri)
             } else {
                 emptyList()
+            }
+        }
+    }
+
+    // Раз в 6 часов тихо проверяем, нет ли новой сборки, и подсказываем в настройках
+    LaunchedEffect(Unit) {
+        delay(8000)
+        val last = prefs.getLong("upd_check", 0L)
+        if (System.currentTimeMillis() - last > 6 * 60 * 60 * 1000L) {
+            try {
+                val info = Updater.fetchLatest(settings.updateToken)
+                prefs.edit().putLong("upd_check", System.currentTimeMillis()).apply()
+                if (Updater.isNewer(context, info)) {
+                    updateAvailable = info
+                    Toast.makeText(context, "Доступно обновление лаунчера — Настройки → Система", Toast.LENGTH_LONG).show()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // тихая проверка: без сети или без токена просто ничего не показываем
             }
         }
     }
@@ -535,27 +605,25 @@ fun LauncherScreen(homeTick: Int) {
                     Column(Modifier.fillMaxSize()) {
                     when (screen) {
                         Screen.HOME -> {
-                            // строка показателей (общая для всех раскладок)
+                            // строка показателей: ОЗУ, диск, температура, сеть (скорость и значок VPN), время работы
                             val statusRow: @Composable () -> Unit = {
-                                val statusItems = buildList {
-                                    if (settings.showRam) add("ОЗУ" to ramStr)
-                                    if (settings.showDisk) add("Диск" to storageStr)
-                                    if (settings.showTemp && tmp != null) add("Темп." to tmp)
-                                    if (settings.showNet && !settings.netWidget) add("Сеть" to netStr)
-                                    if (settings.showUptime) add("Работает" to uptimeStr)
+                                val items = buildList<@Composable () -> Unit> {
+                                    if (settings.showRam) add { StatusItem("ОЗУ", ramStr, skin) }
+                                    if (settings.showDisk) add { StatusItem("Диск", storageStr, skin) }
+                                    if (settings.showTemp && tmp != null) add { StatusItem("Темп.", tmp, skin) }
+                                    if (settings.showNet) {
+                                        add { NetStatusItem(netInfo, netDown, netUp, settings.netWidget, skin, accent) }
+                                    }
+                                    if (settings.showUptime) add { StatusItem("Работает", uptimeStr, skin) }
                                 }
-                                if (statusItems.isNotEmpty() || settings.netWidget) {
+                                if (items.isNotEmpty()) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(horizontal = SIDE),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        statusItems.forEachIndexed { i, item ->
+                                        items.forEachIndexed { i, item ->
                                             if (i > 0) StatusDivider(skin)
-                                            StatusItem(item.first, item.second, skin)
-                                        }
-                                        Spacer(Modifier.weight(1f))
-                                        if (settings.netWidget) {
-                                            NetWidget(netInfo, netDown, netUp, netHistory, skin, accent)
+                                            item()
                                         }
                                     }
                                 }
@@ -641,6 +709,10 @@ fun LauncherScreen(homeTick: Int) {
                                 cleaning = cleaning,
                                 weatherStatus = weatherStatus,
                                 weatherBusy = weatherBusy,
+                                updateStatus = updateAvailable?.let { "Доступна сборка ${it.build}" } ?: "Проверить",
+                                updateAvailable = updateAvailable != null,
+                                versionLabel = versionLabel,
+                                updateTokenSet = settings.updateToken.isNotBlank(),
                                 firstFocus = contentFocus,
                                 onPickBackground = { openPicker() },
                                 onClearBackground = {
@@ -653,6 +725,8 @@ fun LauncherScreen(homeTick: Int) {
                                 onPickCity = { showCityPicker = true },
                                 onRefreshWeather = { manualRefresh = true; weatherTick++ },
                                 onShowSaver = { activeScreen = Screen.ZEN },
+                                onCheckUpdate = { checkForUpdate() },
+                                onEditUpdateToken = { showTokenDialog = true },
                                 onSetHome = {
                                     if (!requestDefaultHome(context)) showHomeHint = true
                                 },
@@ -767,6 +841,42 @@ fun LauncherScreen(homeTick: Int) {
                         showNameDialog = false
                     },
                     onDismiss = { showNameDialog = false }
+                )
+            }
+
+            if (updateUi !is UpdateUi.Hidden) {
+                UpdateDialog(
+                    state = updateUi,
+                    versionLabel = versionLabel,
+                    accent = accent,
+                    onInstall = { downloadAndInstall(it) },
+                    onCheck = { checkForUpdate() },
+                    onOpenPermission = {
+                        if (!Updater.openInstallPermission(context)) {
+                            Toast.makeText(context, "На этой прошивке нет такого экрана — используйте команду ADB", Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    onCancel = {
+                        updateJob?.cancel()
+                        updateUi = UpdateUi.Hidden
+                    },
+                    onDismiss = {
+                        updateJob?.cancel()
+                        updateUi = UpdateUi.Hidden
+                    }
+                )
+            }
+
+            if (showTokenDialog) {
+                TextInputDialog(
+                    title = "Токен GitHub (только чтение)",
+                    initial = settings.updateToken,
+                    accent = accent,
+                    onConfirm = { token ->
+                        settings.update { updateToken = token }
+                        showTokenDialog = false
+                    },
+                    onDismiss = { showTokenDialog = false }
                 )
             }
 

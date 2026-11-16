@@ -1,102 +1,56 @@
 package com.slimbox.pulselauncher
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Живой виджет сети: тип подключения, значок VPN, скорость сейчас и график за последние секунды. */
+/**
+ * Пункт «СЕТЬ» в строке показателей: тип подключения, текущая скорость (если включена)
+ * и значок замка, пока включён VPN. Без VPN значка нет.
+ */
 @Composable
-fun NetWidget(
-    info: NetInfo,
-    downMbps: Float,
-    upMbps: Float,
-    history: List<Float>,
-    skin: Skin,
-    accent: Color
-) {
-    val shape = skin.shape(minOf(skin.corner, 14))
-    Row(
-        modifier = Modifier
-            .clip(shape)
-            .background(skin.surface.copy(alpha = 0.88f))
-            .border(1.dp, skin.line, shape)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+fun NetStatusItem(info: NetInfo, downMbps: Float, upMbps: Float, showSpeed: Boolean, skin: Skin, accent: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            skin.label("Сеть"),
+            color = skin.faint,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = skin.tracking.sp
+        )
+        Spacer(Modifier.width(8.dp))
         if (info.vpn) {
-            VpnLockIcon(accent, Modifier.size(24.dp))
-            Spacer(Modifier.width(8.dp))
+            VpnLockIcon(accent, Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
         }
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    info.kind + (if (info.vpn) " · VPN" else ""),
-                    color = skin.dim,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1
-                )
-                val link = info.linkMbps
-                if (link != null) {
-                    Text("  канал $link Мбит/с", color = skin.faint, fontSize = 12.sp, maxLines = 1)
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("↓ " + fmtMbps(downMbps), color = accent, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Spacer(Modifier.width(14.dp))
-                Text("↑ " + fmtMbps(upMbps), color = skin.text, fontSize = 15.sp, maxLines = 1)
-            }
+        val link = info.linkMbps
+        Text(
+            info.kind + (if (link != null) " $link" else ""),
+            color = skin.text,
+            fontSize = 15.sp,
+            maxLines = 1
+        )
+        if (showSpeed) {
+            Spacer(Modifier.width(10.dp))
+            Text("↓ " + fmtMbps(downMbps), color = accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Spacer(Modifier.width(10.dp))
+            Text("↑ " + fmtMbps(upMbps), color = skin.dim, fontSize = 15.sp, maxLines = 1)
         }
-        Spacer(Modifier.width(12.dp))
-        Sparkline(history, accent, Modifier.size(width = 92.dp, height = 30.dp))
-    }
-}
-
-@Composable
-private fun Sparkline(values: List<Float>, color: Color, modifier: Modifier) {
-    Canvas(modifier) {
-        if (values.size < 2) return@Canvas
-        val maxV = maxOf(values.max(), 5f)
-        val dx = size.width / (values.size - 1)
-        val line = Path()
-        val fill = Path()
-        values.forEachIndexed { i, v ->
-            val x = i * dx
-            val y = size.height - (v / maxV) * size.height * 0.9f - 1f
-            if (i == 0) {
-                line.moveTo(x, y)
-                fill.moveTo(x, size.height)
-                fill.lineTo(x, y)
-            } else {
-                line.lineTo(x, y)
-                fill.lineTo(x, y)
-            }
-        }
-        fill.lineTo(size.width, size.height)
-        fill.close()
-        drawPath(fill, color.copy(alpha = 0.18f))
-        drawPath(line, color, style = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round))
     }
 }
 

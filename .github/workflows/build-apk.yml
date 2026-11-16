@@ -12,6 +12,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 10
 
       - name: Set up JDK 17
         uses: actions/setup-java@v6
@@ -75,6 +77,21 @@ jobs:
           git add errors.txt
           git commit -q -m "build errors for run ${{ github.run_id }} (${{ github.ref_name }})"
           git push -f origin HEAD:refs/heads/ci-logs
+
+      # Каждая успешная сборка main публикуется релизом: из него лаунчер обновляется кнопкой в настройках
+      - name: Publish release (main only)
+        if: success() && github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          NOTES=$(git log -5 --pretty='- %s')
+          gh release create "build-${{ github.run_number }}" \
+            "app/build/outputs/apk/release/app-release.apk#SlimBox-Pulse.apk" \
+            --target "${{ github.sha }}" \
+            --title "v${VERSION} · сборка ${{ github.run_number }}" \
+            --notes "$NOTES"
 
       - name: Upload Ready APK
         uses: actions/upload-artifact@v7
