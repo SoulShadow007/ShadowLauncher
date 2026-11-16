@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -1297,6 +1298,77 @@ fun TextInputDialog(title: String, initial: String, accent: Color, onConfirm: (S
     }
 }
 
+/** Окно обновления лаунчера: проверка, загрузка с процентами, запрос разрешения, ошибки. */
+@Composable
+fun UpdateDialog(
+    state: UpdateUi,
+    versionLabel: String,
+    accent: Color,
+    onInstall: (UpdateInfo) -> Unit,
+    onCheck: () -> Unit,
+    onOpenPermission: () -> Unit,
+    onCancel: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val skin = LocalSkin.current
+    Dialog(onDismissRequest = { if (state is UpdateUi.Downloading) onCancel() else onDismiss() }) {
+        DialogPanel(width = 540, accent = accent) {
+            Text("Обновление лаунчера", color = skin.text, fontSize = 20.sp, fontFamily = skin.heading, fontWeight = skin.headingWeight)
+            when (state) {
+                is UpdateUi.Hidden -> { }
+                is UpdateUi.Checking -> {
+                    Text("Проверяю обновления…", color = skin.dim, fontSize = 15.sp)
+                    SkinButton("Закрыть", accent, autoFocus = true, onClick = onDismiss)
+                }
+                is UpdateUi.UpToDate -> {
+                    Text("Установлена последняя версия: $versionLabel.", color = skin.dim, fontSize = 15.sp)
+                    SkinButton("Проверить ещё раз", accent, autoFocus = true, onClick = onCheck)
+                    SkinButton("Закрыть", accent, onClick = onDismiss)
+                }
+                is UpdateUi.Available -> {
+                    Text("Доступна новая сборка ${state.info.build}: ${state.info.title}", color = skin.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    if (state.info.notes.isNotBlank()) {
+                        Text(state.info.notes.trim(), color = skin.dim, fontSize = 13.sp, maxLines = 8, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text("Сейчас установлено: $versionLabel", color = skin.faint, fontSize = 13.sp)
+                    SkinButton("Скачать и установить", accent, autoFocus = true) { onInstall(state.info) }
+                    SkinButton("Закрыть", accent, onClick = onDismiss)
+                }
+                is UpdateUi.Downloading -> {
+                    Text("Загрузка… ${state.percent}%", color = skin.text, fontSize = 15.sp)
+                    Box(Modifier.fillMaxWidth().height(8.dp).background(skin.line)) {
+                        Box(Modifier.fillMaxWidth(state.percent / 100f).fillMaxHeight().background(accent))
+                    }
+                    SkinButton("Отмена", accent, autoFocus = true, onClick = onCancel)
+                }
+                is UpdateUi.Installing -> {
+                    Text(
+                        "Подтвердите установку в системном окне. После установки лаунчер перезапустится.",
+                        color = skin.dim,
+                        fontSize = 15.sp
+                    )
+                    SkinButton("Закрыть", accent, autoFocus = true, onClick = onDismiss)
+                }
+                is UpdateUi.NeedPermission -> {
+                    Text(
+                        "Разрешите лаунчеру устанавливать приложения и нажмите «Скачать и установить» ещё раз. " +
+                            "Если такого экрана на этой прошивке нет, выполните по ADB:\nadb shell appops set com.slimbox.pulselauncher REQUEST_INSTALL_PACKAGES allow",
+                        color = skin.dim,
+                        fontSize = 14.sp
+                    )
+                    SkinButton("Открыть настройки разрешения", accent, autoFocus = true, onClick = onOpenPermission)
+                    SkinButton("Закрыть", accent, onClick = onDismiss)
+                }
+                is UpdateUi.Error -> {
+                    Text(state.message, color = skin.dim, fontSize = 15.sp)
+                    SkinButton("Повторить", accent, autoFocus = true, onClick = onCheck)
+                    SkinButton("Закрыть", accent, onClick = onDismiss)
+                }
+            }
+        }
+    }
+}
+
 /**
  * Выбор фона пультом: накопители → папки → картинки.
  * Системный файловый менеджер на приставках часто не управляется пультом, поэтому свой.
@@ -1547,6 +1619,10 @@ fun SettingsScreen(
     cleaning: Boolean,
     weatherStatus: String,
     weatherBusy: Boolean,
+    updateStatus: String,
+    updateAvailable: Boolean,
+    versionLabel: String,
+    updateTokenSet: Boolean,
     firstFocus: FocusRequester,
     onPickBackground: () -> Unit,
     onClearBackground: () -> Unit,
@@ -1554,6 +1630,8 @@ fun SettingsScreen(
     onRefreshWeather: () -> Unit,
     onSetHome: () -> Unit,
     onShowSaver: () -> Unit,
+    onCheckUpdate: () -> Unit,
+    onEditUpdateToken: () -> Unit,
     onCleanRam: () -> Unit,
     onOpenAndroidSettings: () -> Unit,
     onEditName: () -> Unit,
@@ -1685,16 +1763,16 @@ fun SettingsScreen(
                         on = if (tempNow == null) null else st.showTemp,
                         hint = if (tempNow == null) "Эта прошивка не отдаёт данные датчика" else null
                     ) { st.update { showTemp = !showTemp } }
+                    SettingRow("Сеть", onOff(st.showNet), accent, on = st.showNet, hint = "Тип подключения и значок замка, пока включён VPN") {
+                        st.update { showNet = !showNet }
+                    }
                     SettingRow(
-                        "Виджет сети",
+                        "Скорость сети сейчас",
                         onOff(st.netWidget),
                         accent,
                         on = st.netWidget,
-                        hint = "Скорость сейчас, график, канал и значок VPN"
+                        hint = "Показывает скачивание и отдачу в Мбит/с рядом с пунктом «Сеть»"
                     ) { st.update { netWidget = !netWidget } }
-                    SettingRow("Сеть (текстом)", onOff(st.showNet), accent, on = st.showNet, hint = "Скрывается, пока включён виджет сети") {
-                        st.update { showNet = !showNet }
-                    }
                     SettingRow("Время работы", onOff(st.showUptime), accent, on = st.showUptime) {
                         st.update { showUptime = !showUptime }
                     }
@@ -1707,6 +1785,20 @@ fun SettingsScreen(
                         on = isDefaultHome,
                         hint = if (isDefaultHome) "Кнопка Home открывает этот лаунчер" else "Нажмите, чтобы выбрать его кнопкой Home"
                     ) { onSetHome() }
+                    SettingRow(
+                        "Обновление лаунчера",
+                        updateStatus,
+                        accent,
+                        on = if (updateAvailable) true else null,
+                        hint = "Установлено $versionLabel. Скачивает новую сборку из репозитория и ставит поверх"
+                    ) { onCheckUpdate() }
+                    SettingRow(
+                        "Токен GitHub для обновлений",
+                        if (updateTokenSet) "Задан" else "Не задан",
+                        accent,
+                        on = if (updateTokenSet) true else null,
+                        hint = "Нужен, пока репозиторий закрытый. Токен только на чтение: Contents → Read-only"
+                    ) { onEditUpdateToken() }
                     SettingRow("Очистить ОЗУ", if (cleaning) "Очистка…" else "Очистить", accent, hint = "Закрывает фоновые приложения, кроме VPN") {
                         onCleanRam()
                     }

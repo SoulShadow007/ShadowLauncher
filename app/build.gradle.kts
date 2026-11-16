@@ -11,25 +11,35 @@ android {
         applicationId = "com.slimbox.pulselauncher"
         minSdk = 24
         targetSdk = 34
-        versionCode = 10
-        versionName = "2.7.0"
+        // versionCode растёт сам: 1000 + номер запуска GitHub Actions. По нему кнопка «Обновление» сравнивает версии.
+        versionCode = 1000 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0)
+        versionName = "2.8.0"
     }
 
-    // Постоянный ключ подписи берётся из переменных окружения (в CI — из GitHub Secrets).
-    // Без него Gradle использует временный debug-ключ, и новая сборка не ставится поверх старой.
+    // Постоянный ключ подписи — иначе новая сборка не встанет поверх старой, а обновление кнопкой не сработает.
+    // По умолчанию берётся ключ из репозитория (keystore/pulse.jks, приватный репозиторий);
+    // переменные окружения KEYSTORE_* (секреты GitHub) имеют приоритет.
     signingConfigs {
-        getByName("debug") {
-            val ksPath = System.getenv("KEYSTORE_PATH")
-            if (!ksPath.isNullOrBlank() && file(ksPath).exists()) {
-                storeFile = file(ksPath)
+        create("pulse") {
+            val envPath = System.getenv("KEYSTORE_PATH")
+            if (!envPath.isNullOrBlank() && file(envPath).exists()) {
+                storeFile = file(envPath)
                 storePassword = System.getenv("KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("KEY_ALIAS")
                 keyPassword = System.getenv("KEY_PASSWORD")
+            } else {
+                storeFile = rootProject.file("keystore/pulse.jks")
+                storePassword = "gbPm9rckGmTlEwZOqx04"
+                keyAlias = "pulse"
+                keyPassword = "gbPm9rckGmTlEwZOqx04"
             }
         }
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("pulse")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -37,7 +47,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("pulse")
         }
     }
     compileOptions {

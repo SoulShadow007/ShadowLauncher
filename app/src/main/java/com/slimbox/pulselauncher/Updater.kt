@@ -1,0 +1,221 @@
+package com.slimbox.pulselauncher
+
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import android.widget.Toast
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+
+/** Репозиторий, из которого лаунчер берёт обновления (GitHub Releases). */
+const val UPDATE_REPO = "SoulShadow007/ShadowLauncher"
+
+/** versionCode = BUILD_OFFSET + номер сборки в GitHub Actions: так версии только растут. */
+const val BUILD_OFFSET = 1000
+
+data class UpdateInfo(val build: Int, val title: String, val notes: String, val assetId: Long, val size: Long)
+
+class UpdateException(message: String) : Exception(message)
+
+/** Состояния окна обновления. */
+sealed class UpdateUi {
+    object Hidden : UpdateUi()
+    object Checking : UpdateUi()
+    data class UpToDate(val build: Int) : UpdateUi()
+    data class Available(val info: UpdateInfo) : UpdateUi()
+    data class Downloading(val percent: Int) : UpdateUi()
+    object Installing : UpdateUi()
+    object NeedPermission : UpdateUi()
+    data class Error(val message: String) : UpdateUi()
+}
+
+object Updater {
+
+    @Suppress("DEPRECATION")
+    fun installedVersionCode(context: Context): Int = try {
+        val pi = context.packageManager.getPackageInfo(context.packageName, 0)
+        if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode.toInt() else pi.versionCode
+    } catch (_: Exception) {
+        0
+    }
+
+    fun installedVersionName(context: Context): String = try {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?"
+    } catch (_: Exception) {
+        "?"
+    }
+
+    fun installedBuild(context: Context): Int = installedVersionCode(context) - BUILD_OFFSET
+
+    fun isNewer(context: Context, info: UpdateInfo): Boolean = info.build + BUILD_OFFSET > installedVersionCode(context)
+
+    /** Последний релиз. Для закрытого репозитория нужен токен GitHub с правом чтения. */
+    suspend fun fetchLatest(token: String): UpdateInfo = withContext(Dispatchers.IO) {
+        val conn = URL("https://api.github.com/repos/$UPDATE_REPO/releases/latest").openConnection() as HttpURLConnection
+        try {
+            conn.connectTimeout = 10000
+            conn.readTimeout = 15000
+            conn.setRequestProperty("Accept", "application/vnd.github+json")
+            if (token.isNotBlank()) conn.setRequestProperty("Authorization", "Bearer ${token.trim()}")
+            val code = conn.responseCode
+            if (code == 401 || code == 403) {
+                throw UpdateException("Токен GitHub не подошёл (код $code). Проверьте его в настройках.")
+            }
+            if (code == 404) {
+                throw UpdateException(
+                    if (token.isBlank()) "Репозиторий закрытый: введите токен GitHub (только чтение)."
+                    else "Релизов пока нет или у токена нет доступа к репозиторию."
+                )
+            }
+            if (code !in 200..299) throw UpdateException("GitHub ответил кодом $code")
+            val root = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+            val tag = root.optString("tag_name")
+            val build = tag.removePrefix("build-").toIntOrNull()
+                ?: throw UpdateException("Неизвестный формат релиза: $tag")
+            val assets = root.optJSONArray("assets") ?: throw UpdateException("В релизе нет файла APK")
+            var id = 0L
+            var size = 0L
+            for (i in 0 until assets.length()) {
+                val a = assets.getJSONObject(i)
+                if (a.optString("name").endsWith(".apk")) {
+                    id = a.getLong("id")
+                    size = a.optLong("size")
+                    break
+                }
+            }
+            if (id == 0L) throw UpdateException("В релизе нет файла APK")
+            UpdateInfo(build, root.optString("name"), root.optString("body"), id, size)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /**
+     * Скачивает APK. GitHub отвечает перенаправлением на подписанную ссылку хранилища:
+     * заголовок авторизации туда передавать нельзя, поэтому переходы выполняем вручную.
+     */
+    suspend fun download(context: Context, info: UpdateInfo, token: String, onProgress: (Int) -> Unit): File =
+        withContext(Dispatchers.IO) {
+            val dir = File(context.cacheDir, "updates").apply { mkdirs() }
+            val out = File(dir, "update.apk")
+            if (out.exists()) out.delete()
+
+            var url = "https://api.github.com/repos/$UPDATE_REPO/releases/assets/${info.assetId}"
+            var sendAuth = true
+            var redirects = 0
+            var conn: HttpURLConnection
+            while (true) {
+                conn = URL(url).openConnection() as HttpURLConnection
+                conn.instanceFollowRedirects = false
+                conn.connectTimeout = 15000
+                conn.readTimeout = 30000
+                conn.setRequestProperty("Accept", "application/octet-stream")
+                if (sendAuth && token.isNotBlank()) conn.setRequestProperty("Authorization", "Bearer ${token.trim()}")
+                val code = conn.responseCode
+                if (code in 300..399) {
+                    val loc = conn.getHeaderField("Location") ?: throw IOException("Нет адреса перенаправления")
+                    conn.disconnect()
+                    url = loc
+                    sendAuth = false
+                    if (++redirects > 5) throw IOException("Слишком много перенаправлений")
+                    continue
+                }
+                if (code !in 200..299) {
+                    conn.disconnect()
+                    throw UpdateException("Не удалось скачать файл (код $code)")
+                }
+                break
+            }
+            val total = if (info.size > 0) info.size else conn.contentLengthLong
+            try {
+                conn.inputStream.use { input ->
+                    FileOutputStream(out).use { o ->
+                        val buf = ByteArray(64 * 1024)
+                        var done = 0L
+                        var lastPercent = -1
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            o.write(buf, 0, n)
+                            done += n
+                            if (total > 0) {
+                                val p = (done * 100 / total).toInt().coerceIn(0, 100)
+                                if (p != lastPercent) {
+                                    lastPercent = p
+                                    onProgress(p)
+                                }
+                            }
+                        }
+                    }
+                }
+            } finally {
+                conn.disconnect()
+            }
+            out
+        }
+
+    fun canInstall(context: Context): Boolean =
+        Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls()
+
+    /** Открывает системный экран «Установка неизвестных приложений» для лаунчера. false — на прошивке его нет. */
+    fun openInstallPermission(context: Context): Boolean = try {
+        context.startActivity(
+            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        true
+    } catch (_: Exception) {
+        false
+    }
+
+    /** Передаёт APK системному установщику; подтверждение пользователь даёт на экране пультом. */
+    fun install(context: Context, apk: File) {
+        val installer = context.packageManager.packageInstaller
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        val id = installer.createSession(params)
+        installer.openSession(id).use { session ->
+            apk.inputStream().use { input ->
+                session.openWrite("pulse.apk", 0, apk.length()).use { out ->
+                    input.copyTo(out)
+                    session.fsync(out)
+                }
+            }
+            val intent = Intent(context, InstallReceiver::class.java)
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+            val pending = PendingIntent.getBroadcast(context, id, intent, flags)
+            session.commit(pending.intentSender)
+        }
+    }
+}
+
+/** Получает результат установки: просит подтверждение у пользователя или сообщает об ошибке. */
+class InstallReceiver : BroadcastReceiver() {
+    @Suppress("DEPRECATION")
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+                if (confirm != null) {
+                    confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    try { context.startActivity(confirm) } catch (_: Exception) { }
+                }
+            }
+            PackageInstaller.STATUS_SUCCESS -> { /* процесс будет перезапущен системой */ }
+            else -> {
+                val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "неизвестная ошибка"
+                Toast.makeText(context, "Обновление не установлено: $msg", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+}
