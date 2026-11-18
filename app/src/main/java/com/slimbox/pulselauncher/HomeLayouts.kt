@@ -1,5 +1,8 @@
 package com.slimbox.pulselauncher
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,9 +22,12 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,32 +80,77 @@ private fun Tile(c: HomeCtx, app: InstalledApp, index: Int) {
 }
 
 @Composable
-private fun HeroText(c: HomeCtx, app: InstalledApp?, showHint: Boolean) {
+private fun HeroPanel(c: HomeCtx, app: InstalledApp?, showHint: Boolean) {
     val skin = c.skin
-    Column {
-        Text(
-            skin.label(if (app?.isSystemApp == true) "СИСТЕМНОЕ ПРИЛОЖЕНИЕ" else "СЕЙЧАС В ФОКУСЕ"),
-            color = c.accent,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 2.sp
-        )
-        Text(
-            skin.title(app?.label ?: ""),
-            color = skin.text,
-            fontSize = 44.sp,
-            fontFamily = skin.heading,
-            fontWeight = skin.headingWeight,
-            letterSpacing = if (skin.upperHeading) (skin.tracking / 2).sp else 0.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        if (showHint && c.st.showHint) {
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = PAD)
+            .clip(shape)
+            .background(skin.surface.copy(alpha = 0.78f))
+            .border(1.dp, skin.line.copy(alpha = 0.9f), shape)
+            .padding(horizontal = 26.dp, vertical = 22.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (app != null) {
+            Box(
+                modifier = Modifier
+                    .size(82.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(app.dominantColor.copy(alpha = 0.22f))
+                    .border(1.dp, app.dominantColor.copy(alpha = 0.42f), RoundedCornerShape(18.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    bitmap = app.icon,
+                    contentDescription = app.label,
+                    modifier = Modifier.size(58.dp)
+                )
+            }
+            Spacer(Modifier.width(24.dp))
+        }
+        Column(Modifier.weight(1f)) {
             Text(
-                "ОК — запуск  ·  удерживайте ОК (или MENU) — меню приложения",
-                color = skin.faint,
-                fontSize = 14.sp
+                skin.label(if (app?.isSystemApp == true) "СИСТЕМНОЕ ПРИЛОЖЕНИЕ" else "СЕЙЧАС В ФОКУСЕ"),
+                color = c.accent,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.sp
             )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                skin.title(app?.label ?: "Выберите приложение"),
+                color = skin.text,
+                fontSize = 42.sp,
+                fontFamily = skin.heading,
+                fontWeight = skin.headingWeight,
+                letterSpacing = if (skin.upperHeading) (skin.tracking / 2).sp else 0.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (showHint && c.st.showHint) {
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    "ОК — запуск     ·     MENU — действия",
+                    color = skin.faint,
+                    fontSize = 14.sp
+                )
+            }
+        }
+        if (app != null) {
+            Column(horizontalAlignment = Alignment.End) {
+                Text("ГОТОВО К ЗАПУСКУ", color = skin.faint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Spacer(Modifier.height(6.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(c.accent.copy(alpha = 0.16f))
+                        .padding(horizontal = 13.dp, vertical = 7.dp)
+                ) {
+                    Text("ОТКРЫТЬ  ›", color = c.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                }
+            }
         }
     }
 }
@@ -167,7 +218,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
             }
         }
     }
-    Column(Modifier.padding(horizontal = PAD)) { HeroText(c, c.focused, showHint = true) }
+    HeroPanel(c, c.focused, showHint = true)
     if (c.isLoading) {
         LoadingBox(c)
     } else {
@@ -188,7 +239,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
 private fun ColumnScope.GridHome(c: HomeCtx) {
     val tileH = tileDims(c.st, TileKind.WIDE).second
     Spacer(Modifier.weight(1f))
-    Column(Modifier.padding(horizontal = PAD)) { HeroText(c, c.focused, showHint = false) }
+    HeroPanel(c, c.focused, showHint = false)
     if (c.isLoading) {
         LoadingBox(c)
     } else {
