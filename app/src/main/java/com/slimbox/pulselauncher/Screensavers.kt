@@ -212,7 +212,7 @@ private fun AnalogSaver(dateStr: String, weatherLine: String, accent: Color, ski
     LaunchedEffect(Unit) {
         while (true) {
             nowMs = System.currentTimeMillis()
-            delay(250)
+            delay(100)
         }
     }
     val cal = remember { Calendar.getInstance() }
