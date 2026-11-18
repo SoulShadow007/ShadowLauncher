@@ -84,76 +84,105 @@ private fun Tile(c: HomeCtx, app: InstalledApp, index: Int) {
 @Composable
 private fun HeroPanel(c: HomeCtx, app: InstalledApp?, showHint: Boolean) {
     val skin = c.skin
-    val shape = RoundedCornerShape(22.dp)
-    Row(
+    val shape = RoundedCornerShape(28.dp)
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = PAD)
+            .height(224.dp)
             .clip(shape)
-            .background(skin.surface.copy(alpha = 0.78f))
+            .background(skin.surface)
             .border(1.dp, skin.line.copy(alpha = 0.9f), shape)
-            .padding(horizontal = 26.dp, vertical = 22.dp),
-        verticalAlignment = Alignment.CenterVertically
     ) {
         if (app != null) {
-            Box(
-                modifier = Modifier
-                    .size(82.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(app.dominantColor.copy(alpha = 0.22f))
-                    .border(1.dp, app.dominantColor.copy(alpha = 0.42f), RoundedCornerShape(18.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(
-                    bitmap = app.icon,
-                    contentDescription = app.label,
-                    modifier = Modifier.size(58.dp)
-                )
-            }
-            Spacer(Modifier.width(24.dp))
-        }
-        Column(Modifier.weight(1f)) {
-            Text(
-                skin.label(if (app?.isSystemApp == true) "СИСТЕМНОЕ ПРИЛОЖЕНИЕ" else "СЕЙЧАС В ФОКУСЕ"),
-                color = c.accent,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 2.sp
+            Image(
+                bitmap = app.icon,
+                contentDescription = null,
+                modifier = Modifier.align(Alignment.CenterEnd).size(210.dp),
+                alpha = 0.075f
             )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                skin.title(app?.label ?: "Выберите приложение"),
-                color = skin.text,
-                fontSize = 42.sp,
-                fontFamily = skin.heading,
-                fontWeight = skin.headingWeight,
-                letterSpacing = if (skin.upperHeading) (skin.tracking / 2).sp else 0.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (showHint && c.st.showHint) {
-                Spacer(Modifier.height(5.dp))
-                Text(
-                    "ОК — запуск     ·     MENU — действия",
-                    color = skin.faint,
-                    fontSize = 14.sp
-                )
-            }
         }
-        if (app != null) {
-            Column(horizontalAlignment = Alignment.End) {
-                Text("ГОТОВО К ЗАПУСКУ", color = skin.faint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                Spacer(Modifier.height(6.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 34.dp, vertical = 26.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (app != null) {
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(c.accent.copy(alpha = 0.16f))
-                        .padding(horizontal = 13.dp, vertical = 7.dp)
+                        .size(132.dp)
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(app.dominantColor.copy(alpha = 0.20f))
+                        .border(1.dp, app.dominantColor.copy(alpha = 0.48f), RoundedCornerShape(28.dp)),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text("ОТКРЫТЬ  ›", color = c.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                    Image(bitmap = app.icon, contentDescription = app.label, modifier = Modifier.size(88.dp))
+                }
+                Spacer(Modifier.width(30.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (app?.isSystemApp == true) "СИСТЕМНОЕ ПРИЛОЖЕНИЕ" else "ПРОДОЛЖИТЬ",
+                    color = c.accent,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.2.sp
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    skin.title(app?.label ?: "Выберите приложение"),
+                    color = skin.text,
+                    fontSize = 48.sp,
+                    fontFamily = skin.heading,
+                    fontWeight = skin.headingWeight,
+                    letterSpacing = if (skin.upperHeading) (skin.tracking / 2).sp else 0.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (showHint && c.st.showHint) {
+                    Spacer(Modifier.height(9.dp))
+                    Text("Нажмите ОК, чтобы запустить приложение", color = skin.dim, fontSize = 16.sp)
+                }
+            }
+            if (app != null) {
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("ВЫБРАНО", color = skin.faint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+                    Spacer(Modifier.height(10.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(c.accent)
+                            .padding(horizontal = 20.dp, vertical = 11.dp)
+                    ) {
+                        Text("ЗАПУСТИТЬ  ›", color = onColorFor(c.accent), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun HomeSectionHeader(c: HomeCtx) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = PAD),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            "МОИ ПРИЛОЖЕНИЯ",
+            color = c.skin.text,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 2.sp
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            c.apps.size.toString().padStart(2, '0'),
+            color = c.accent,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.weight(1f))
+        Text("ОК  ·  ВЫБРАТЬ     MENU  ·  НАСТРОЙКИ", color = c.skin.faint, fontSize = 11.sp, letterSpacing = 1.sp)
     }
 }
 
@@ -193,23 +222,34 @@ private fun LoadingBox(c: HomeCtx) {
 
 @Composable
 private fun ColumnScope.RowHome(c: HomeCtx) {
-    Spacer(Modifier.weight(1f))
+    Spacer(Modifier.height(18.dp))
+    HeroPanel(c, c.focused ?: c.apps.firstOrNull(), showHint = true)
+    Spacer(Modifier.height(24.dp))
+    HomeSectionHeader(c)
+    if (c.isLoading) {
+        LoadingBox(c)
+    } else {
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            contentPadding = PaddingValues(start = PAD, end = PAD, top = 18.dp, bottom = 24.dp)
+        ) {
+            itemsIndexed(c.apps, key = { _, a -> a.packageName }) { i, app -> Tile(c, app, i) }
+        }
+    }
     if (c.st.showRecent && c.recents.isNotEmpty()) {
-        Text(
-            c.skin.label("Недавние"),
-            color = c.skin.faint,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = c.skin.tracking.sp,
-            modifier = Modifier.padding(horizontal = PAD)
-        )
-        // ряд на всю ширину экрана; отступы — внутри, поэтому края не обрезают плитки
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = PAD),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("НЕДАВНО ЗАПУСКАЛИ", color = c.skin.faint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+        }
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(start = PAD, end = PAD, top = 10.dp, bottom = 10.dp)
+            contentPadding = PaddingValues(start = PAD, end = PAD, top = 8.dp, bottom = 12.dp)
         ) {
-            items(c.recents, key = { it.packageName }) { app ->
+            items(c.recents, key = { "recent-" + it.packageName }) { app ->
                 MiniTile(
                     app = app,
                     skin = c.skin,
@@ -220,18 +260,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
             }
         }
     }
-    HeroPanel(c, c.focused, showHint = true)
-    if (c.isLoading) {
-        LoadingBox(c)
-    } else {
-        LazyRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
-            contentPadding = PaddingValues(start = PAD, end = PAD, top = 28.dp, bottom = 28.dp)
-        ) {
-            itemsIndexed(c.apps, key = { _, a -> a.packageName }) { i, app -> Tile(c, app, i) }
-        }
-    }
+    Spacer(Modifier.weight(1f))
     c.statusRow()
 }
 
@@ -240,8 +269,10 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
 @Composable
 private fun ColumnScope.GridHome(c: HomeCtx) {
     val tileH = tileDims(c.st, TileKind.WIDE).second
-    Spacer(Modifier.weight(1f))
-    HeroPanel(c, c.focused, showHint = false)
+    Spacer(Modifier.height(18.dp))
+    HeroPanel(c, c.focused ?: c.apps.firstOrNull(), showHint = false)
+    Spacer(Modifier.height(20.dp))
+    HomeSectionHeader(c)
     if (c.isLoading) {
         LoadingBox(c)
     } else {
@@ -255,5 +286,6 @@ private fun ColumnScope.GridHome(c: HomeCtx) {
             gridItemsIndexed(c.apps, key = { _, a -> a.packageName }) { i, app -> Tile(c, app, i) }
         }
     }
+    Spacer(Modifier.weight(1f))
     c.statusRow()
 }
