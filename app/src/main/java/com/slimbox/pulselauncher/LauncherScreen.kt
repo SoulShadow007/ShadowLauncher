@@ -239,7 +239,7 @@ fun LauncherScreen(homeTick: Int) {
         updateUi = UpdateUi.Checking
         updateJob = scope.launch {
             try {
-                val info = Updater.fetchLatest(settings.updateToken)
+                val info = Updater.fetchLatest(settings.updateToken, Updater.isDevelopmentBuild(context))
                 val newer = Updater.isNewer(context, info)
                 updateAvailable = if (newer) info else null
                 updateUi = if (newer) UpdateUi.Available(info) else UpdateUi.UpToDate(Updater.installedBuild(context))
@@ -461,7 +461,7 @@ fun LauncherScreen(homeTick: Int) {
         val last = prefs.getLong("upd_check", 0L)
         if (System.currentTimeMillis() - last > 6 * 60 * 60 * 1000L) {
             try {
-                val info = Updater.fetchLatest(settings.updateToken)
+                val info = Updater.fetchLatest(settings.updateToken, Updater.isDevelopmentBuild(context))
                 prefs.edit().putLong("upd_check", System.currentTimeMillis()).apply()
                 if (Updater.isNewer(context, info)) {
                     updateAvailable = info
