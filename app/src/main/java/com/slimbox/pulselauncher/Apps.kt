@@ -420,6 +420,21 @@ data class InstalledApp(
     val bannerBg: Color
 )
 
+private data class AppVisualCacheEntry(
+    val lastUpdateTime: Long,
+    val icon: ImageBitmap,
+    val banner: ImageBitmap?,
+    val dominantColor: Color,
+    val bannerBg: Color
+)
+
+// Ограниченный LRU-кэш: повторное сканирование не перерисовывает иконки,
+// баннеры и не запускает Palette для тех же версий приложений.
+private val appVisualCache = object : LinkedHashMap<String, AppVisualCacheEntry>(48, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, AppVisualCacheEntry>?): Boolean =
+        size > 48
+}
+
 /** Приложения, которые по умолчанию идут первыми (если порядок ещё не сохранён). */
 val defaultPriority = listOf(
     "com.google.android.youtube.tv", "org.xbmc.kodi", "com.netflix.ninja",
@@ -447,13 +462,24 @@ suspend fun scanDeviceApps(context: Context, fallbackAccent: Color): List<Instal
             try {
                 val appInfo = info.activityInfo.applicationInfo
                 val label = info.loadLabel(pm).toString()
-                val icon = renderDrawable(info.loadIcon(pm), 192, 192) ?: continue
-                val bannerDrawable = try { appInfo.loadBanner(pm) } catch (_: Exception) { null }
-                val banner = bannerDrawable?.let { renderDrawable(it, 400, 225) }
-                val color = pickVibrantColor(icon, fallbackAccent)
                 val isSys = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-                val bannerBg = if (banner != null) edgeColor(banner, color) else color
-                list.add(InstalledApp(label, pkg, icon.asImageBitmap(), banner?.asImageBitmap(), color, isSys, bannerBg))
+                val cached = synchronized(appVisualCache) {
+                    appVisualCache[pkg]?.takeIf { it.lastUpdateTime == appInfo.lastUpdateTime }
+                }
+                if (cached != null) {
+                    list.add(InstalledApp(label, pkg, cached.icon, cached.banner, cached.dominantColor, isSys, cached.bannerBg))
+                } else {
+                    val iconBitmap = renderDrawable(info.loadIcon(pm), 192, 192) ?: continue
+                    val bannerDrawable = try { appInfo.loadBanner(pm) } catch (_: Exception) { null }
+                    val bannerBitmap = bannerDrawable?.let { renderDrawable(it, 400, 225) }
+                    val color = pickVibrantColor(iconBitmap, fallbackAccent)
+                    val icon = iconBitmap.asImageBitmap()
+                    val banner = bannerBitmap?.asImageBitmap()
+                    val bannerBg = if (bannerBitmap != null) edgeColor(bannerBitmap, color) else color
+                    val visual = AppVisualCacheEntry(appInfo.lastUpdateTime, icon, banner, color, bannerBg)
+                    synchronized(appVisualCache) { appVisualCache[pkg] = visual }
+                    list.add(InstalledApp(label, pkg, icon, banner, color, isSys, bannerBg))
+                }
             } catch (_: Exception) {
                 // пропускаем «битое» приложение
             }
