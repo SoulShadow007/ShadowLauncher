@@ -60,9 +60,17 @@ object Updater {
 
     fun isNewer(context: Context, info: UpdateInfo): Boolean = info.build + BUILD_OFFSET > installedVersionCode(context)
 
-    /** Последний релиз. Для закрытого репозитория нужен токен GitHub с правом чтения. */
-    suspend fun fetchLatest(token: String): UpdateInfo = withContext(Dispatchers.IO) {
-        val conn = URL("https://api.github.com/repos/$UPDATE_REPO/releases/latest").openConnection() as HttpURLConnection
+    /**
+     * Для dev-сборок ищем последний prerelease с тегом dev-build-N,
+     * для обычной версии — последний стабильный релиз build-N.
+     */
+    suspend fun fetchLatest(token: String, developmentChannel: Boolean): UpdateInfo = withContext(Dispatchers.IO) {
+        val endpoint = if (developmentChannel) {
+            "https://api.github.com/repos/$UPDATE_REPO/releases?per_page=30"
+        } else {
+            "https://api.github.com/repos/$UPDATE_REPO/releases/latest"
+        }
+        val conn = URL(endpoint).openConnection() as HttpURLConnection
         try {
             conn.connectTimeout = 10000
             conn.readTimeout = 15000
@@ -79,23 +87,34 @@ object Updater {
                 )
             }
             if (code !in 200..299) throw UpdateException("GitHub ответил кодом $code")
-            val root = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-            val tag = root.optString("tag_name")
-            val build = tag.removePrefix("build-").toIntOrNull()
-                ?: throw UpdateException("Неизвестный формат релиза: $tag")
-            val assets = root.optJSONArray("assets") ?: throw UpdateException("В релизе нет файла APK")
+
+            val response = conn.inputStream.bufferedReader().use { it.readText() }
+            val release = if (developmentChannel) {
+                val releases = org.json.JSONArray(response)
+                (0 until releases.length())
+                    .map { releases.getJSONObject(it) }
+                    .firstOrNull { it.optString("tag_name").startsWith("dev-build-") }
+                    ?: throw UpdateException("Пока нет dev-релиза. Дождитесь завершения CI-сборки ветки ultimate-redesign.")
+            } else JSONObject(response)
+
+            val tag = release.optString("tag_name")
+            val build = if (developmentChannel) tag.removePrefix("dev-build-").toIntOrNull()
+                else tag.removePrefix("build-").toIntOrNull()
+            if (build == null) throw UpdateException("Неизвестный формат релиза: $tag")
+
+            val assets = release.optJSONArray("assets") ?: throw UpdateException("В релизе нет файла APK")
             var id = 0L
             var size = 0L
             for (i in 0 until assets.length()) {
-                val a = assets.getJSONObject(i)
-                if (a.optString("name").endsWith(".apk")) {
-                    id = a.getLong("id")
-                    size = a.optLong("size")
+                val asset = assets.getJSONObject(i)
+                if (asset.optString("name") == "SlimBox-Pulse.apk") {
+                    id = asset.getLong("id")
+                    size = asset.optLong("size")
                     break
                 }
             }
-            if (id == 0L) throw UpdateException("В релизе нет файла APK")
-            UpdateInfo(build, root.optString("name"), root.optString("body"), id, size)
+            if (id == 0L) throw UpdateException("В релизе нет файла SlimBox-Pulse.apk")
+            UpdateInfo(build, release.optString("name"), release.optString("body"), id, size)
         } finally {
             conn.disconnect()
         }
