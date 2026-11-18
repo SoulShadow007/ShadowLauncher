@@ -78,16 +78,16 @@ private fun HeroText(c: HomeCtx, app: InstalledApp?, showHint: Boolean) {
     val skin = c.skin
     Column {
         Text(
-            skin.label(if (app?.isSystemApp == true) "Системное приложение" else "Приложение"),
+            skin.label(if (app?.isSystemApp == true) "СИСТЕМНОЕ ПРИЛОЖЕНИЕ" else "СЕЙЧАС В ФОКУСЕ"),
             color = c.accent,
-            fontSize = 14.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = skin.tracking.sp
+            letterSpacing = 2.sp
         )
         Text(
             skin.title(app?.label ?: ""),
             color = skin.text,
-            fontSize = 40.sp,
+            fontSize = 44.sp,
             fontFamily = skin.heading,
             fontWeight = skin.headingWeight,
             letterSpacing = if (skin.upperHeading) (skin.tracking / 2).sp else 0.sp,
@@ -98,7 +98,7 @@ private fun HeroText(c: HomeCtx, app: InstalledApp?, showHint: Boolean) {
             Text(
                 "ОК — запуск  ·  удерживайте ОК (или MENU) — меню приложения",
                 color = skin.faint,
-                fontSize = 15.sp
+                fontSize = 14.sp
             )
         }
     }
@@ -173,8 +173,8 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
     } else {
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(22.dp),
-            contentPadding = PaddingValues(start = PAD, end = PAD, top = 24.dp, bottom = 24.dp)
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            contentPadding = PaddingValues(start = PAD, end = PAD, top = 28.dp, bottom = 28.dp)
         ) {
             itemsIndexed(c.apps, key = { _, a -> a.packageName }) { i, app -> Tile(c, app, i) }
         }
