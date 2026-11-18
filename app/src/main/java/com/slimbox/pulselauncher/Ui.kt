@@ -591,7 +591,7 @@ private fun NavButton(text: String, selected: Boolean, skin: Skin, accent: Color
 
     when (skin.nav) {
         NavStyle.UNDERLINE -> Column(
-            modifier = click.padding(horizontal = 14.dp, vertical = 6.dp),
+            modifier = click.padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -1568,7 +1568,7 @@ fun SettingRow(
             .skinSurface(skin, isActive, accent, cornerDp = minOf(skin.corner, 12))
             .hoverable(interactionSource)
             .combinedClickable(interactionSource = interactionSource, indication = null, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 11.dp),
+            .padding(horizontal = 20.dp, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
@@ -1641,10 +1641,10 @@ fun SettingsScreen(
     var cat by remember { mutableStateOf(SettingsCategory.THEME) }
     var confirmReset by remember { mutableStateOf(false) }
 
-    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
         Column(
-            Modifier.width(250.dp).verticalScroll(rememberScrollState()).padding(vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            Modifier.width(220.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             SettingsCategory.entries.forEachIndexed { i, c ->
                 SkinButton(
@@ -1660,9 +1660,17 @@ fun SettingsScreen(
             }
         }
         Column(
-            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 6.dp, horizontal = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp, horizontal = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Text(
+                cat.title.uppercase(),
+                color = accent,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.8.sp,
+                modifier = Modifier.padding(start = 6.dp, bottom = 2.dp)
+            )
             when (cat) {
                 SettingsCategory.THEME -> {
                     InfoLine("Оболочка меняет весь вид: цвета, шрифты, формы плиток, рамки и навигацию")
