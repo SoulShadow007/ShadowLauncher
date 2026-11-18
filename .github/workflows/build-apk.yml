@@ -78,19 +78,36 @@ jobs:
           git commit -q -m "build errors for run ${{ github.run_id }} (${{ github.ref_name }})"
           git push -f origin HEAD:refs/heads/ci-logs
 
-      # Каждая успешная сборка main публикуется релизом: из него лаунчер обновляется кнопкой в настройках
-      - name: Publish release (main only)
+      # Стабильные релизы публикуются из main.
+      - name: Publish stable release
         if: success() && github.ref == 'refs/heads/main'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          VERSION="2.8.1"
           NOTES=$(git log -5 --pretty='- %s')
           gh release create "build-${{ github.run_number }}" \
             "app/build/outputs/apk/release/app-release.apk#SlimBox-Pulse.apk" \
             --target "${{ github.sha }}" \
             --title "v${VERSION} · сборка ${{ github.run_number }}" \
+            --notes "$NOTES"
+
+      # Ветка ultimate-redesign получает собственный prerelease-канал.
+      - name: Publish development release
+        if: success() && github.ref == 'refs/heads/ultimate-redesign'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="dev-build-${{ github.run_number }}"
+          VERSION="2.8.1-dev.${{ github.run_number }}"
+          NOTES=$(git log -5 --pretty='- %s')
+          gh release create "$TAG" \
+            "app/build/outputs/apk/release/app-release.apk#SlimBox-Pulse.apk" \
+            --target "${{ github.sha }}" \
+            --prerelease \
+            --title "v${VERSION} · тестовая сборка ${{ github.run_number }}" \
             --notes "$NOTES"
 
       - name: Upload Ready APK
