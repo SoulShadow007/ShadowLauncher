@@ -58,6 +58,8 @@ object Updater {
 
     fun installedBuild(context: Context): Int = installedVersionCode(context) - BUILD_OFFSET
 
+    fun isDevelopmentBuild(context: Context): Boolean = installedVersionName(context).contains("-dev.")
+
     fun isNewer(context: Context, info: UpdateInfo): Boolean = info.build + BUILD_OFFSET > installedVersionCode(context)
 
     /**
