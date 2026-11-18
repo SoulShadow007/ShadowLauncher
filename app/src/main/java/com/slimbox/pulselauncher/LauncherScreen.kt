@@ -121,6 +121,7 @@ fun LauncherScreen(homeTick: Int) {
 
     var allApps by remember { mutableStateOf<List<InstalledApp>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
+    var resumed by remember { mutableStateOf(true) }
     var reloadTick by remember { mutableIntStateOf(0) }
     var focusedApp by remember { mutableStateOf<InstalledApp?>(null) }
     var menuTargetApp by remember { mutableStateOf<InstalledApp?>(null) }
@@ -300,8 +301,9 @@ fun LauncherScreen(homeTick: Int) {
         }
     }
 
-    // Системные показатели
-    LaunchedEffect(Unit) {
+    // Системные показатели: опрашиваем только пока лаунчер на переднем плане.
+    LaunchedEffect(resumed) {
+        if (!resumed) return@LaunchedEffect
         while (true) {
             ramStr = readRamUsage(context)
             storageStr = readFreeStorage()
@@ -328,7 +330,6 @@ fun LauncherScreen(homeTick: Int) {
     // Лаунчер на экране или нет. Пока открыто другое приложение, лаунчер приостановлен:
     // время простоя не считаем и после возврата начинаем отсчёт заново
     val lifecycleOwner = LocalLifecycleOwner.current
-    var resumed by remember { mutableStateOf(true) }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
