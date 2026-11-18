@@ -938,6 +938,13 @@ fun AppTile(
                 }
                 .skinSurface(tileSkin, if (underline) false else isActive, tileAccent)
                 .clip(tileSkin.shape())
+                .then(
+                    if (underline) Modifier.border(
+                        width = if (isActive) 2.dp else 1.dp,
+                        color = if (isActive) tileAccent else skin.line.copy(alpha = 0.42f),
+                        shape = tileSkin.shape()
+                    ) else Modifier
+                )
                 .drawWithContent {
                     drawContent()
                     if (marquee && isActive) drawBulbs(tileAccent, (bulbT.value * 12f).toInt())
@@ -971,6 +978,22 @@ fun AppTile(
                     }
                 )
             )
+            if (!showBanner && !skin.colorTiles && kind != TileKind.POSTER) {
+                // Ненавязчивая глубина подложки без тяжёлых эффектов и дополнительных анимаций.
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    app.dominantColor.copy(alpha = 0.18f),
+                                    Color.Transparent,
+                                    skin.surface.copy(alpha = 0.28f)
+                                )
+                            )
+                        )
+                )
+            }
             if (showBanner && banner != null) {
                 val ratio = banner.width.toFloat() / banner.height.toFloat()
                 // Баннер почти 16:9 — заполняем плитку; иначе вписываем целиком на подложке его цвета
@@ -988,12 +1011,31 @@ fun AppTile(
                     TileKind.SQUARE, TileKind.CIRCLE -> h * 0.62f
                     TileKind.WIDE -> h * 0.56f
                 }
-                Image(
-                    bitmap = app.icon,
-                    contentDescription = app.label,
-                    colorFilter = tint,
-                    modifier = Modifier.size(iconSize)
-                )
+                if (!skin.colorTiles && kind != TileKind.CIRCLE) {
+                    val plateShape = RoundedCornerShape(18.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(iconSize * 1.42f)
+                            .clip(plateShape)
+                            .background(Color.White.copy(alpha = 0.055f))
+                            .border(1.dp, Color.White.copy(alpha = 0.10f), plateShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            bitmap = app.icon,
+                            contentDescription = app.label,
+                            colorFilter = tint,
+                            modifier = Modifier.size(iconSize)
+                        )
+                    }
+                } else {
+                    Image(
+                        bitmap = app.icon,
+                        contentDescription = app.label,
+                        colorFilter = tint,
+                        modifier = Modifier.size(iconSize)
+                    )
+                }
             }
             if (dimOverlay > 0f) {
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = dimOverlay }.background(Color.Black))
