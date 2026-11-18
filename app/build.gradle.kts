@@ -11,9 +11,12 @@ android {
         applicationId = "com.slimbox.pulselauncher"
         minSdk = 24
         targetSdk = 34
-        // versionCode растёт сам: 1000 + номер запуска GitHub Actions. По нему кнопка «Обновление» сравнивает версии.
-        versionCode = 1000 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0)
-        versionName = "2.8.0"
+        // Каждая CI-сборка получает уникальный versionCode. Для ветки разработки
+        // добавляем суффикс, чтобы в настройках было видно установленный канал.
+        val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
+        versionCode = 1000 + buildNumber
+        val isDevBuild = System.getenv("GITHUB_REF_NAME") == "ultimate-redesign"
+        versionName = if (isDevBuild) "2.8.1-dev.$buildNumber" else "2.8.1"
     }
 
     // Постоянный ключ подписи — иначе новая сборка не встанет поверх старой, а обновление кнопкой не сработает.
