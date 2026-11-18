@@ -463,8 +463,10 @@ suspend fun scanDeviceApps(context: Context, fallbackAccent: Color): List<Instal
                 val appInfo = info.activityInfo.applicationInfo
                 val label = info.loadLabel(pm).toString()
                 val isSys = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                // lastUpdateTime находится в PackageInfo, а не ApplicationInfo.
+                val packageUpdateTime = pm.getPackageInfo(pkg, 0).lastUpdateTime
                 val cached = synchronized(appVisualCache) {
-                    appVisualCache[pkg]?.takeIf { it.lastUpdateTime == appInfo.lastUpdateTime }
+                    appVisualCache[pkg]?.takeIf { it.lastUpdateTime == packageUpdateTime }
                 }
                 if (cached != null) {
                     list.add(InstalledApp(label, pkg, cached.icon, cached.banner, cached.dominantColor, isSys, cached.bannerBg))
@@ -476,7 +478,7 @@ suspend fun scanDeviceApps(context: Context, fallbackAccent: Color): List<Instal
                     val icon = iconBitmap.asImageBitmap()
                     val banner = bannerBitmap?.asImageBitmap()
                     val bannerBg = if (bannerBitmap != null) edgeColor(bannerBitmap, color) else color
-                    val visual = AppVisualCacheEntry(appInfo.lastUpdateTime, icon, banner, color, bannerBg)
+                    val visual = AppVisualCacheEntry(packageUpdateTime, icon, banner, color, bannerBg)
                     synchronized(appVisualCache) { appVisualCache[pkg] = visual }
                     list.add(InstalledApp(label, pkg, icon, banner, color, isSys, bannerBg))
                 }
