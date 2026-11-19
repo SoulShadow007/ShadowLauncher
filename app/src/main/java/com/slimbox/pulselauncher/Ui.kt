@@ -961,38 +961,33 @@ fun AppTile(
         ) {
             val banner = app.banner
             val showBanner = kind == TileKind.WIDE && st.tileStyle == TileStyle.BANNER && banner != null
-            // непрозрачная основа: обои не просвечивают сквозь плитку
-            Box(Modifier.fillMaxSize().background(skin.surface))
-            Box(
-                Modifier.fillMaxSize().then(
-                    if (kind == TileKind.POSTER) {
-                        Modifier.background(Brush.verticalGradient(listOf(app.dominantColor.copy(alpha = 0.70f), skin.surface)))
-                    } else {
-                        Modifier.background(
-                            when {
-                                skin.colorTiles -> app.dominantColor
-                                showBanner -> app.bannerBg
-                                else -> app.dominantColor.copy(alpha = 0.12f)
-                            }
-                        )
-                    }
-                )
-            )
-            if (!showBanner && !skin.colorTiles && kind != TileKind.POSTER) {
-                // Ненавязчивая глубина подложки без тяжёлых эффектов и дополнительных анимаций.
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    app.dominantColor.copy(alpha = 0.18f),
-                                    Color.Transparent,
-                                    skin.surface.copy(alpha = 0.28f)
-                                )
-                            )
-                        )
-                )
+            // Каждая оболочка получает собственную материальность плитки,
+            // а не один и тот же градиент с перекрашенным акцентом.
+            val shellTileBase = when (skin.shell) {
+                Shell.GRAPHITE -> skin.surface
+                Shell.PAPER -> Color(0xFFFFF8E9)
+                Shell.DECO -> Color(0xFF17130D)
+                Shell.CINEMA -> Color(0xFF2B0913)
+                Shell.OCEAN -> Color(0xFF07334A)
+                Shell.PLAYSTATION -> Color(0xFF101B3A)
+                Shell.XBOX -> Color(0xFF101A0D)
+                Shell.TVOS -> Color(0xFF252B3B)
+                Shell.METRO -> if (skin.colorTiles) app.dominantColor else Color(0xFF202020)
+            }
+            Box(Modifier.fillMaxSize().background(shellTileBase))
+            val shellWash = when (skin.shell) {
+                Shell.GRAPHITE -> Brush.linearGradient(listOf(app.dominantColor.copy(alpha = 0.17f), Color.Transparent, Color.Black.copy(alpha = 0.12f)))
+                Shell.PAPER -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.65f), Color(0xFFF1E5CE)))
+                Shell.DECO -> Brush.linearGradient(listOf(Color(0x44D7B56D), Color.Transparent, Color(0x332F2415)))
+                Shell.CINEMA -> Brush.verticalGradient(listOf(Color(0x44FF5B70), Color.Transparent, Color(0x66070008)))
+                Shell.OCEAN -> Brush.linearGradient(listOf(Color(0x445FE3D3), Color.Transparent, Color(0x66001525)))
+                Shell.PLAYSTATION -> Brush.radialGradient(listOf(Color(0x553A9BFF), Color.Transparent), radius = 520f)
+                Shell.XBOX -> Brush.linearGradient(listOf(Color(0x445DC21E), Color.Transparent, Color(0x66000000)))
+                Shell.TVOS -> Brush.verticalGradient(listOf(Color(0x55AAB8FF), Color.Transparent, Color(0x66060914)))
+                Shell.METRO -> Brush.linearGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.12f)))
+            }
+            if (!showBanner && kind != TileKind.POSTER) {
+                Box(Modifier.fillMaxSize().background(shellWash))
             }
             if (showBanner && banner != null) {
                 val ratio = banner.width.toFloat() / banner.height.toFloat()
@@ -1012,13 +1007,34 @@ fun AppTile(
                     TileKind.WIDE -> h * 0.56f
                 }
                 if (!skin.colorTiles && kind != TileKind.CIRCLE) {
-                    val plateShape = RoundedCornerShape(18.dp)
+                    val plateShape = when (skin.shell) {
+                        Shell.PAPER -> skin.shape(6)
+                        Shell.DECO -> skin.shape(12)
+                        Shell.CINEMA -> RoundedCornerShape(4.dp)
+                        Shell.OCEAN -> RoundedCornerShape(28.dp)
+                        Shell.PLAYSTATION -> RoundedCornerShape(50)
+                        Shell.XBOX, Shell.METRO -> RoundedCornerShape(0.dp)
+                        Shell.TVOS -> RoundedCornerShape(24.dp)
+                        Shell.GRAPHITE -> RoundedCornerShape(18.dp)
+                    }
+                    val plateFill = when (skin.shell) {
+                        Shell.PAPER -> Color(0xFFFFFDF6)
+                        Shell.DECO -> Color(0xFF241D12)
+                        Shell.CINEMA -> Color(0xFF3B111D)
+                        Shell.OCEAN -> Color(0xFF0D4961)
+                        Shell.PLAYSTATION -> Color(0xFF182B56)
+                        Shell.XBOX -> Color(0xFF1B3212)
+                        Shell.TVOS -> Color(0xFF343B50)
+                        Shell.METRO -> Color.Transparent
+                        Shell.GRAPHITE -> Color.White.copy(alpha = 0.055f)
+                    }
+                    val plateLine = if (skin.shell == Shell.PAPER) Color(0xFFB8A98D) else skin.line
                     Box(
                         modifier = Modifier
                             .size(iconSize * 1.42f)
                             .clip(plateShape)
-                            .background(Color.White.copy(alpha = 0.055f))
-                            .border(1.dp, Color.White.copy(alpha = 0.10f), plateShape),
+                            .background(plateFill)
+                            .border(1.dp, plateLine.copy(alpha = if (skin.shell == Shell.PAPER) 0.8f else 0.65f), plateShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Image(
@@ -1036,6 +1052,21 @@ fun AppTile(
                         modifier = Modifier.size(iconSize)
                     )
                 }
+            }
+            when (skin.shell) {
+                Shell.DECO -> Box(
+                    Modifier.align(Alignment.TopStart).fillMaxWidth().height(2.dp)
+                        .background(Brush.horizontalGradient(listOf(Color.Transparent, skin.accent, Color.Transparent)))
+                )
+                Shell.CINEMA -> Box(
+                    Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp)
+                        .background(Brush.horizontalGradient(listOf(Color.Transparent, skin.accent, Color.Transparent)))
+                )
+                Shell.OCEAN -> Box(
+                    Modifier.align(Alignment.BottomStart).fillMaxWidth().height(2.dp)
+                        .background(Brush.horizontalGradient(listOf(Color.Transparent, skin.accent.copy(alpha = 0.85f), Color.Transparent)))
+                )
+                else -> Unit
             }
             if (dimOverlay > 0f) {
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = dimOverlay }.background(Color.Black))
