@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
+        <!-- Legacy versions stored the OTA token in this preferences file. -->
+        <exclude domain="sharedpref" path="gedyhome_slimbox_ru.xml" />
+        <!-- The encrypted token cannot be restored without its Android Keystore key. -->
         <exclude domain="sharedpref" path="secure_update_token.xml" />
     </cloud-backup>
     <device-transfer>
+        <exclude domain="sharedpref" path="gedyhome_slimbox_ru.xml" />
         <exclude domain="sharedpref" path="secure_update_token.xml" />
     </device-transfer>
 </data-extraction-rules>
