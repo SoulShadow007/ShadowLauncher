@@ -104,8 +104,14 @@ private fun greetingFor(hour: Int, name: String): String {
 @Composable
 fun LauncherScreen(homeTick: Int) {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("gedyhome_slimbox_ru", Context.MODE_PRIVATE) }
+    val legacyPrefs = remember { context.getSharedPreferences("gedyhome_slimbox_ru", Context.MODE_PRIVATE) }
+    val prefs = remember { context.getSharedPreferences("gedyhome_slimbox_settings", Context.MODE_PRIVATE) }
     val secureTokenStore = remember { SecureTokenStore(context) }
+    val initialUpdateToken = remember {
+        val token = secureTokenStore.loadAndMigrate(legacyPrefs)
+        migrateLauncherPreferences(legacyPrefs, prefs)
+        token
+    }
     val scope = rememberCoroutineScope()
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val gifImageLoader = remember {
@@ -115,7 +121,7 @@ fun LauncherScreen(homeTick: Int) {
     }
 
     // ---------------- состояние
-    var settings by remember { mutableStateOf(LauncherSettings(prefs, secureTokenStore.loadAndMigrate(prefs))) }
+    var settings by remember { mutableStateOf(LauncherSettings(prefs, initialUpdateToken)) }
     var activeScreen by remember { mutableStateOf(Screen.HOME) }
     val lastInteraction = remember { LongArray(1) { System.currentTimeMillis() } }
     val contentFocus = remember { FocusRequester() }
