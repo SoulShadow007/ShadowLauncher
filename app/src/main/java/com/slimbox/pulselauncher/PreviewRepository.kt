@@ -33,6 +33,19 @@ data class AppPreviewItem(
 private const val TV_LISTINGS_PERMISSION = "android.permission.READ_TV_LISTINGS"
 private const val PREVIEW_PREF_PREFIX = "app_preview_mode_"
 
+// Запрашиваем только используемые поля, чтобы не читать лишние данные из TV Provider.
+// Для нестандартных провайдеров ниже предусмотрен безопасный fallback на полный cursor.
+private val PREVIEW_PROJECTION = arrayOf(
+    "package_name",
+    "title",
+    "description",
+    "poster_art_uri",
+    "intent_uri",
+    "last_engagement_time_utc_millis",
+    "last_playback_position_millis",
+    "duration_millis"
+)
+
 fun hasTvListingsPermission(context: Context): Boolean =
     Build.VERSION.SDK_INT >= 26 &&
         ContextCompat.checkSelfPermission(context, TV_LISTINGS_PERMISSION) == PackageManager.PERMISSION_GRANTED
@@ -67,7 +80,22 @@ suspend fun loadAppPreviews(
         val cursor = try {
             // Не передаём selection: на некоторых TV Provider это вызывает SecurityException
             // для сторонних лаунчеров. Фильтруем package_name уже в памяти.
-            resolver.query(uri, null, null, null, null)
+            // Сначала читаем только нужные поля; если схема провайдера нестандартная,
+            // повторяем запрос без projection для полной обратной совместимости.
+            val projected = try {
+                resolver.query(uri, PREVIEW_PROJECTION, null, null, null)
+            } catch (_: Exception) {
+                null
+            }
+            if (projected != null &&
+                projected.getColumnIndex("package_name") >= 0 &&
+                projected.getColumnIndex("title") >= 0
+            ) {
+                projected
+            } else {
+                projected?.close()
+                resolver.query(uri, null, null, null, null)
+            }
         } catch (_: Exception) {
             null
         } ?: return
