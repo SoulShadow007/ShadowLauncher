@@ -58,7 +58,7 @@ class SecureTokenStore(context: Context) {
     }
 
     fun clear() {
-        prefs.edit().remove(TOKEN_KEY).apply()
+        check(prefs.edit().remove(TOKEN_KEY).commit()) { "Could not clear the update token" }
     }
 
     private fun decrypt(encoded: String): String {
