@@ -1,5 +1,7 @@
 package com.slimbox.pulselauncher
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -222,7 +224,18 @@ private fun LoadingBox(c: HomeCtx) {
 
 @Composable
 private fun ColumnScope.RowHome(c: HomeCtx) {
-    Spacer(Modifier.weight(1f))
+    val showRecentRow = c.st.showRecent && c.recents.isNotEmpty()
+    val topSpacerWeight by animateFloatAsState(
+        targetValue = if (showRecentRow) 1f else 0.68f,
+        animationSpec = tween(420),
+        label = "favoritePositionTop"
+    )
+    val bottomSpacerWeight by animateFloatAsState(
+        targetValue = if (showRecentRow) 1f else 1.32f,
+        animationSpec = tween(420),
+        label = "favoritePositionBottom"
+    )
+    Spacer(Modifier.weight(topSpacerWeight))
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = PAD),
         verticalAlignment = Alignment.CenterVertically
@@ -259,7 +272,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
             }
         }
     }
-    if (c.st.showRecent && c.recents.isNotEmpty()) {
+    if (showRecentRow) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = PAD).padding(top = 8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -282,7 +295,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
             }
         }
     }
-    Spacer(Modifier.weight(1f))
+    Spacer(Modifier.weight(bottomSpacerWeight))
     c.statusRow()
 }
 
