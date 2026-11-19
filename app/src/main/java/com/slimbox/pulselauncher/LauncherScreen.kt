@@ -360,7 +360,7 @@ fun LauncherScreen(homeTick: Int) {
             if (tick % 5 == 4) netInfo = withContext(Dispatchers.IO) { readNetInfo(context) }
             tick++
             if (settings.netWidget) {
-                val r = withContext(Dispatchers.IO) { sampler.sample(netInfo.vpn) }
+                val r = withContext(Dispatchers.IO) { sampler.sample() }
                 if (r != null) {
                     netDown = r.first
                     netUp = r.second
