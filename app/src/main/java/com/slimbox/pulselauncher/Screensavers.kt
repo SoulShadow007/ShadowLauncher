@@ -148,63 +148,119 @@ private fun DriftClock(timeStr: String, dateStr: String, weatherLine: String, ac
 }
 
 // Полёт сквозь звёзды: звёзды медленно разлетаются от центра, в центре — маленькие часы
+private data class SaverStar(
+    val x: Float,
+    val y: Float,
+    val radius: Float,
+    val speed: Float,
+    val phase: Float
+)
+
+// Спокойная ambient-заставка: звёзды дрейфуют, а не вылетают из центра.
+// Координаты звёзд создаются один раз, в кадре меняется только их положение.
 @Composable
 private fun SpaceSaver(timeStr: String, dateStr: String, accent: Color, skin: Skin, speed: Float) {
-    // State читается в Canvas draw lambda, а не в composition:
-    // анимация звёзд не должна пересобирать весь экран на каждом кадре.
-    val t = rememberInfiniteTransition(label = "Space").animateFloat(
+    val stars = remember {
+        List(112) { i ->
+            SaverStar(
+                x = (i * 0.618034f + 0.17f) % 1f,
+                y = (i * 0.754877f + 0.31f) % 1f,
+                radius = 0.55f + (i % 4) * 0.38f,
+                speed = 0.0025f + (i % 5) * 0.0011f,
+                phase = i * 0.713f
+            )
+        }
+    }
+    val phase = rememberInfiniteTransition(label = "AmbientStars").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween((120000 / speed).toInt(), easing = LinearEasing), RepeatMode.Restart),
-        label = "SpaceT"
-    )
-    val drift by rememberInfiniteTransition(label = "SpaceDrift").animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(150000, easing = LinearEasing), RepeatMode.Restart),
-        label = "SpaceDriftT"
+        animationSpec = infiniteRepeatable(
+            tween((150000 / speed).toInt(), easing = LinearEasing),
+            RepeatMode.Restart
+        ),
+        label = "AmbientStarsPhase"
     )
     Box(Modifier.fillMaxSize()) {
         Canvas(Modifier.fillMaxSize()) {
-            drawRect(Color(0xFF02030A))
-            val cx = size.width / 2
-            val cy = size.height / 2
-            val maxR = hypot(cx, cy)
-            val phase = t.value
-            // слабая туманность
+            val w = size.width
+            val h = size.height
+            val cx = w * 0.5f
+            val cy = h * 0.46f
+            val p = phase.value
+            drawRect(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF080D1C), Color(0xFF070B17), Color(0xFF02040B))
+                )
+            )
+            val glowRadius = maxOf(w, h) * 0.62f
             drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(accent.copy(alpha = 0.10f), Color.Transparent),
+                Brush.radialGradient(
+                    listOf(accent.copy(alpha = 0.16f), Color(0x222D4C8A), Color.Transparent),
                     center = Offset(cx, cy),
-                    radius = maxR * 0.7f
+                    radius = glowRadius
                 ),
-                radius = maxR * 0.7f,
+                radius = glowRadius,
                 center = Offset(cx, cy)
             )
-            for (i in 0 until 170) {
-                val ang = i * 2.399963f
-                val k = 2 + (i % 3)               // целые циклы — зацикливание без скачка
-                val ph = (phase * k + i * 0.0618f) % 1f
-                val r = ph * ph * maxR
-                val x = cx + cos(ang) * r
-                val y = cy + sin(ang) * r
-                val a = (ph * 1.5f).coerceAtMost(1f) * 0.9f
-                drawCircle(Color.White.copy(alpha = a), radius = (0.5f + ph * 2.2f).dp.toPx(), center = Offset(x, y))
+            for (ring in 0..2) {
+                drawCircle(
+                    Color.White.copy(alpha = 0.035f - ring * 0.007f),
+                    radius = h * (0.24f + ring * 0.105f),
+                    center = Offset(cx, cy),
+                    style = Stroke(1.dp.toPx())
+                )
             }
+            stars.forEach { star ->
+                val driftX = sin(p * TWO_PI_S + star.phase) * w * 0.0035f
+                val x = (star.x * w + driftX).coerceIn(0f, w)
+                val y = ((star.y + p * star.speed) % 1f) * h
+                val twinkle = 0.28f + 0.42f * (0.5f + 0.5f * sin(p * TWO_PI_S * 2f + star.phase))
+                drawCircle(
+                    Color.White.copy(alpha = twinkle),
+                    radius = star.radius.dp.toPx(),
+                    center = Offset(x, y)
+                )
+            }
+            drawCircle(accent.copy(alpha = 0.75f), radius = 2.dp.toPx(), center = Offset(cx, cy))
         }
         Column(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .offset {
-                    IntOffset(
-                        (sin(drift * TWO_PI_S) * 60.dp.toPx()).toInt(),
-                        (sin(drift * TWO_PI_S * 2f + 1f) * 36.dp.toPx()).toInt()
-                    )
-                },
+            modifier = Modifier.align(Alignment.Center),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(timeStr, color = Color.White.copy(alpha = 0.92f), fontSize = (skin.clockSize * 1.3f).sp, fontFamily = skin.heading, fontWeight = FontWeight.Light)
-            Text(dateStr, color = Color.White.copy(alpha = 0.55f), fontSize = 18.sp, letterSpacing = skin.tracking.sp)
+            Text(
+                "SHADOW  /  PULSE",
+                color = accent.copy(alpha = 0.82f),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 4.sp
+            )
+            Spacer(Modifier.height(18.dp))
+            Text(
+                timeStr,
+                color = Color.White.copy(alpha = 0.96f),
+                fontSize = 92.sp,
+                fontFamily = skin.heading,
+                fontWeight = FontWeight.Light
+            )
+            Spacer(Modifier.height(8.dp))
+            Box(
+                Modifier.size(width = 54.dp, height = 2.dp)
+                    .background(Brush.horizontalGradient(listOf(Color.Transparent, accent, Color.Transparent)))
+            )
+            Spacer(Modifier.height(14.dp))
+            Text(
+                dateStr,
+                color = Color.White.copy(alpha = 0.62f),
+                fontSize = 19.sp,
+                letterSpacing = 1.2.sp
+            )
+            Spacer(Modifier.height(30.dp))
+            Text(
+                "Нажмите любую кнопку",
+                color = Color.White.copy(alpha = 0.36f),
+                fontSize = 12.sp,
+                letterSpacing = 0.6.sp
+            )
         }
     }
 }
