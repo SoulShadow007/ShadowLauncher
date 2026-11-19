@@ -19,31 +19,37 @@ android {
         versionName = if (isDevBuild) "2.8.1-dev.$buildNumber" else "2.8.1"
     }
 
-    // Постоянный ключ подписи — иначе новая сборка не встанет поверх старой, а обновление кнопкой не сработает.
-    // По умолчанию берётся ключ из репозитория (keystore/pulse.jks, приватный репозиторий);
-    // переменные окружения KEYSTORE_* (секреты GitHub) имеют приоритет.
+    // Release signing is supplied only by the trusted CI job through environment variables.
+    // Debug builds use Android's standard debug key and never need the production signing key.
+    val signingPath = System.getenv("KEYSTORE_PATH")
+    val signingStorePassword = System.getenv("KEYSTORE_PASSWORD")
+    val signingKeyAlias = System.getenv("KEY_ALIAS")
+    val signingKeyPassword = System.getenv("KEY_PASSWORD")
+    val hasReleaseSigning = !signingPath.isNullOrBlank() &&
+        !signingStorePassword.isNullOrBlank() &&
+        !signingKeyAlias.isNullOrBlank() &&
+        !signingKeyPassword.isNullOrBlank() &&
+        file(signingPath).exists()
+
     signingConfigs {
-        create("pulse") {
-            val envPath = System.getenv("KEYSTORE_PATH")
-            if (!envPath.isNullOrBlank() && file(envPath).exists()) {
-                storeFile = file(envPath)
-                storePassword = System.getenv("KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("KEY_ALIAS")
-                keyPassword = System.getenv("KEY_PASSWORD")
-            } else {
-                storeFile = rootProject.file("keystore/pulse.jks")
-                storePassword = "gbPm9rckGmTlEwZOqx04"
-                keyAlias = "pulse"
-                keyPassword = "gbPm9rckGmTlEwZOqx04"
+        if (hasReleaseSigning) {
+            create("pulse") {
+                storeFile = file(signingPath!!)
+                storePassword = signingStorePassword
+                keyAlias = signingKeyAlias
+                keyPassword = signingKeyPassword
             }
         }
     }
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("pulse")
+            // Keep debug builds independent from the production signing key.
         }
         release {
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("pulse")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
