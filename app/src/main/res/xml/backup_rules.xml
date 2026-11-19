@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <!-- The OTA token is encrypted with an Android Keystore key that must never be backed up. -->
+    <!-- Legacy versions stored the OTA token in this preferences file. -->
+    <exclude domain="sharedpref" path="gedyhome_slimbox_ru.xml" />
+    <!-- The encrypted token cannot be restored without its Android Keystore key. -->
     <exclude domain="sharedpref" path="secure_update_token.xml" />
 </full-backup-content>
