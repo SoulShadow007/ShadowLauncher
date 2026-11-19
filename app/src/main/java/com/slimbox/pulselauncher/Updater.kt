@@ -130,7 +130,7 @@ object Updater {
      * Скачивает APK. GitHub отвечает перенаправлением на подписанную ссылку хранилища:
      * заголовок авторизации туда передавать нельзя, поэтому переходы выполняем вручную.
      */
-    suspend fun download(context: Context, info: UpdateInfo, token: String, onProgress: (Int) -> Unit): File =
+    suspend fun download(context: Context, info: UpdateInfo, token: String, onProgress: suspend (Int) -> Unit): File =
         withContext(Dispatchers.IO) {
             val dir = File(context.cacheDir, "updates").apply { mkdirs() }
             val out = File(dir, "update.apk")
