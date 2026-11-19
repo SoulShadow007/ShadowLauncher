@@ -1,14 +1,13 @@
 package com.slimbox.pulselauncher
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +29,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
@@ -311,13 +312,25 @@ private fun PreviewHero(c: HomeCtx) {
     val poster = item.posterUri?.takeIf { it.isNotBlank() } ?: return
     Box(
         modifier = Modifier.fillMaxWidth().padding(horizontal = PAD).height(172.dp)
-            .clip(RoundedCornerShape(22.dp)).background(Color(0xFF10131A))
+            .clip(RoundedCornerShape(22.dp)).background(Color(0xFF080A0F))
     ) {
         AsyncImage(
-            model = poster, contentDescription = null, contentScale = ContentScale.Crop,
+            model = poster, contentDescription = null, contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxWidth().height(172.dp)
         )
-        Box(Modifier.fillMaxWidth().height(172.dp).background(Color.Black.copy(alpha = 0.64f)))
+        // Затемняем только верх и низ, сохраняя изображение целиком и не обрезая кадр.
+        Box(
+            Modifier.fillMaxWidth().height(172.dp).background(
+                Brush.verticalGradient(
+                    colorStops = arrayOf(
+                        0.0f to Color.Black.copy(alpha = 0.76f),
+                        0.28f to Color.Black.copy(alpha = 0.16f),
+                        0.68f to Color.Black.copy(alpha = 0.12f),
+                        1.0f to Color.Black.copy(alpha = 0.78f)
+                    )
+                )
+            )
+        )
         Column(Modifier.align(Alignment.CenterStart).padding(horizontal = 26.dp, vertical = 18.dp)) {
             Text(item.section.uppercase(), color = c.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
             Spacer(Modifier.height(7.dp))
@@ -325,120 +338,136 @@ private fun PreviewHero(c: HomeCtx) {
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!item.description.isNullOrBlank()) {
                 Spacer(Modifier.height(5.dp))
-                Text(item.description, color = Color.White.copy(alpha = 0.78f), fontSize = 13.sp,
+                Text(item.description, color = Color.White.copy(alpha = 0.88f), fontSize = 13.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
 }
 
-/** Лента контента приложения, если оно опубликовало карточки в Android TV Provider. */
+/**
+ * Лента контента приложения. Высота и заголовок зарезервированы:
+ * смена приложения/загрузка карточек не двигает соседние блоки главного экрана.
+ */
 @Composable
 private fun PreviewShelf(c: HomeCtx) {
     val app = c.focused ?: return
-    val visible = c.previewMode != PreviewMode.OFF &&
-        (c.previewItems.isNotEmpty() || c.previewLoading || c.previewMessage.isNotBlank())
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(tween(180)),
-        exit = fadeOut(tween(120))
+    if (c.previewMode == PreviewMode.OFF) return
+
+    Column(
+        Modifier.fillMaxWidth().height(144.dp).padding(top = 8.dp)
     ) {
-        Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = PAD),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    when (c.previewMode) {
-                        PreviewMode.WATCH_NEXT -> "ПРОДОЛЖИТЬ ПРОСМОТР"
-                        PreviewMode.RECOMMENDATIONS -> "РЕКОМЕНДАЦИИ"
-                        PreviewMode.AUTO -> "ДЛЯ ВАС"
-                        PreviewMode.OFF -> ""
-                    },
-                    color = c.skin.text,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.6.sp
+        Row(
+            modifier = Modifier.fillMaxWidth().height(22.dp).padding(horizontal = PAD),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                when (c.previewMode) {
+                    PreviewMode.WATCH_NEXT -> "ПРОДОЛЖИТЬ ПРОСМОТР"
+                    PreviewMode.RECOMMENDATIONS -> "РЕКОМЕНДАЦИИ"
+                    PreviewMode.AUTO -> "ДЛЯ ВАС"
+                    PreviewMode.OFF -> ""
+                },
+                color = c.skin.text,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.6.sp
+            )
+            Spacer(Modifier.width(9.dp))
+            Text(app.label, color = c.skin.faint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.weight(1f))
+            if (c.previewLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(13.dp),
+                    color = c.accent,
+                    strokeWidth = 1.5.dp
                 )
-                Spacer(Modifier.width(9.dp))
-                Text(app.label, color = c.skin.faint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.weight(1f))
-                if (c.previewLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(13.dp),
-                        color = c.accent,
-                        strokeWidth = 1.5.dp
-                    )
-                }
             }
-            if (c.previewItems.isEmpty()) {
+        }
+
+        if (c.previewItems.isEmpty()) {
+            Box(
+                Modifier.fillMaxWidth().weight(1f).padding(horizontal = PAD),
+                contentAlignment = Alignment.TopStart
+            ) {
                 if (!c.previewLoading && c.previewMessage.isNotBlank()) {
                     Text(
                         c.previewMessage,
-                        modifier = Modifier.padding(horizontal = PAD, vertical = 10.dp),
+                        modifier = Modifier.padding(top = 10.dp),
                         color = c.skin.faint,
                         fontSize = 12.sp,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-            } else {
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(start = PAD, end = PAD, top = 9.dp, bottom = 8.dp)
-                ) {
-                    itemsIndexed(
-                        c.previewItems,
-                        key = { index, item -> "${item.packageName}-${item.title}-${item.posterUri ?: index}" }
-                    ) { _, item ->
-                        Column(
+            }
+        } else {
+            LazyRow(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(start = PAD, end = PAD, top = 7.dp, bottom = 5.dp)
+            ) {
+                itemsIndexed(
+                    c.previewItems,
+                    key = { index, item -> "${item.packageName}-${item.title}-${item.posterUri ?: index}" }
+                ) { _, item ->
+                    val interactionSource = remember(item.packageName, item.title) { MutableInteractionSource() }
+                    val isFocused by interactionSource.collectIsFocusedAsState()
+                    val cardShape = RoundedCornerShape(10.dp)
+                    Column(
+                        modifier = Modifier
+                            .width(156.dp)
+                            .onFocusChanged { if (it.isFocused) c.onPreviewFocused(item) }
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null
+                            ) { c.onPreviewClick(item) }
+                    ) {
+                        Box(
                             modifier = Modifier
-                                .width(156.dp)
-                                .onFocusChanged { if (it.isFocused) c.onPreviewFocused(item) }
-                                .clickable { c.onPreviewClick(item) }
+                                .fillMaxWidth()
+                                .height(88.dp)
+                                .clip(cardShape)
+                                .background(c.skin.surface)
+                                .border(
+                                    width = if (isFocused) 3.dp else 1.dp,
+                                    color = if (isFocused) c.accent else c.skin.line.copy(alpha = 0.7f),
+                                    shape = cardShape
+                                ),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(88.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(c.skin.surface),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (!item.posterUri.isNullOrBlank()) {
-                                    AsyncImage(
-                                        model = item.posterUri,
-                                        contentDescription = item.title,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxWidth().height(88.dp)
-                                    )
-                                } else {
-                                    Image(
-                                        bitmap = app.icon,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(48.dp)
-                                    )
-                                }
+                            if (!item.posterUri.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = item.posterUri,
+                                    contentDescription = item.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxWidth().height(88.dp)
+                                )
+                            } else {
+                                Image(
+                                    bitmap = app.icon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(48.dp)
+                                )
                             }
-                            Spacer(Modifier.height(5.dp))
+                        }
+                        Spacer(Modifier.height(5.dp))
+                        Text(
+                            item.title,
+                            color = if (isFocused) c.accent else c.skin.text,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (!item.description.isNullOrBlank()) {
                             Text(
-                                item.title,
-                                color = c.skin.text,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                item.description,
+                                color = c.skin.faint,
+                                fontSize = 10.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            if (!item.description.isNullOrBlank()) {
-                                Text(
-                                    item.description,
-                                    color = c.skin.faint,
-                                    fontSize = 10.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
                         }
                     }
                 }
