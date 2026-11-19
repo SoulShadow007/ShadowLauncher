@@ -7,6 +7,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -256,7 +257,13 @@ fun ThemeBackground(
     Box(Modifier.fillMaxSize()) {
         val customEmpty = bgMode == BgMode.CUSTOM && bgSources.isEmpty()
         if (bgMode == BgMode.SKIN || customEmpty) {
-            SkinBackdrop(skin, animated, speed)
+            Crossfade(
+                targetState = skin.shell,
+                animationSpec = tween(460, easing = FastOutSlowInEasing),
+                label = "ThemeTransition"
+            ) { shell ->
+                SkinBackdrop(skinFor(shell), animated, speed)
+            }
         } else {
             if (bgMode == BgMode.WEATHER) {
                 WeatherBackground(weather, speed, animated)
@@ -585,7 +592,27 @@ private fun NavButton(text: String, selected: Boolean, skin: Skin, accent: Color
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isActive = isFocused || isHovered
     val onAcc = onColorFor(accent)
+    val activeProgress by animateFloatAsState(
+        targetValue = if (selected || isActive) 1f else 0f,
+        animationSpec = tween(260, easing = FastOutSlowInEasing),
+        label = "NavActive"
+    )
+    val blockColor by animateColorAsState(
+        targetValue = if (isActive) accent else if (selected) skin.ink else skin.surface,
+        animationSpec = tween(240),
+        label = "NavBlockColor"
+    )
+    val glassColor by animateColorAsState(
+        targetValue = if (isActive) skin.text else if (selected) skin.text.copy(alpha = 0.22f) else Color.Transparent,
+        animationSpec = tween(240),
+        label = "NavGlassColor"
+    )
     val click = Modifier
+        .graphicsLayer {
+            val scale = 1f + activeProgress * 0.025f
+            scaleX = scale
+            scaleY = scale
+        }
         .hoverable(interactionSource)
         .combinedClickable(interactionSource = interactionSource, indication = null, onClick = onClick)
 
@@ -606,8 +633,8 @@ private fun NavButton(text: String, selected: Boolean, skin: Skin, accent: Color
             Spacer(Modifier.height(5.dp))
             Box(
                 Modifier
-                    .height(if (isActive) 3.dp else 2.dp)
-                    .width(if (selected || isActive) 28.dp else 0.dp)
+                    .height(2.dp + 1.dp * activeProgress)
+                    .width(28.dp * activeProgress)
                     .background(if (isActive) accent else skin.text)
             )
         }
@@ -618,7 +645,7 @@ private fun NavButton(text: String, selected: Boolean, skin: Skin, accent: Color
                     val off = 3.dp.toPx()
                     drawRect(skin.ink, Offset(off, off), size)
                 }
-                .background(if (isActive) accent else if (selected) skin.ink else skin.surface)
+                .background(blockColor)
                 .border(2.dp, skin.ink)
                 .padding(horizontal = 14.dp, vertical = 7.dp)
         ) {
@@ -688,7 +715,7 @@ private fun NavButton(text: String, selected: Boolean, skin: Skin, accent: Color
             Box(
                 modifier = click
                     .clip(pill)
-                    .background(if (isActive) skin.text else if (selected) skin.text.copy(alpha = 0.22f) else Color.Transparent)
+                    .background(glassColor)
                     .padding(horizontal = 16.dp, vertical = 7.dp)
             ) {
                 Text(
