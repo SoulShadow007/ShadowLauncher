@@ -87,10 +87,11 @@ jobs:
           fi
           REPORT="$RUNNER_TEMP/release-signer.txt"
           "$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk | tee "$REPORT"
-          ACTUAL="$(awk -F': ' '/(Signer #1 certificate SHA-256 digest|V[0-9]+ Signer: certificate SHA-256 digest):/ { gsub(":", "", $2); print toupper($2); exit }' "$REPORT")"
+          ACTUAL="$(awk -F': ' '/(Signer #1 certificate SHA-256 digest|V[0-9]+ Signer: certificate SHA-256 digest):/ { gsub(":", "", $NF); print toupper($NF); exit }' "$REPORT")"
           EXPECTED="3A819437F7C8D78532509AFCEB502792F603EB10A73CD270D82AED9974BC498B"
           if [[ "$ACTUAL" != "$EXPECTED" ]]; then
             echo "::error::Release APK signer fingerprint mismatch. Expected the existing production certificate."
+            echo "::error::Actual fingerprint: $ACTUAL"
             exit 1
           fi
           echo "Verified release APK signer fingerprint: $ACTUAL"
@@ -100,7 +101,7 @@ jobs:
         shell: bash
         run: |
           if [[ -f build.log ]]; then
-            grep -E '^(e: |.*error:|FAILURE|\* What went wrong)' build.log | head -25 | sed 's/%/%25/g' | while IFS= read -r line; do
+            grep -E '^(e: |.*error:|FAILURE|\\* What went wrong)' build.log | head -25 | sed 's/%/%25/g' | while IFS= read -r line; do
               echo "::error::$line"
             done
           fi
