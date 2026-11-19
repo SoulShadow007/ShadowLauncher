@@ -27,19 +27,22 @@ class SecureTokenStore(context: Context) {
                 return decrypt(encrypted)
             } catch (_: Exception) {
                 // A restored ciphertext without its original Keystore key cannot be decrypted.
-                prefs.edit().remove(TOKEN_KEY).apply()
+                check(prefs.edit().remove(TOKEN_KEY).commit()) { "Could not clear the update token" }
             }
         }
 
         val legacyToken = legacyPrefs.getString(LEGACY_TOKEN_KEY, "").orEmpty()
-        legacyPrefs.edit().remove(LEGACY_TOKEN_KEY).apply()
+        // Persist the encrypted copy before removing the old plaintext value.
         if (legacyToken.isNotBlank()) save(legacyToken)
+        check(legacyPrefs.edit().remove(LEGACY_TOKEN_KEY).commit()) {
+            "Could not remove the legacy update token"
+        }
         return legacyToken
     }
 
     fun save(token: String) {
         if (token.isBlank()) {
-            prefs.edit().remove(TOKEN_KEY).apply()
+            check(prefs.edit().remove(TOKEN_KEY).commit()) { "Could not clear the update token" }
             return
         }
         val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -49,7 +52,9 @@ class SecureTokenStore(context: Context) {
         val packed = ByteArray(iv.size + ciphertext.size)
         System.arraycopy(iv, 0, packed, 0, iv.size)
         System.arraycopy(ciphertext, 0, packed, iv.size, ciphertext.size)
-        prefs.edit().putString(TOKEN_KEY, Base64.encodeToString(packed, Base64.NO_WRAP)).apply()
+        check(prefs.edit().putString(TOKEN_KEY, Base64.encodeToString(packed, Base64.NO_WRAP)).commit()) {
+            "Could not persist the encrypted update token"
+        }
     }
 
     fun clear() {
@@ -106,7 +111,10 @@ fun migrateLauncherPreferences(
     currentPrefs: SharedPreferences
 ) {
     val migrationKey = "internal_settings_migrated_v1"
-    if (currentPrefs.getBoolean(migrationKey, false)) return
+    if (currentPrefs.getBoolean(migrationKey, false)) {
+        legacyPrefs.edit().clear().commit()
+        return
+    }
 
     val editor = currentPrefs.edit()
     legacyPrefs.all.forEach { (key, value) ->
@@ -120,6 +128,8 @@ fun migrateLauncherPreferences(
             is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
         }
     }
-    editor.putBoolean(migrationKey, true).apply()
-    legacyPrefs.edit().clear().apply()
+    editor.putBoolean(migrationKey, true)
+    // Do not erase the old store unless the complete new copy is durably committed.
+    check(editor.commit()) { "Could not migrate launcher settings" }
+    check(legacyPrefs.edit().clear().commit()) { "Could not clear legacy launcher settings" }
 }
