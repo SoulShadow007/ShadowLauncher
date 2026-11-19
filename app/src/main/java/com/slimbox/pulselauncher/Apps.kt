@@ -185,7 +185,8 @@ fun skinFor(shell: Shell): Skin = when (shell) {
         heading = FontFamily.Serif, body = FontFamily.SansSerif,
         clockSize = 58, clockWeight = FontWeight.Bold, headingWeight = FontWeight.Bold,
         upperLabels = false, upperHeading = false, prompt = false, tracking = 0f,
-        shapeKind = ShapeKind.ROUND, corner = 4, focus = FocusStyle.HARD_SHADOW, nav = NavStyle.BLOCK, shadowDp = 4
+        shapeKind = ShapeKind.ROUND, corner = 4, focus = FocusStyle.HARD_SHADOW, nav = NavStyle.BLOCK, shadowDp = 4,
+        tileKind = TileKind.SQUARE, labelMode = LabelMode.BELOW
     )
     Shell.DECO -> Skin(
         shell = shell, isLight = false,
@@ -194,7 +195,8 @@ fun skinFor(shell: Shell): Skin = when (shell) {
         heading = FontFamily.Serif, body = FontFamily.Serif,
         clockSize = 60, clockWeight = FontWeight.Light, headingWeight = FontWeight.Normal,
         upperLabels = true, upperHeading = true, prompt = false, tracking = 3f,
-        shapeKind = ShapeKind.CUT, corner = 12, focus = FocusStyle.FRAME, nav = NavStyle.SPACED, shadowDp = 0
+        shapeKind = ShapeKind.CUT, corner = 12, focus = FocusStyle.FRAME, nav = NavStyle.SPACED, shadowDp = 0,
+        tileKind = TileKind.SQUARE, labelMode = LabelMode.BELOW
     )
     Shell.CINEMA -> Skin(
         shell = shell, isLight = false,
@@ -215,7 +217,7 @@ fun skinFor(shell: Shell): Skin = when (shell) {
         clockSize = 62, clockWeight = FontWeight.Light, headingWeight = FontWeight.Normal,
         upperLabels = false, upperHeading = false, prompt = false, tracking = 0f,
         shapeKind = ShapeKind.ROUND, corner = 28, focus = FocusStyle.GLOW, nav = NavStyle.GLASS, shadowDp = 0,
-        tileKind = TileKind.WIDE, labelMode = LabelMode.BELOW,
+        tileKind = TileKind.CIRCLE, labelMode = LabelMode.BELOW,
         bgTop = Color(0xFF0B5C7A), bgBottom = Color(0xFF021520)
     )
     Shell.PLAYSTATION -> Skin(
@@ -248,7 +250,7 @@ fun skinFor(shell: Shell): Skin = when (shell) {
         clockSize = 40, clockWeight = FontWeight.Medium, headingWeight = FontWeight.Medium,
         upperLabels = false, upperHeading = false, prompt = false, tracking = 0f,
         shapeKind = ShapeKind.ROUND, corner = 20, focus = FocusStyle.SHADOW_LIFT, nav = NavStyle.GLASS, shadowDp = 0,
-        tileKind = TileKind.WIDE, labelMode = LabelMode.FOCUSED_ONLY,
+        tileKind = TileKind.POSTER, labelMode = LabelMode.BELOW,
                 bgTop = Color(0xFF3A3F5C), bgBottom = Color(0xFF0C0E16)
     )
     Shell.METRO -> Skin(
