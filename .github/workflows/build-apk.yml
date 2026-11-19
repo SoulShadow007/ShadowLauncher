@@ -34,30 +34,30 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      # Pull requests build only the debug variant and receive no signing secrets.
+      # Release credentials are available only to trusted release branches, never to PRs or the audit branch.
       - name: Restore release signing keystore
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/security-hardening'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
           set -euo pipefail
           if [[ -z "$KEYSTORE_BASE64" ]]; then
-            echo "::error::KEYSTORE_BASE64 is not configured; refusing to create an unsigned or differently signed release."
+            echo "::error::KEYSTORE_BASE64 is missing. Release builds are blocked until the signing secret is configured."
             exit 1
           fi
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/pulse.jks"
           test -s "$RUNNER_TEMP/pulse.jks"
           echo "KEYSTORE_PATH=$RUNNER_TEMP/pulse.jks" >> "$GITHUB_ENV"
 
-      - name: Build debug APK for pull requests
-        if: github.event_name == 'pull_request'
+      - name: Build debug APK
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/security-hardening'
         shell: bash
         run: |
           set -o pipefail
           ./gradlew assembleDebug --console=plain 2>&1 | tee build.log
 
-      - name: Build signed APKs for trusted branches
-        if: github.event_name != 'pull_request'
+      - name: Build signed APKs for trusted release branches
+        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/security-hardening'
         shell: bash
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -67,7 +67,7 @@ jobs:
           set -euo pipefail
           for name in KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
             if [[ -z "${!name}" ]]; then
-              echo "::error::$name is not configured; refusing to sign with a fallback key."
+              echo "::error::$name is missing. Refusing to sign with a fallback key."
               exit 1
             fi
           done
@@ -98,29 +98,26 @@ jobs:
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/SlimBox-Pulse-debug.apk
-          if [[ "$GITHUB_EVENT_NAME" != "pull_request" ]]; then
+          if [[ "$GITHUB_EVENT_NAME" != "pull_request" && "$GITHUB_REF" != "refs/heads/security-hardening" ]]; then
             cp app/build/outputs/apk/release/app-release.apk dist/SlimBox-Pulse.apk
           fi
 
-      # Temporary audit step: prints public certificate fingerprints only, never passwords or key material.
-      - name: Compare signing certificate fingerprints
+      # One-time audit: compare the repository keystore with the certificate in the last known release.
+      # Only public SHA-256 certificate fingerprints are printed; no passwords or private key material.
+      - name: Compare repository keystore with published APK
         if: success() && github.ref == 'refs/heads/security-hardening' && github.event_name == 'push'
         shell: bash
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/actions-secret.jks"
-          echo "=== Actions Secret certificate ==="
-          keytool -list -v -keystore "$RUNNER_TEMP/actions-secret.jks" -storepass:env KEYSTORE_PASSWORD -alias "$KEY_ALIAS" | awk '/SHA256:/{print "Actions Secret SHA-256: " $2}'
-          echo "=== Repository keystore certificate ==="
           REPO_STORE_PASSWORD="$(git show 2f2ee2b67afc8831a46733ac6b8dae1da24981bc:app/build.gradle.kts | sed -n 's/.*storePassword = "\([^"]*\)".*/\1/p' | head -n 1)"
+          echo "=== Repository keystore certificate ==="
           keytool -list -v -keystore keystore/pulse.jks -storepass "$REPO_STORE_PASSWORD" -alias pulse | awk '/SHA256:/{print "Repository keystore SHA-256: " $2}'
-          echo "=== Built release APK certificate ==="
+          gh release download dev-build-68 --repo "$GITHUB_REPOSITORY" --pattern SlimBox-Pulse.apk --dir "$RUNNER_TEMP"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)"
-          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | awk '/Signer #1 certificate SHA-256 digest:/{print "Release APK SHA-256: " $NF}'
+          echo "=== Published build 68 certificate ==="
+          "$APKSIGNER" verify --print-certs "$RUNNER_TEMP/SlimBox-Pulse.apk" | awk '/Signer #1 certificate SHA-256 digest:/{print "Published APK SHA-256: " $NF}'
 
       - name: Upload Ready APK
         if: success()
