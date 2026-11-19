@@ -30,6 +30,8 @@
 
     <application
         android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:banner="@drawable/ic_banner"
         android:icon="@drawable/ic_banner"
         android:label="SlimBox GedyHome RU"
