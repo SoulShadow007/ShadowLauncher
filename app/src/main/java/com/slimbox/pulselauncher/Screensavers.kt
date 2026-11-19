@@ -149,7 +149,9 @@ private fun DriftClock(timeStr: String, dateStr: String, weatherLine: String, ac
 // Полёт сквозь звёзды: звёзды медленно разлетаются от центра, в центре — маленькие часы
 @Composable
 private fun SpaceSaver(timeStr: String, dateStr: String, accent: Color, skin: Skin, speed: Float) {
-    val t by rememberInfiniteTransition(label = "Space").animateFloat(
+    // State читается в Canvas draw lambda, а не в composition:
+    // анимация звёзд не должна пересобирать весь экран на каждом кадре.
+    val t = rememberInfiniteTransition(label = "Space").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween((120000 / speed).toInt(), easing = LinearEasing), RepeatMode.Restart),
@@ -167,6 +169,7 @@ private fun SpaceSaver(timeStr: String, dateStr: String, accent: Color, skin: Sk
             val cx = size.width / 2
             val cy = size.height / 2
             val maxR = hypot(cx, cy)
+            val phase = t.value
             // слабая туманность
             drawCircle(
                 brush = Brush.radialGradient(
@@ -180,7 +183,7 @@ private fun SpaceSaver(timeStr: String, dateStr: String, accent: Color, skin: Sk
             for (i in 0 until 170) {
                 val ang = i * 2.399963f
                 val k = 2 + (i % 3)               // целые циклы — зацикливание без скачка
-                val ph = (t * k + i * 0.0618f) % 1f
+                val ph = (phase * k + i * 0.0618f) % 1f
                 val r = ph * ph * maxR
                 val x = cx + cos(ang) * r
                 val y = cy + sin(ang) * r
@@ -351,7 +354,7 @@ private fun PhotoSaver(
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         Crossfade(targetState = sources.getOrNull(idx), animationSpec = tween(1600), label = "PhotoSwap") { src ->
             if (src != null) {
-                val sc by rememberInfiniteTransition(label = "KenBurns").animateFloat(
+                val sc = rememberInfiniteTransition(label = "KenBurns").animateFloat(
                     initialValue = 1f,
                     targetValue = 1.14f,
                     animationSpec = infiniteRepeatable(tween(16000, easing = LinearEasing), RepeatMode.Reverse),
@@ -368,9 +371,10 @@ private fun PhotoSaver(
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {
-                            scaleX = sc
-                            scaleY = sc
-                            translationX = (sc - 1f) * size.width * 0.25f
+                            val scale = sc.value
+                            scaleX = scale
+                            scaleY = scale
+                            translationX = (scale - 1f) * size.width * 0.25f
                         }
                 )
             }
