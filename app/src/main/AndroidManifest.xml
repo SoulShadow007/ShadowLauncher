@@ -14,6 +14,8 @@
     <!-- Удаление приложений из меню (удержание ОК) -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- Показатель «Сеть»: тип подключения и скорость Wi‑Fi -->
+    <!-- Чтение опубликованных Android TV рекомендаций и Watch Next -->
+    <uses-permission android:name="android.permission.READ_TV_LISTINGS" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <!-- Кнопка «Очистить ОЗУ»: killBackgroundProcesses -->
