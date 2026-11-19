@@ -304,7 +304,7 @@ inline fun <reified T : Enum<T>> T.next(): T {
 }
 
 /** Все настройки лаунчера. Ключи с префиксом s_ (кроме gif_uri). Сброс = удалить ключи и создать заново. */
-class LauncherSettings(private val prefs: SharedPreferences) {
+class LauncherSettings(private val prefs: SharedPreferences, initialUpdateToken: String = "") {
 
     private inline fun <reified T : Enum<T>> load(key: String, def: T): T {
         val n = prefs.getString(key, null)
@@ -354,7 +354,7 @@ class LauncherSettings(private val prefs: SharedPreferences) {
     var showNet by mutableStateOf(prefs.getBoolean("s_m_net", true))
     var showUptime by mutableStateOf(prefs.getBoolean("s_m_uptime", false))
     var netWidget by mutableStateOf(prefs.getBoolean("s_net_widget", true))
-    var updateToken by mutableStateOf(prefs.getString("s_update_token", "") ?: "")
+    var updateToken by mutableStateOf(initialUpdateToken)
 
     fun persist() {
         prefs.edit()
@@ -386,7 +386,6 @@ class LauncherSettings(private val prefs: SharedPreferences) {
             .putString("s_idle", idle.name)
             .putString("s_saver", saver.name)
             .putBoolean("s_net_widget", netWidget)
-            .putString("s_update_token", updateToken)
             .putBoolean("s_m_ram", showRam)
             .putBoolean("s_m_disk", showDisk)
             .putBoolean("s_m_temp", showTemp)
