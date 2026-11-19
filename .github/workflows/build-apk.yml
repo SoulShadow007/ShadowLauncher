@@ -118,8 +118,9 @@ jobs:
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)"
           echo "=== Published build 68 certificate ==="
           ls -lh "$RUNNER_TEMP/SlimBox-Pulse.apk"
-          "$APKSIGNER" verify --verbose --print-certs "$RUNNER_TEMP/SlimBox-Pulse.apk" 2>&1 | tee "$RUNNER_TEMP/apksigner-output.txt"
-          grep -i "sha-256" "$RUNNER_TEMP/apksigner-output.txt" || true
+          "$APKSIGNER" version
+          "$APKSIGNER" verify --print-certs-pem "$RUNNER_TEMP/SlimBox-Pulse.apk" > "$RUNNER_TEMP/published-certificate.pem"
+          openssl x509 -in "$RUNNER_TEMP/published-certificate.pem" -noout -fingerprint -sha256
 
       - name: Upload Ready APK
         if: success()
