@@ -19,30 +19,42 @@ android {
         versionName = if (isDevBuild) "2.8.1-dev.$buildNumber" else "2.8.1"
     }
 
-    // Постоянный ключ подписи — иначе новая сборка не встанет поверх старой, а обновление кнопкой не сработает.
-    // По умолчанию берётся ключ из репозитория (keystore/pulse.jks, приватный репозиторий);
-    // переменные окружения KEYSTORE_* (секреты GitHub) имеют приоритет.
+    // Release APKs must use the production key supplied by GitHub Actions secrets.
+    // Local debug builds continue to use Android's standard debug key.
+    val requestedTasks = gradle.startParameter.taskNames
+    val releaseRequested = requestedTasks.any {
+        it.contains("release", ignoreCase = true) || it.equals("build", ignoreCase = true)
+    }
+    val keystorePath = System.getenv("KEYSTORE_PATH")
+    val keystorePassword = System.getenv("KEYSTORE_PASSWORD")
+    val keyAliasValue = System.getenv("KEY_ALIAS")
+    val keyPasswordValue = System.getenv("KEY_PASSWORD")
+    val releaseSigningReady = !keystorePath.isNullOrBlank()
+        && file(keystorePath).isFile
+        && !keystorePassword.isNullOrBlank()
+        && !keyAliasValue.isNullOrBlank()
+        && !keyPasswordValue.isNullOrBlank()
+
+    if (releaseRequested && !releaseSigningReady) {
+        throw GradleException(
+            "Release signing is not configured. Provide KEYSTORE_PATH, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD."
+        )
+    }
+
     signingConfigs {
-        create("pulse") {
-            val envPath = System.getenv("KEYSTORE_PATH")
-            if (!envPath.isNullOrBlank() && file(envPath).exists()) {
-                storeFile = file(envPath)
-                storePassword = System.getenv("KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("KEY_ALIAS")
-                keyPassword = System.getenv("KEY_PASSWORD")
-            } else {
-                storeFile = rootProject.file("keystore/pulse.jks")
-                storePassword = "gbPm9rckGmTlEwZOqx04"
-                keyAlias = "pulse"
-                keyPassword = "gbPm9rckGmTlEwZOqx04"
+        if (releaseSigningReady) {
+            create("pulse") {
+                storeFile = file(keystorePath!!)
+                storePassword = keystorePassword
+                keyAlias = keyAliasValue
+                keyPassword = keyPasswordValue
             }
         }
     }
 
     buildTypes {
-        debug {
-            signingConfig = signingConfigs.getByName("pulse")
-        }
+        // Debug builds intentionally use the standard Android debug certificate.
+        // Only release builds use the production signing key.
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -50,7 +62,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("pulse")
+            signingConfig = if (releaseSigningReady) {
+                signingConfigs.getByName("pulse")
+            } else {
+                null
+            }
         }
     }
     compileOptions {
