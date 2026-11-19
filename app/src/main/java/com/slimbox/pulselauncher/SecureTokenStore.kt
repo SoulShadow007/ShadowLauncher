@@ -106,12 +106,12 @@ fun migrateLauncherPreferences(
     legacyPrefs: SharedPreferences,
     currentPrefs: SharedPreferences
 ) {
-    const val MIGRATION_KEY = "internal_settings_migrated_v1"
-    if (currentPrefs.getBoolean(MIGRATION_KEY, false)) return
+    val migrationKey = "internal_settings_migrated_v1"
+    if (currentPrefs.getBoolean(migrationKey, false)) return
 
     val editor = currentPrefs.edit()
     legacyPrefs.all.forEach { (key, value) ->
-        if (key == "s_update_token" || key == MIGRATION_KEY) return@forEach
+        if (key == "s_update_token" || key == migrationKey) return@forEach
         when (value) {
             is String -> editor.putString(key, value)
             is Boolean -> editor.putBoolean(key, value)
@@ -121,6 +121,6 @@ fun migrateLauncherPreferences(
             is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
         }
     }
-    editor.putBoolean(MIGRATION_KEY, true).apply()
+    editor.putBoolean(migrationKey, true).apply()
     legacyPrefs.edit().clear().apply()
 }
