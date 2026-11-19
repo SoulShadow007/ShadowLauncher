@@ -8,4 +8,3 @@ local.properties
 *.jks
 *.keystore
 build.log
-!keystore/pulse.jks
