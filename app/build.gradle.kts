@@ -22,8 +22,12 @@ android {
     // Release APKs must use the production key supplied by GitHub Actions secrets.
     // Local debug builds continue to use Android's standard debug key.
     val requestedTasks = gradle.startParameter.taskNames
-    val releaseRequested = requestedTasks.any {
-        it.contains("release", ignoreCase = true) || it.equals("build", ignoreCase = true)
+    val releaseRequested = requestedTasks.any { taskName ->
+        val task = taskName.substringAfterLast(":")
+        task.contains("release", ignoreCase = true)
+            || task.equals("build", ignoreCase = true)
+            || task.equals("assemble", ignoreCase = true)
+            || task.equals("bundle", ignoreCase = true)
     }
     val keystorePath = System.getenv("KEYSTORE_PATH")
     val keystorePassword = System.getenv("KEYSTORE_PASSWORD")
