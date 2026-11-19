@@ -113,19 +113,20 @@ jobs:
           fi
           echo "Production certificate verified: $ACTUAL"
 
-      # Стабильные релизы публикуются из main.
+      # Для OTA-проверки разрешаем отдельный тестовый stable-релиз из ota-integrity-hardening.
       - name: Prepare named APK for releases
-        if: success() && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ultimate-redesign')
+        if: success() && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ultimate-redesign' || github.ref == 'refs/heads/ota-integrity-hardening')
         shell: bash
         run: cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/SlimBox-Pulse.apk
 
       - name: Publish stable release
-        if: success() && github.ref == 'refs/heads/main'
+        if: success() && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ota-integrity-hardening')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION="2.8.1"
+          if [ "${{ github.ref_name }}" = "ota-integrity-hardening" ]; then VERSION="2.8.1-ota-test"; fi
           NOTES=$(git log -5 --pretty='- %s')
           gh release create "build-${{ github.run_number }}" \
             "app/build/outputs/apk/release/SlimBox-Pulse.apk" \
