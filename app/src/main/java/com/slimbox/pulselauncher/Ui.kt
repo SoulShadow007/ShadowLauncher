@@ -1618,19 +1618,46 @@ private fun ShellPreview(shell: Shell, selected: Boolean, accent: Color, onClick
             Column {
                 Text("20:45", color = s.text, fontSize = 18.sp, fontFamily = s.heading, fontWeight = s.clockWeight)
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val tileShape = s.shape(minOf(s.corner, 6))
-                    for (i in 0 until 3) {
-                        Box(
-                            Modifier
-                                .size(
-                                    width = if (s.tileKind == TileKind.SQUARE) 20.dp else 32.dp,
-                                    height = 20.dp
-                                )
-                                .clip(tileShape)
-                                .background(if (i == 0) s.accent else s.surface)
-                                .border(1.dp, if (s.focus == FocusStyle.HARD_SHADOW) s.ink else s.line, tileShape)
-                        )
+                val tileShape = s.shape(minOf(s.corner, 6))
+                if (s.home == HomeLayout.GRID2) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        repeat(2) { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                repeat(3) { col ->
+                                    val i = row * 3 + col
+                                    Box(
+                                        Modifier.size(width = 19.dp, height = 11.dp)
+                                            .clip(tileShape)
+                                            .background(
+                                                if (s.colorTiles) listOf(Color(0xFF1689D8), Color(0xFF16A05A), Color(0xFFB52D39), Color(0xFF9B55C8), Color(0xFFCC8C24), Color(0xFF247A91))[i]
+                                                else if (i == 0) s.accent else s.surface
+                                            )
+                                            .border(1.dp, if (s.focus == FocusStyle.HARD_SHADOW) s.ink else s.line, tileShape)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        repeat(3) { i ->
+                            val tileWidth = when (s.tileKind) {
+                                TileKind.WIDE -> 32.dp
+                                TileKind.SQUARE -> 20.dp
+                                TileKind.POSTER -> 14.dp
+                                TileKind.CIRCLE -> 20.dp
+                            }
+                            val tileHeight = when (s.tileKind) {
+                                TileKind.POSTER -> 25.dp
+                                else -> 20.dp
+                            }
+                            Box(
+                                Modifier.size(width = tileWidth, height = tileHeight)
+                                    .clip(tileShape)
+                                    .background(if (i == 0) s.accent else s.surface)
+                                    .border(1.dp, if (s.focus == FocusStyle.HARD_SHADOW) s.ink else s.line, tileShape)
+                            )
+                        }
                     }
                 }
             }
