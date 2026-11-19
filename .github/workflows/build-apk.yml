@@ -28,7 +28,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Restore signing keystore
-        if: (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ultimate-redesign')) || (github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ultimate-redesign' || github.ref == 'refs/heads/secure-signing-ultimate-redesign' || github.ref == 'refs/heads/ota-integrity-hardening'))
+        if: (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ultimate-redesign')) || (github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ultimate-redesign'))
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
@@ -113,20 +113,18 @@ jobs:
           fi
           echo "Production certificate verified: $ACTUAL"
 
-      # Для OTA-проверки разрешаем отдельный тестовый stable-релиз из ota-integrity-hardening.
       - name: Prepare named APK for releases
-        if: success() && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ultimate-redesign' || github.ref == 'refs/heads/ota-integrity-hardening')
+        if: success() && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ultimate-redesign')
         shell: bash
         run: cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/SlimBox-Pulse.apk
 
       - name: Publish stable release
-        if: success() && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ota-integrity-hardening')
+        if: success() && github.ref == 'refs/heads/main'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION="2.8.1"
-          if [ "${{ github.ref_name }}" = "ota-integrity-hardening" ]; then VERSION="2.8.1-ota-test"; fi
           NOTES=$(git log -5 --pretty='- %s')
           gh release create "build-${{ github.run_number }}" \
             "app/build/outputs/apk/release/SlimBox-Pulse.apk" \
