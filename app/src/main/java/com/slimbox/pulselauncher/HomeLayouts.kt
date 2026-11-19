@@ -1,10 +1,14 @@
 package com.slimbox.pulselauncher
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,11 +36,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 
 private val PAD = 44.dp
 
@@ -50,6 +56,11 @@ class HomeCtx(
     val contentFocus: FocusRequester,
     val isLoading: Boolean,
     val recents: List<InstalledApp>,
+    val previewItems: List<AppPreviewItem>,
+    val previewMode: PreviewMode,
+    val previewLoading: Boolean,
+    val previewMessage: String,
+    val onPreviewClick: (AppPreviewItem) -> Unit,
     val onFocused: (InstalledApp) -> Unit,
     val onLaunch: (InstalledApp) -> Unit,
     val onMenu: (InstalledApp) -> Unit,
@@ -273,6 +284,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
             }
         }
     }
+    PreviewShelf(c)
     if (showRecentRow) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = PAD).padding(top = 8.dp),
@@ -298,6 +310,121 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
     }
     Spacer(Modifier.weight(bottomSpacerWeight))
     c.statusRow()
+}
+
+
+/** Лента контента приложения, если оно опубликовало карточки в Android TV Provider. */
+@Composable
+private fun PreviewShelf(c: HomeCtx) {
+    val app = c.focused ?: return
+    val visible = c.previewMode != PreviewMode.OFF &&
+        (c.previewItems.isNotEmpty() || c.previewLoading || c.previewMessage.isNotBlank())
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(180)),
+        exit = fadeOut(tween(120))
+    ) {
+        Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = PAD),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    when (c.previewMode) {
+                        PreviewMode.WATCH_NEXT -> "ПРОДОЛЖИТЬ ПРОСМОТР"
+                        PreviewMode.RECOMMENDATIONS -> "РЕКОМЕНДАЦИИ"
+                        PreviewMode.AUTO -> "ДЛЯ ВАС"
+                        PreviewMode.OFF -> ""
+                    },
+                    color = c.skin.text,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.6.sp
+                )
+                Spacer(Modifier.width(9.dp))
+                Text(app.label, color = c.skin.faint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.weight(1f))
+                if (c.previewLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(13.dp),
+                        color = c.accent,
+                        strokeWidth = 1.5.dp
+                    )
+                }
+            }
+            if (c.previewItems.isEmpty()) {
+                if (!c.previewLoading && c.previewMessage.isNotBlank()) {
+                    Text(
+                        c.previewMessage,
+                        modifier = Modifier.padding(horizontal = PAD, vertical = 10.dp),
+                        color = c.skin.faint,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            } else {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(start = PAD, end = PAD, top = 9.dp, bottom = 8.dp)
+                ) {
+                    itemsIndexed(
+                        c.previewItems,
+                        key = { index, item -> "${item.packageName}-${item.title}-${item.posterUri ?: index}" }
+                    ) { _, item ->
+                        Column(
+                            modifier = Modifier
+                                .width(156.dp)
+                                .clickable { c.onPreviewClick(item) }
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(88.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(c.skin.surface),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (!item.posterUri.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = item.posterUri,
+                                        contentDescription = item.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxWidth().height(88.dp)
+                                    )
+                                } else {
+                                    Image(
+                                        bitmap = app.icon,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(48.dp)
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(5.dp))
+                            Text(
+                                item.title,
+                                color = c.skin.text,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (!item.description.isNullOrBlank()) {
+                                Text(
+                                    item.description,
+                                    color = c.skin.faint,
+                                    fontSize = 10.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 // ------------------------------------------------------------ компактная сетка приложений
@@ -329,6 +456,7 @@ private fun ColumnScope.GridHome(c: HomeCtx) {
             }
         }
     }
+    PreviewShelf(c)
     Spacer(Modifier.weight(1f))
     c.statusRow()
 }
