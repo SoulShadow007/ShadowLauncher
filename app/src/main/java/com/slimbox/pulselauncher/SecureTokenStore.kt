@@ -23,12 +23,11 @@ class SecureTokenStore(context: Context) {
     fun loadAndMigrate(legacyPrefs: SharedPreferences): String {
         val encrypted = prefs.getString(TOKEN_KEY, null)
         if (!encrypted.isNullOrBlank()) {
-            return try {
-                decrypt(encrypted)
+            try {
+                return decrypt(encrypted)
             } catch (_: Exception) {
                 // A restored ciphertext without its original Keystore key cannot be decrypted.
                 prefs.edit().remove(TOKEN_KEY).apply()
-                ""
             }
         }
 
