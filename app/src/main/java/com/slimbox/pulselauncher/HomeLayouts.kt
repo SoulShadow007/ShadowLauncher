@@ -218,36 +218,58 @@ private fun LoadingBox(c: HomeCtx) {
     Box(Modifier.padding(horizontal = PAD, vertical = 24.dp)) { CircularProgressIndicator(color = c.accent) }
 }
 
-// ------------------------------------------------------------ ряд плиток внизу
+// ------------------------------------------------------------ компактный главный экран
 
 @Composable
 private fun ColumnScope.RowHome(c: HomeCtx) {
-    Spacer(Modifier.height(18.dp))
-    HeroPanel(c, c.focused ?: c.apps.firstOrNull(), showHint = true)
-    Spacer(Modifier.height(24.dp))
-    HomeSectionHeader(c)
+    Spacer(Modifier.weight(1f))
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = PAD),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            "ИЗБРАННОЕ",
+            color = c.skin.text,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 2.sp
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            c.apps.size.toString().padStart(2, '0'),
+            color = c.accent,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.weight(1f))
+        if (c.st.showHint) {
+            Text("OK  ·  ОТКРЫТЬ     MENU  ·  ДЕЙСТВИЯ", color = c.skin.faint, fontSize = 10.sp, letterSpacing = 0.8.sp)
+        }
+    }
     if (c.isLoading) {
         LoadingBox(c)
     } else {
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
-            contentPadding = PaddingValues(start = PAD, end = PAD, top = 18.dp, bottom = 24.dp)
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            contentPadding = PaddingValues(start = PAD, end = PAD, top = 14.dp, bottom = 12.dp)
         ) {
-            itemsIndexed(c.apps, key = { _, a -> a.packageName }) { i, app -> Tile(c, app, i) }
+            itemsIndexed(c.apps, key = { _, app -> app.packageName }) { index, app ->
+                Tile(c, app, index)
+            }
         }
     }
     if (c.st.showRecent && c.recents.isNotEmpty()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = PAD),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = PAD).padding(top = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("НЕДАВНО ЗАПУСКАЛИ", color = c.skin.faint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+            Text("НЕДАВНО ЗАПУСКАЛИ", color = c.skin.faint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
         }
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(start = PAD, end = PAD, top = 8.dp, bottom = 12.dp)
+            contentPadding = PaddingValues(start = PAD, end = PAD, top = 8.dp, bottom = 8.dp)
         ) {
             items(c.recents, key = { "recent-" + it.packageName }) { app ->
                 MiniTile(
@@ -264,26 +286,33 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
     c.statusRow()
 }
 
-// ------------------------------------------------------------ две строки плиток (Xbox, Метро)
+// ------------------------------------------------------------ компактная сетка приложений
 
 @Composable
 private fun ColumnScope.GridHome(c: HomeCtx) {
     val tileH = tileDims(c.st, TileKind.WIDE).second
-    Spacer(Modifier.height(18.dp))
-    HeroPanel(c, c.focused ?: c.apps.firstOrNull(), showHint = false)
-    Spacer(Modifier.height(20.dp))
-    HomeSectionHeader(c)
+    Spacer(Modifier.height(24.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = PAD),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("ИЗБРАННОЕ", color = c.skin.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+        Spacer(Modifier.width(10.dp))
+        Text(c.apps.size.toString().padStart(2, '0'), color = c.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    }
     if (c.isLoading) {
         LoadingBox(c)
     } else {
         LazyHorizontalGrid(
             rows = GridCells.Fixed(2),
-            modifier = Modifier.fillMaxWidth().height(tileH * 2 + 22.dp + 32.dp),
-            contentPadding = PaddingValues(start = PAD, end = PAD, top = 16.dp, bottom = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(22.dp),
-            verticalArrangement = Arrangement.spacedBy(22.dp)
+            modifier = Modifier.fillMaxWidth().height(tileH * 2 + 22.dp + 28.dp),
+            contentPadding = PaddingValues(start = PAD, end = PAD, top = 14.dp, bottom = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            gridItemsIndexed(c.apps, key = { _, a -> a.packageName }) { i, app -> Tile(c, app, i) }
+            gridItemsIndexed(c.apps, key = { _, app -> app.packageName }) { index, app ->
+                Tile(c, app, index)
+            }
         }
     }
     Spacer(Modifier.weight(1f))
