@@ -4,13 +4,12 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.TrafficStats
-import android.net.wifi.WifiManager
 import android.os.SystemClock
 import java.io.File
 import java.util.Locale
 
-/** Состояние сети: тип подключения, включён ли VPN, согласованная скорость канала (Мбит/с). */
-data class NetInfo(val kind: String, val vpn: Boolean, val linkMbps: Int?)
+/** Физический тип подключения и признак активного VPN. */
+data class NetInfo(val kind: String, val vpn: Boolean)
 
 fun readNetInfo(context: Context): NetInfo {
     return try {
@@ -30,36 +29,17 @@ fun readNetInfo(context: Context): NetInfo {
             wifi -> "Wi‑Fi"
             else -> "Нет сети"
         }
-        val link: Int? = when (kind) {
-            "Ethernet" -> readEthernetSpeed()
-            "Wi‑Fi" -> try {
-                val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-                @Suppress("DEPRECATION")
-                wm.connectionInfo?.linkSpeed?.takeIf { it > 0 }
-            } catch (_: Exception) {
-                null
-            }
-            else -> null
-        }
-        NetInfo(kind, vpn, link)
+        NetInfo(kind, vpn)
     } catch (_: Exception) {
-        NetInfo("—", false, null)
+        NetInfo("—", false)
     }
-}
-
-private fun readEthernetSpeed(): Int? = try {
-    File("/sys/class/net").listFiles()
-        ?.filter { it.name.startsWith("eth") }
-        ?.mapNotNull { File(it, "speed").readText().trim().toIntOrNull() }
-        ?.firstOrNull { it > 0 }
-} catch (_: Exception) {
-    null
 }
 
 /**
  * Измеряет текущую скорость по счётчикам байт. Предпочтительно берёт физические интерфейсы
- * (eth/wlan), чтобы трафик VPN-туннеля не учитывался дважды. Если sysfs закрыт прошивкой,
- * использует TrafficStats (при включённом VPN значение делится пополам — туннель считается отдельно).
+ * (eth/wlan), чтобы учитывать реальный трафик по физическому каналу и не считать виртуальный
+ * VPN-интерфейс отдельно. Если sysfs закрыт прошивкой, использует системный TrafficStats без
+ * искусственного деления скорости — показатели остаются доступными и с VPN, и без него.
  */
 class NetSampler {
     private var lastRx = -1L
@@ -67,8 +47,8 @@ class NetSampler {
     private var lastT = 0L
 
     /** Возвращает (скачивание, отдача) в Мбит/с или null, если данных пока нет. */
-    fun sample(vpnActive: Boolean): Pair<Float, Float>? {
-        val totals = readTotals(vpnActive) ?: return null
+    fun sample(): Pair<Float, Float>? {
+        val totals = readTotals() ?: return null
         val now = SystemClock.elapsedRealtime()
         var result: Pair<Float, Float>? = null
         if (lastRx >= 0 && now > lastT) {
@@ -87,7 +67,7 @@ class NetSampler {
         name.startsWith("eth") || name.startsWith("wlan") || name.startsWith("wl") ||
             name.startsWith("en") || name.startsWith("usb")
 
-    private fun readTotals(vpnActive: Boolean): Pair<Long, Long>? {
+    private fun readTotals(): Pair<Long, Long>? {
         try {
             val names = File("/sys/class/net").list()?.filter { isPhysical(it) }
             if (!names.isNullOrEmpty()) {
@@ -111,7 +91,7 @@ class NetSampler {
         val rx = TrafficStats.getTotalRxBytes()
         val tx = TrafficStats.getTotalTxBytes()
         if (rx == TrafficStats.UNSUPPORTED.toLong() || tx == TrafficStats.UNSUPPORTED.toLong()) return null
-        return if (vpnActive) Pair(rx / 2, tx / 2) else Pair(rx, tx)
+        return Pair(rx, tx)
     }
 }
 
