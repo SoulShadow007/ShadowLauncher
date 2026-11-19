@@ -126,6 +126,13 @@ fun LauncherScreen(homeTick: Int) {
     var focusedApp by remember { mutableStateOf<InstalledApp?>(null) }
     var menuTargetApp by remember { mutableStateOf<InstalledApp?>(null) }
     var menuFromHome by remember { mutableStateOf(false) }
+    var previewSettingsTarget by remember { mutableStateOf<InstalledApp?>(null) }
+    var previewMode by remember { mutableStateOf(PreviewMode.AUTO) }
+    var previewItems by remember { mutableStateOf<List<AppPreviewItem>>(emptyList()) }
+    var previewLoading by remember { mutableStateOf(false) }
+    var previewMessage by remember { mutableStateOf("") }
+    var previewRefreshTick by remember { mutableIntStateOf(0) }
+    var tvListingsGranted by remember { mutableStateOf(hasTvListingsPermission(context)) }
     var recents by remember { mutableStateOf(loadRecents(prefs)) }
 
     // Главная: только то, что пользователь добавил сам (по умолчанию пусто)
@@ -184,6 +191,7 @@ fun LauncherScreen(homeTick: Int) {
 
     val pinnedApps = remember(pinned, allApps) { pinned.mapNotNull { p -> allApps.find { it.packageName == p } } }
     val recentApps = remember(recents, allApps) { recents.mapNotNull { p -> allApps.find { it.packageName == p } } }
+    val homePreviewApp = focusedApp?.takeIf { it.packageName in pinned } ?: pinnedApps.firstOrNull()
 
     // ---------------- действия
     fun savePinnedList(list: List<String>) {
@@ -218,6 +226,13 @@ fun LauncherScreen(homeTick: Int) {
     // Выбор своих картинок: сперва разрешение на чтение, затем собственный выбор файлов пультом
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         showPicker = true
+    }
+    val tvListingsPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        tvListingsGranted = granted
+        previewRefreshTick++
+        if (!granted) {
+            Toast.makeText(context, "Доступ к рекомендациям не разрешён", Toast.LENGTH_SHORT).show()
+        }
     }
     fun openPicker() {
         if (hasMediaPermission(context)) {
@@ -329,6 +344,38 @@ fun LauncherScreen(homeTick: Int) {
         }
     }
 
+    // Превью обновляется только при смене выбранного приложения или возврате на главный экран.
+    // Запросы к TV Provider выполняются в IO и отменяются при быстром перемещении по плиткам.
+    LaunchedEffect(homePreviewApp?.packageName, previewMode, tvListingsGranted, activeScreen, resumed, previewRefreshTick) {
+        previewItems = emptyList()
+        previewLoading = false
+        if (activeScreen != Screen.HOME || !resumed || homePreviewApp == null || previewMode == PreviewMode.OFF) {
+            previewMessage = ""
+            return@LaunchedEffect
+        }
+        if (Build.VERSION.SDK_INT < 26) {
+            previewMessage = "Карточки Android TV поддерживаются начиная с Android 8.0"
+            return@LaunchedEffect
+        }
+        if (!tvListingsGranted) {
+            previewMessage = "Удержи ОК на приложении и выбери «Настроить превью», чтобы включить рекомендации"
+            return@LaunchedEffect
+        }
+        previewLoading = true
+        previewMessage = ""
+        try {
+            val items = loadAppPreviews(context, homePreviewApp.packageName, previewMode)
+            previewItems = items
+            previewMessage = if (items.isEmpty()) "Это приложение не публикует карточки для главного экрана" else ""
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            previewMessage = "Не удалось получить рекомендации приложения"
+        } finally {
+            previewLoading = false
+        }
+    }
+
     // Лаунчер на экране или нет. Пока открыто другое приложение, лаунчер приостановлен:
     // время простоя не считаем и после возврата начинаем отсчёт заново
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -374,7 +421,7 @@ fun LauncherScreen(homeTick: Int) {
         if (settings.idle == IdleMode.OFF || activeScreen == Screen.ZEN || !resumed) return@LaunchedEffect
         while (true) {
             delay(10_000L)
-            val noDialogs = menuTargetApp == null && !showWeather && !showCityPicker &&
+            val noDialogs = menuTargetApp == null && previewSettingsTarget == null && !showWeather && !showCityPicker &&
                 !showNameDialog && !showHomeHint && !showPicker && !showTokenDialog && updateUi is UpdateUi.Hidden
             val idleMs = System.currentTimeMillis() - lastInteraction[0]
             if (noDialogs && idleMs > settings.idle.minutes * 60_000L) {
@@ -642,10 +689,15 @@ fun LauncherScreen(homeTick: Int) {
                                     st = settings,
                                     accent = accent,
                                     apps = pinnedApps,
-                                    focused = focusedApp?.takeIf { it.packageName in pinned } ?: pinnedApps.firstOrNull(),
+                                    focused = homePreviewApp,
                                     contentFocus = contentFocus,
                                     isLoading = isLoading,
                                     recents = recentApps,
+                                    previewItems = previewItems,
+                                    previewMode = previewMode,
+                                    previewLoading = previewLoading,
+                                    previewMessage = previewMessage,
+                                    onPreviewClick = { launchPreviewItem(context, it) },
                                     onFocused = { app ->
                                         focusedApp = app
                                         if (settings.focusSound) audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK)
@@ -781,7 +833,40 @@ fun LauncherScreen(homeTick: Int) {
                         uninstallApp(context, app.packageName)
                         menuTargetApp = null
                     },
+                    onPreviewSettings = {
+                        previewMode = loadPreviewMode(prefs, app.packageName)
+                        previewSettingsTarget = app
+                        menuTargetApp = null
+                    },
                     onDismiss = { menuTargetApp = null }
+                )
+            }
+
+            previewSettingsTarget?.let { app ->
+                AppPreviewSettingsModal(
+                    app = app,
+                    accent = resolveAccent(settings.accent, skin, app.dominantColor),
+                    selected = previewMode.takeIf { homePreviewApp?.packageName == app.packageName }
+                        ?: loadPreviewMode(prefs, app.packageName),
+                    permissionGranted = tvListingsGranted,
+                    supported = Build.VERSION.SDK_INT >= 26,
+                    onRequestPermission = {
+                        try {
+                            tvListingsPermissionLauncher.launch("android.permission.READ_TV_LISTINGS")
+                        } catch (_: Exception) {
+                            Toast.makeText(context, "На этом устройстве запрос разрешения недоступен", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onSelect = { mode ->
+                        savePreviewMode(prefs, app.packageName, mode)
+                        if (homePreviewApp?.packageName == app.packageName) previewMode = mode
+                        previewSettingsTarget = null
+                        previewRefreshTick++
+                        if (mode != PreviewMode.OFF && Build.VERSION.SDK_INT >= 26 && !tvListingsGranted) {
+                            try { tvListingsPermissionLauncher.launch("android.permission.READ_TV_LISTINGS") } catch (_: Exception) { }
+                        }
+                    },
+                    onDismiss = { previewSettingsTarget = null }
                 )
             }
 
