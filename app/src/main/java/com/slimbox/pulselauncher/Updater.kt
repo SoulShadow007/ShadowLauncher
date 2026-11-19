@@ -109,10 +109,14 @@ object Updater {
             var size = 0L
             for (i in 0 until assets.length()) {
                 val asset = assets.getJSONObject(i)
-                if (asset.optString("name") == "SlimBox-Pulse.apk") {
+                // Старые релизы фактически опубликованы как app-release.apk:
+                // gh release create трактовал #SlimBox-Pulse.apk как часть пути, а не alias.
+                // Поддерживаем оба имени для совместимости со старыми и новыми релизами.
+                val assetName = asset.optString("name")
+                if (assetName == "SlimBox-Pulse.apk" || (assetName == "app-release.apk" && id == 0L)) {
                     id = asset.getLong("id")
                     size = asset.optLong("size")
-                    break
+                    if (assetName == "SlimBox-Pulse.apk") break
                 }
             }
             if (id == 0L) throw UpdateException("В релизе нет файла SlimBox-Pulse.apk")
