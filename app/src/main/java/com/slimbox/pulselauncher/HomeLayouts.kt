@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,6 +58,8 @@ class HomeCtx(
     val isLoading: Boolean,
     val recents: List<InstalledApp>,
     val previewItems: List<AppPreviewItem>,
+    val selectedPreview: AppPreviewItem?,
+    val onPreviewFocused: (AppPreviewItem?) -> Unit,
     val previewMode: PreviewMode,
     val previewLoading: Boolean,
     val previewMessage: String,
@@ -248,6 +251,25 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
         label = "favoritePositionBottom"
     )
     Spacer(Modifier.weight(topSpacerWeight))
+    PreviewHero(c)
+    if (showRecentRow) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = PAD).padding(top = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("НЕДАВНО ЗАПУСКАЛИ", color = c.skin.faint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+        }
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(start = PAD, end = PAD, top = 6.dp, bottom = 4.dp)
+        ) {
+            items(c.recents, key = { "recent-" + it.packageName }) { app ->
+                MiniTile(app = app, skin = c.skin, tileAccent = resolveAccent(c.st.accent, c.skin, app.dominantColor),
+                    onFocused = { c.onFocused(app) }, onClick = { c.onLaunch(app) })
+            }
+        }
+    }
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = PAD),
         verticalAlignment = Alignment.CenterVertically
@@ -308,10 +330,38 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
             }
         }
     }
-    Spacer(Modifier.weight(bottomSpacerWeight))
+    Spacer(Modifier.height(6.dp))
     c.statusRow()
 }
 
+
+/** Затемнённый фон выбранной карточки — без воспроизведения видео и без тяжёлых эффектов. */
+@Composable
+private fun PreviewHero(c: HomeCtx) {
+    val item = c.selectedPreview ?: return
+    val poster = item.posterUri?.takeIf { it.isNotBlank() } ?: return
+    Box(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = PAD).height(172.dp)
+            .clip(RoundedCornerShape(22.dp)).background(Color(0xFF10131A))
+    ) {
+        AsyncImage(
+            model = poster, contentDescription = null, contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxWidth().height(172.dp)
+        )
+        Box(Modifier.fillMaxWidth().height(172.dp).background(Color.Black.copy(alpha = 0.64f)))
+        Column(Modifier.align(Alignment.CenterStart).padding(horizontal = 26.dp, vertical = 18.dp)) {
+            Text(item.section.uppercase(), color = c.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+            Spacer(Modifier.height(7.dp))
+            Text(item.title, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!item.description.isNullOrBlank()) {
+                Spacer(Modifier.height(5.dp))
+                Text(item.description, color = Color.White.copy(alpha = 0.78f), fontSize = 13.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
 
 /** Лента контента приложения, если оно опубликовало карточки в Android TV Provider. */
 @Composable
@@ -376,6 +426,7 @@ private fun PreviewShelf(c: HomeCtx) {
                         Column(
                             modifier = Modifier
                                 .width(156.dp)
+                                .onFocusChanged { if (it.isFocused) c.onPreviewFocused(item) }
                                 .clickable { c.onPreviewClick(item) }
                         ) {
                             Box(
@@ -456,6 +507,7 @@ private fun ColumnScope.GridHome(c: HomeCtx) {
             }
         }
     }
+    PreviewHero(c)
     PreviewShelf(c)
     Spacer(Modifier.weight(1f))
     c.statusRow()
