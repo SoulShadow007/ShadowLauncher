@@ -517,19 +517,23 @@ fun LauncherScreen(homeTick: Int) {
                     }
                 }
         ) {
-            ThemeBackground(
-                skin = skin,
-                bgMode = settings.bgMode,
-                speed = animSpeed,
-                animated = settings.animations,
-                dim = settings.dim.alpha,
-                bgSources = bgSources,
-                slideMs = settings.slideInterval.seconds * 1000L,
-                targetW = pxW,
-                targetH = pxH,
-                gifLoader = gifImageLoader,
-                weather = weather
-            )
+            // Пока заставка открыта, фоновая сцена лаунчера скрыта полностью.
+            // Раньше обе сцены продолжали анимироваться одновременно под заставкой.
+            if (activeScreen != Screen.ZEN) {
+                ThemeBackground(
+                    skin = skin,
+                    bgMode = settings.bgMode,
+                    speed = animSpeed,
+                    animated = settings.animations,
+                    dim = settings.dim.alpha,
+                    bgSources = bgSources,
+                    slideMs = settings.slideInterval.seconds * 1000L,
+                    targetW = pxW,
+                    targetH = pxH,
+                    gifLoader = gifImageLoader,
+                    weather = weather
+                )
+            }
 
             if (activeScreen == Screen.ZEN) {
                 ScreensaverScreen(
