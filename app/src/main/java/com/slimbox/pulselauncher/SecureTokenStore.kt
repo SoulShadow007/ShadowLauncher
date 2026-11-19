@@ -97,3 +97,30 @@ class SecureTokenStore(context: Context) {
         const val GCM_TAG_BITS = 128
     }
 }
+
+/**
+ * Moves existing launcher settings to a backup-safe preferences file.
+ * The legacy file is excluded from backups because older versions stored the OTA token there.
+ */
+fun migrateLauncherPreferences(
+    legacyPrefs: SharedPreferences,
+    currentPrefs: SharedPreferences
+) {
+    const val MIGRATION_KEY = "internal_settings_migrated_v1"
+    if (currentPrefs.getBoolean(MIGRATION_KEY, false)) return
+
+    val editor = currentPrefs.edit()
+    legacyPrefs.all.forEach { (key, value) ->
+        if (key == "s_update_token" || key == MIGRATION_KEY) return@forEach
+        when (value) {
+            is String -> editor.putString(key, value)
+            is Boolean -> editor.putBoolean(key, value)
+            is Int -> editor.putInt(key, value)
+            is Long -> editor.putLong(key, value)
+            is Float -> editor.putFloat(key, value)
+            is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
+        }
+    }
+    editor.putBoolean(MIGRATION_KEY, true).apply()
+    legacyPrefs.edit().clear().apply()
+}
