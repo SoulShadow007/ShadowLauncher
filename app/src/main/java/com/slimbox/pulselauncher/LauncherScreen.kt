@@ -129,6 +129,7 @@ fun LauncherScreen(homeTick: Int) {
     var previewSettingsTarget by remember { mutableStateOf<InstalledApp?>(null) }
     var previewMode by remember { mutableStateOf(PreviewMode.AUTO) }
     var previewItems by remember { mutableStateOf<List<AppPreviewItem>>(emptyList()) }
+    var selectedPreview by remember { mutableStateOf<AppPreviewItem?>(null) }
     var previewLoading by remember { mutableStateOf(false) }
     var previewMessage by remember { mutableStateOf("") }
     var previewRefreshTick by remember { mutableIntStateOf(0) }
@@ -346,6 +347,7 @@ fun LauncherScreen(homeTick: Int) {
 
     // Для каждого выбранного приложения сохраняется собственный режим превью.
     LaunchedEffect(homePreviewApp?.packageName) {
+        selectedPreview = null
         previewMode = homePreviewApp?.let { loadPreviewMode(prefs, it.packageName) } ?: PreviewMode.AUTO
     }
 
@@ -699,6 +701,8 @@ fun LauncherScreen(homeTick: Int) {
                                     isLoading = isLoading,
                                     recents = recentApps,
                                     previewItems = previewItems,
+                                    selectedPreview = selectedPreview,
+                                    onPreviewFocused = { selectedPreview = it },
                                     previewMode = previewMode,
                                     previewLoading = previewLoading,
                                     previewMessage = previewMessage,
