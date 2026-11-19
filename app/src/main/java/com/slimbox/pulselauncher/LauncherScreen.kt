@@ -344,6 +344,11 @@ fun LauncherScreen(homeTick: Int) {
         }
     }
 
+    // Для каждого выбранного приложения сохраняется собственный режим превью.
+    LaunchedEffect(homePreviewApp?.packageName) {
+        previewMode = homePreviewApp?.let { loadPreviewMode(prefs, it.packageName) } ?: PreviewMode.AUTO
+    }
+
     // Превью обновляется только при смене выбранного приложения или возврате на главный экран.
     // Запросы к TV Provider выполняются в IO и отменяются при быстром перемещении по плиткам.
     LaunchedEffect(homePreviewApp?.packageName, previewMode, tvListingsGranted, activeScreen, resumed, previewRefreshTick) {
@@ -834,7 +839,9 @@ fun LauncherScreen(homeTick: Int) {
                         menuTargetApp = null
                     },
                     onPreviewSettings = {
-                        previewMode = loadPreviewMode(prefs, app.packageName)
+                        if (homePreviewApp?.packageName == app.packageName) {
+                            previewMode = loadPreviewMode(prefs, app.packageName)
+                        }
                         previewSettingsTarget = app
                         menuTargetApp = null
                     },
