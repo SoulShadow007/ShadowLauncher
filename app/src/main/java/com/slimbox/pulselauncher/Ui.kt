@@ -913,8 +913,10 @@ fun AppTile(
             onFocused()
             if (tileBox.width > 0) {
                 try {
+                    // Запрашиваем только горизонтальную область: отрицательный Y-margin
+                    // заставлял родительскую колонку компенсировать фокус и визуально дёргал весь ряд.
                     bringRequester.bringIntoView(
-                        Rect(-marginPx, -marginPx, tileBox.width + marginPx, tileBox.height + marginPx)
+                        Rect(-marginPx, 0f, tileBox.width + marginPx, tileBox.height.toFloat())
                     )
                 } catch (_: Exception) { }
             }
