@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -211,10 +212,10 @@ private fun SpaceSaver(timeStr: String, dateStr: String, accent: Color, skin: Sk
 // Аналоговые часы с плавной секундной стрелкой
 @Composable
 private fun AnalogSaver(dateStr: String, weatherLine: String, accent: Color, skin: Skin) {
-    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    val nowMs = remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
-            nowMs = System.currentTimeMillis()
+            nowMs.longValue = System.currentTimeMillis()
             delay(100)
         }
     }
@@ -238,7 +239,7 @@ private fun AnalogSaver(dateStr: String, weatherLine: String, accent: Color, ski
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Canvas(Modifier.size(320.dp)) {
-                cal.timeInMillis = nowMs
+                cal.timeInMillis = nowMs.longValue
                 val s = cal.get(Calendar.SECOND) + cal.get(Calendar.MILLISECOND) / 1000f
                 val m = cal.get(Calendar.MINUTE) + s / 60f
                 val h = (cal.get(Calendar.HOUR) % 12) + m / 60f
