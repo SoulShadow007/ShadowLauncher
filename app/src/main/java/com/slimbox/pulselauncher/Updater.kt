@@ -36,7 +36,7 @@ sealed class UpdateUi {
     data class Available(val info: UpdateInfo) : UpdateUi()
     data class Downloading(val percent: Int) : UpdateUi()
     object Installing : UpdateUi()
-    object NeedPermission : UpdateUi()
+    data class NeedPermission(val info: UpdateInfo) : UpdateUi()
     data class Error(val message: String) : UpdateUi()
 }
 
