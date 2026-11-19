@@ -105,6 +105,7 @@ private fun greetingFor(hour: Int, name: String): String {
 fun LauncherScreen(homeTick: Int) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("gedyhome_slimbox_ru", Context.MODE_PRIVATE) }
+    val secureTokenStore = remember { SecureTokenStore(context) }
     val scope = rememberCoroutineScope()
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val gifImageLoader = remember {
@@ -114,7 +115,7 @@ fun LauncherScreen(homeTick: Int) {
     }
 
     // ---------------- состояние
-    var settings by remember { mutableStateOf(LauncherSettings(prefs)) }
+    var settings by remember { mutableStateOf(LauncherSettings(prefs, secureTokenStore.loadAndMigrate(prefs))) }
     var activeScreen by remember { mutableStateOf(Screen.HOME) }
     val lastInteraction = remember { LongArray(1) { System.currentTimeMillis() } }
     val contentFocus = remember { FocusRequester() }
@@ -801,7 +802,7 @@ fun LauncherScreen(homeTick: Int) {
                                 onCleanRam = { cleanRam() },
                                 onOpenAndroidSettings = { openSystemSettings(context) },
                                 onEditName = { showNameDialog = true },
-                                onReset = { settings = LauncherSettings.reset(prefs) },
+                                onReset = { secureTokenStore.clear(); settings = LauncherSettings.reset(prefs) },
                                 modifier = Modifier.weight(1f).padding(horizontal = SIDE)
                             )
                         }
@@ -976,6 +977,7 @@ fun LauncherScreen(homeTick: Int) {
                     initial = settings.updateToken,
                     accent = accent,
                     onConfirm = { token ->
+                        secureTokenStore.save(token)
                         settings.update { updateToken = token }
                         showTokenDialog = false
                     },
