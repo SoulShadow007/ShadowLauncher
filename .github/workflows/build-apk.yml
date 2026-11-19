@@ -2,6 +2,9 @@ name: Build SlimBox Pulse Launcher APK
 
 on:
   push:
+    branches:
+      - main
+      - ultimate-redesign
   workflow_dispatch:
 
 jobs:
@@ -25,6 +28,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Restore signing keystore
+        if: (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ultimate-redesign')) || (github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ultimate-redesign' || github.ref == 'refs/heads/secure-signing-ultimate-redesign'))
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
