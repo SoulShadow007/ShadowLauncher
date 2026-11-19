@@ -1306,6 +1306,7 @@ fun AppOptionsModal(
     onMoveRight: () -> Unit,
     onDetails: () -> Unit,
     onUninstall: () -> Unit,
+    onPreviewSettings: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val skin = LocalSkin.current
@@ -1345,6 +1346,7 @@ fun AppOptionsModal(
                 SkinButton(if (pinned) "Убрать с главной" else "Добавить на главную", accent, autoFocus = true) {
                     if (armed) onTogglePin()
                 }
+                SkinButton("Настроить превью", accent) { if (armed) onPreviewSettings() }
                 if (onHome) {
                     SkinButton("В начало списка", accent) { if (armed) onMoveToFront() }
                     SkinButton("Сдвинуть влево", accent) { if (armed) onMoveLeft() }
@@ -1356,6 +1358,60 @@ fun AppOptionsModal(
                 }
                 SkinButton("Закрыть", accent, onClick = onDismiss)
             }
+        }
+    }
+}
+
+
+/** Источник контента под плиткой избранного приложения. */
+@Composable
+fun AppPreviewSettingsModal(
+    app: InstalledApp,
+    accent: Color,
+    selected: PreviewMode,
+    permissionGranted: Boolean,
+    supported: Boolean,
+    onRequestPermission: () -> Unit,
+    onSelect: (PreviewMode) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val skin = LocalSkin.current
+    Dialog(onDismissRequest = onDismiss) {
+        DialogPanel(width = 480, accent = accent) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(38.dp))
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text("Превью приложения", color = skin.text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                    Text(app.label, color = skin.faint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Text(
+                "Выбери, какие карточки показывать под приложением на главном экране.",
+                color = skin.dim,
+                fontSize = 13.sp
+            )
+            PreviewMode.values().forEach { mode ->
+                SkinButton(
+                    text = mode.label,
+                    accent = accent,
+                    selected = selected == mode,
+                    onClick = { onSelect(mode) }
+                )
+            }
+            if (!supported) {
+                Text("Рекомендации Android TV доступны начиная с Android 8.0.", color = skin.faint, fontSize = 12.sp)
+            } else if (!permissionGranted) {
+                Text(
+                    "Для чтения карточек других приложений нужен доступ к рекомендациям Android TV.",
+                    color = skin.faint,
+                    fontSize = 12.sp
+                )
+                SkinButton("Разрешить доступ", accent, onClick = onRequestPermission)
+            } else {
+                Text("Доступ к рекомендациям разрешён.", color = skin.faint, fontSize = 12.sp)
+            }
+            SkinButton("Закрыть", accent, onClick = onDismiss)
         }
     }
 }
