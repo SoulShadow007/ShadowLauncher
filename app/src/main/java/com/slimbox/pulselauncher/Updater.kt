@@ -15,6 +15,8 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.security.MessageDigest
+import java.util.Locale
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -24,7 +26,7 @@ const val UPDATE_REPO = "SoulShadow007/ShadowLauncher"
 /** versionCode = BUILD_OFFSET + номер сборки в GitHub Actions: так версии только растут. */
 const val BUILD_OFFSET = 1000
 
-data class UpdateInfo(val build: Int, val title: String, val notes: String, val assetId: Long, val size: Long)
+data class UpdateInfo(val build: Int, val title: String, val notes: String, val assetId: Long, val size: Long, val sha256: String)
 
 class UpdateException(message: String) : Exception(message)
 
@@ -41,6 +43,38 @@ sealed class UpdateUi {
 }
 
 object Updater {
+    private const val MAX_APK_BYTES = 100L * 1024L * 1024L
+    private const val EXPECTED_CERT_SHA256 = "3A819437F7C8D78532509AFCEB502792F603EB10A73CD270D82AED9974BC498B"
+    private val allowedDownloadHosts = setOf("api.github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com", "github-releases.githubusercontent.com")
+
+    private fun validateDownloadUrl(value: String) {
+        val parsed = URL(value)
+        if (parsed.protocol != "https" || parsed.host.lowercase(Locale.ROOT) !in allowedDownloadHosts) {
+            throw UpdateException("GitHub перенаправил загрузку на недоверенный адрес")
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun verifyDownloadedApk(context: Context, apk: File, info: UpdateInfo) {
+        fun reject(message: String): Nothing { apk.delete(); throw UpdateException(message) }
+        if (!apk.isFile || apk.length() != info.size || apk.length() > MAX_APK_BYTES) reject("Размер APK не совпадает с релизом")
+        val digest = MessageDigest.getInstance("SHA-256")
+        apk.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) { val count = input.read(buffer); if (count < 0) break; digest.update(buffer, 0, count) }
+        }
+        val actualHash = digest.digest().joinToString("") { "%02X".format(it) }
+        if (actualHash != info.sha256) reject("SHA-256 APK не совпадает с GitHub Release")
+        val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+        val archive = context.packageManager.getPackageArchiveInfo(apk.absolutePath, flags) ?: reject("Файл не является корректным APK")
+        if (archive.packageName != context.packageName) reject("APK предназначен для другого приложения")
+        val version = if (Build.VERSION.SDK_INT >= 28) archive.longVersionCode.toInt() else archive.versionCode
+        if (version != info.build + BUILD_OFFSET) reject("Версия APK не совпадает с номером сборки релиза")
+        val signatures = if (Build.VERSION.SDK_INT >= 28) archive.signingInfo?.apkContentsSigners else archive.signatures
+        if (signatures == null || signatures.size != 1) reject("Не удалось проверить сертификат APK")
+        val certHash = MessageDigest.getInstance("SHA-256").digest(signatures[0].toByteArray()).joinToString("") { "%02X".format(it) }
+        if (certHash != EXPECTED_CERT_SHA256) reject("Подпись APK не совпадает с production-сертификатом")
+    }
 
     @Suppress("DEPRECATION")
     fun installedVersionCode(context: Context): Int = try {
@@ -107,6 +141,7 @@ object Updater {
             val assets = release.optJSONArray("assets") ?: throw UpdateException("В релизе нет файла APK")
             var id = 0L
             var size = 0L
+            var digest = ""
             for (i in 0 until assets.length()) {
                 val asset = assets.getJSONObject(i)
                 // Старые релизы фактически опубликованы как app-release.apk:
@@ -116,11 +151,14 @@ object Updater {
                 if (assetName == "SlimBox-Pulse.apk" || (assetName == "app-release.apk" && id == 0L)) {
                     id = asset.getLong("id")
                     size = asset.optLong("size")
+                    digest = asset.optString("digest")
                     if (assetName == "SlimBox-Pulse.apk") break
                 }
             }
             if (id == 0L) throw UpdateException("В релизе нет файла SlimBox-Pulse.apk")
-            UpdateInfo(build, release.optString("name"), release.optString("body"), id, size)
+            if (size <= 0L || size > MAX_APK_BYTES) throw UpdateException("Недопустимый размер APK в релизе")
+            if (!digest.matches(Regex("(?i)^sha256:[0-9a-f]{64}$"))) throw UpdateException("У релиза нет SHA-256 от GitHub. Нужен новый релиз.")
+            UpdateInfo(build, release.optString("name"), release.optString("body"), id, size, digest.substringAfter(":").uppercase(Locale.ROOT))
         } finally {
             conn.disconnect()
         }
@@ -141,6 +179,7 @@ object Updater {
             var redirects = 0
             var conn: HttpURLConnection
             while (true) {
+                validateDownloadUrl(url)
                 conn = URL(url).openConnection() as HttpURLConnection
                 conn.instanceFollowRedirects = false
                 conn.connectTimeout = 15000
@@ -151,6 +190,7 @@ object Updater {
                 if (code in 300..399) {
                     val loc = conn.getHeaderField("Location") ?: throw IOException("Нет адреса перенаправления")
                     conn.disconnect()
+                    validateDownloadUrl(loc)
                     url = loc
                     sendAuth = false
                     if (++redirects > 5) throw IOException("Слишком много перенаправлений")
@@ -172,8 +212,9 @@ object Updater {
                         while (true) {
                             val n = input.read(buf)
                             if (n < 0) break
-                            o.write(buf, 0, n)
                             done += n
+                            if (done > info.size || done > MAX_APK_BYTES) throw UpdateException("Размер APK превышает допустимый предел")
+                            o.write(buf, 0, n)
                             if (total > 0) {
                                 val p = (done * 100 / total).toInt().coerceIn(0, 100)
                                 if (p != lastPercent) {
@@ -187,6 +228,7 @@ object Updater {
             } finally {
                 conn.disconnect()
             }
+            verifyDownloadedApk(context, out, info)
             out
         }
 
