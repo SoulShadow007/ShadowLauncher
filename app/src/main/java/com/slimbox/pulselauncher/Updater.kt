@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
@@ -17,6 +18,7 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 
 /** Репозиторий, из которого лаунчер берёт обновления (GitHub Releases). */
 const val UPDATE_REPO = "SoulShadow007/ShadowLauncher"
@@ -24,7 +26,7 @@ const val UPDATE_REPO = "SoulShadow007/ShadowLauncher"
 /** versionCode = BUILD_OFFSET + номер сборки в GitHub Actions: так версии только растут. */
 const val BUILD_OFFSET = 1000
 
-data class UpdateInfo(val build: Int, val title: String, val notes: String, val assetId: Long, val size: Long)
+data class UpdateInfo(val build: Int, val title: String, val notes: String, val assetId: Long, val size: Long, val sha256: String)
 
 class UpdateException(message: String) : Exception(message)
 
@@ -107,6 +109,7 @@ object Updater {
             val assets = release.optJSONArray("assets") ?: throw UpdateException("В релизе нет файла APK")
             var id = 0L
             var size = 0L
+            var sha256 = ""
             for (i in 0 until assets.length()) {
                 val asset = assets.getJSONObject(i)
                 // Старые релизы фактически опубликованы как app-release.apk:
@@ -116,11 +119,15 @@ object Updater {
                 if (assetName == "SlimBox-Pulse.apk" || (assetName == "app-release.apk" && id == 0L)) {
                     id = asset.getLong("id")
                     size = asset.optLong("size")
+                    sha256 = asset.optString("digest").removePrefix("sha256:").lowercase()
                     if (assetName == "SlimBox-Pulse.apk") break
                 }
             }
             if (id == 0L) throw UpdateException("В релизе нет файла SlimBox-Pulse.apk")
-            UpdateInfo(build, release.optString("name"), release.optString("body"), id, size)
+            if (!sha256.matches(Regex("^[0-9a-f]{64}$"))) {
+                throw UpdateException("GitHub не предоставил корректную SHA-256 контрольную сумму APK")
+            }
+            UpdateInfo(build, release.optString("name"), release.optString("body"), id, size, sha256)
         } finally {
             conn.disconnect()
         }
@@ -163,6 +170,7 @@ object Updater {
                 break
             }
             val total = if (info.size > 0) info.size else conn.contentLengthLong
+            val digest = MessageDigest.getInstance("SHA-256")
             try {
                 conn.inputStream.use { input ->
                     FileOutputStream(out).use { o ->
@@ -173,6 +181,7 @@ object Updater {
                             val n = input.read(buf)
                             if (n < 0) break
                             o.write(buf, 0, n)
+                            digest.update(buf, 0, n)
                             done += n
                             if (total > 0) {
                                 val p = (done * 100 / total).toInt().coerceIn(0, 100)
@@ -187,8 +196,51 @@ object Updater {
             } finally {
                 conn.disconnect()
             }
+            val actualSha256 = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            if (!actualSha256.equals(info.sha256, ignoreCase = true)) {
+                out.delete()
+                throw UpdateException("Контрольная сумма APK не совпала. Установка отменена.")
+            }
+            try {
+                verifyPackageSignature(context, out)
+            } catch (e: Exception) {
+                out.delete()
+                if (e is UpdateException) throw e
+                throw UpdateException("Не удалось проверить подпись APK. Установка отменена.")
+            }
             out
         }
+
+    @Suppress("DEPRECATION")
+    private fun verifyPackageSignature(context: Context, apk: File) {
+        val pm = context.packageManager
+        val flags = if (Build.VERSION.SDK_INT >= 28) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            PackageManager.GET_SIGNATURES
+        }
+        val installed = pm.getPackageInfo(context.packageName, flags)
+        val candidate = pm.getPackageArchiveInfo(apk.absolutePath, flags)
+            ?: throw UpdateException("Android не смог прочитать скачанный APK")
+        if (candidate.packageName != context.packageName) {
+            throw UpdateException("APK принадлежит другому приложению. Установка отменена.")
+        }
+        val installedSigners = if (Build.VERSION.SDK_INT >= 28) {
+            installed.signingInfo?.apkContentsSigners
+        } else {
+            installed.signatures
+        } ?: emptyArray()
+        val candidateSigners = if (Build.VERSION.SDK_INT >= 28) {
+            candidate.signingInfo?.apkContentsSigners
+        } else {
+            candidate.signatures
+        } ?: emptyArray()
+        val installedSet = installedSigners.map { it.toCharsString() }.toSet()
+        val candidateSet = candidateSigners.map { it.toCharsString() }.toSet()
+        if (installedSet.isEmpty() || installedSet != candidateSet) {
+            throw UpdateException("Подпись APK не совпадает с установленной версией. Обновление заблокировано.")
+        }
+    }
 
     fun canInstall(context: Context): Boolean =
         Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls()
