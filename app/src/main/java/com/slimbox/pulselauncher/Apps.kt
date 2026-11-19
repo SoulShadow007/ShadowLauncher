@@ -52,7 +52,7 @@ import androidx.core.content.ContextCompat
 import java.util.Collections
 import java.util.Locale
 
-const val APP_VERSION = "2.8.0"
+const val APP_VERSION = "2.8.1"
 
 // ============================================================ настройки
 
