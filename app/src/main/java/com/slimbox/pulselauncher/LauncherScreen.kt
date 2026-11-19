@@ -255,7 +255,7 @@ fun LauncherScreen(homeTick: Int) {
 
     fun downloadAndInstall(info: UpdateInfo) {
         if (!Updater.canInstall(context)) {
-            updateUi = UpdateUi.NeedPermission
+            updateUi = UpdateUi.NeedPermission(info)
             return
         }
         updateJob?.cancel()
