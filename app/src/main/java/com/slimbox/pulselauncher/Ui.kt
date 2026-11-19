@@ -1451,12 +1451,13 @@ fun UpdateDialog(
                 }
                 is UpdateUi.NeedPermission -> {
                     Text(
-                        "Разрешите лаунчеру устанавливать приложения и нажмите «Скачать и установить» ещё раз. " +
-                            "Если такого экрана на этой прошивке нет, выполните по ADB:\nadb shell appops set com.slimbox.pulselauncher REQUEST_INSTALL_PACKAGES allow",
+                        "Разрешите установку неизвестных приложений для SlimBox Pulse. После возврата сюда нажмите «Продолжить установку». " +
+                            "Если системный экран недоступен, выполните по ADB:\nadb shell appops set com.slimbox.pulselauncher REQUEST_INSTALL_PACKAGES allow",
                         color = skin.dim,
                         fontSize = 14.sp
                     )
                     SkinButton("Открыть настройки разрешения", accent, autoFocus = true, onClick = onOpenPermission)
+                    SkinButton("Продолжить установку", accent) { onInstall(state.info) }
                     SkinButton("Закрыть", accent, onClick = onDismiss)
                 }
                 is UpdateUi.Error -> {
