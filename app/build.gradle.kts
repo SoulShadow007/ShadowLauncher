@@ -57,6 +57,11 @@ android {
     }
 
     buildTypes {
+        // Install the performance test build alongside production without touching its data.
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         // Debug builds intentionally use the standard Android debug certificate.
         // Only release builds use the production signing key.
         release {
