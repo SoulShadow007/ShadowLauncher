@@ -981,7 +981,8 @@ fun LauncherScreen(homeTick: Int) {
                         settings.update { updateToken = token }
                         showTokenDialog = false
                     },
-                    onDismiss = { showTokenDialog = false }
+                    onDismiss = { showTokenDialog = false },
+                    secret = true
                 )
             }
 
