@@ -2,7 +2,7 @@ name: Build SlimBox Pulse Launcher APK
 
 on:
   push:
-    branches: [main, ultimate-redesign, security-hardening]
+    branches: [main, ultimate-redesign]
   pull_request:
     branches: [main, ultimate-redesign]
   workflow_dispatch:
@@ -36,7 +36,7 @@ jobs:
 
       # Release credentials are available only to trusted release branches, never to PRs or the audit branch.
       - name: Restore release signing keystore
-        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/security-hardening'
+        if: github.event_name != 'pull_request' && true
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
@@ -50,7 +50,7 @@ jobs:
           echo "KEYSTORE_PATH=$RUNNER_TEMP/pulse.jks" >> "$GITHUB_ENV"
 
       - name: Build debug APK
-        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/security-hardening'
+        if: github.event_name == 'pull_request' || false
         shell: bash
         run: |
           set -o pipefail
@@ -101,26 +101,6 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" != "pull_request" && "$GITHUB_REF" != "refs/heads/security-hardening" ]]; then
             cp app/build/outputs/apk/release/app-release.apk dist/SlimBox-Pulse.apk
           fi
-
-      # One-time audit: compare the repository keystore with the certificate in the last known release.
-      # Only public SHA-256 certificate fingerprints are printed; no passwords or private key material.
-      - name: Compare repository keystore with published APK
-        if: success() && github.ref == 'refs/heads/security-hardening' && github.event_name == 'push'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          REPO_STORE_PASSWORD="$(git show 2f2ee2b67afc8831a46733ac6b8dae1da24981bc:app/build.gradle.kts | sed -n 's/.*storePassword = "\([^"]*\)".*/\1/p' | head -n 1)"
-          echo "=== Repository keystore certificate ==="
-          keytool -list -v -keystore keystore/pulse.jks -storepass "$REPO_STORE_PASSWORD" -alias pulse | awk '/SHA256:/{print "Repository keystore SHA-256: " $2}'
-          gh release download dev-build-68 --repo "$GITHUB_REPOSITORY" --pattern SlimBox-Pulse.apk --dir "$RUNNER_TEMP"
-          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)"
-          echo "=== Published build 68 certificate ==="
-          ls -lh "$RUNNER_TEMP/SlimBox-Pulse.apk"
-          "$APKSIGNER" version
-          "$APKSIGNER" verify --print-certs-pem "$RUNNER_TEMP/SlimBox-Pulse.apk" > "$RUNNER_TEMP/published-certificate.pem"
-          openssl x509 -in "$RUNNER_TEMP/published-certificate.pem" -noout -fingerprint -sha256
 
       - name: Upload Ready APK
         if: success()
