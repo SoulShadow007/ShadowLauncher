@@ -30,7 +30,7 @@ android {
     val keyAliasValue = System.getenv("KEY_ALIAS")
     val keyPasswordValue = System.getenv("KEY_PASSWORD")
     val releaseSigningReady = !keystorePath.isNullOrBlank()
-        && file(keystorePath).isFile
+        && rootProject.file(keystorePath).isFile
         && !keystorePassword.isNullOrBlank()
         && !keyAliasValue.isNullOrBlank()
         && !keyPasswordValue.isNullOrBlank()
@@ -44,7 +44,7 @@ android {
     signingConfigs {
         if (releaseSigningReady) {
             create("pulse") {
-                storeFile = file(keystorePath!!)
+                storeFile = rootProject.file(keystorePath!!)
                 storePassword = keystorePassword
                 keyAlias = keyAliasValue
                 keyPassword = keyPasswordValue
