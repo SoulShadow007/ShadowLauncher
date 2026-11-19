@@ -262,9 +262,11 @@ fun LauncherScreen(homeTick: Int) {
         updateUi = UpdateUi.Downloading(0)
         updateJob = scope.launch {
             try {
-                val file = Updater.download(context, info, settings.updateToken) { p -> updateUi = UpdateUi.Downloading(p) }
+                val file = Updater.download(context, info, settings.updateToken) { p ->
+                    withContext(Dispatchers.Main.immediate) { updateUi = UpdateUi.Downloading(p) }
+                }
                 updateUi = UpdateUi.Installing
-                Updater.install(context, file)
+                withContext(Dispatchers.IO) { Updater.install(context, file) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: UpdateException) {
