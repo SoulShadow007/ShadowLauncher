@@ -109,7 +109,7 @@ jobs:
           VERSION="2.8.1-dev.${{ github.run_number }}"
           NOTES=$(git log -5 --pretty='- %s')
           gh release create "$TAG" \
-            "app/build/outputs/apk/release/app-release.apk#SlimBox-Pulse.apk" \
+            "app/build/outputs/apk/release/SlimBox-Pulse.apk" \
             --target "${{ github.sha }}" \
             --prerelease \
             --title "v${VERSION} · тестовая сборка ${{ github.run_number }}" \
