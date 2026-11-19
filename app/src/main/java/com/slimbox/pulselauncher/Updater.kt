@@ -174,7 +174,8 @@ object Updater {
             val out = File(dir, "update.apk")
             if (out.exists()) out.delete()
 
-            var url = "https://api.github.com/repos/$UPDATE_REPO/releases/assets/${info.assetId}"
+            try {
+                var url = "https://api.github.com/repos/$UPDATE_REPO/releases/assets/${info.assetId}"
             var sendAuth = true
             var redirects = 0
             var conn: HttpURLConnection
@@ -202,7 +203,11 @@ object Updater {
                 }
                 break
             }
-            val total = if (info.size > 0) info.size else conn.contentLengthLong
+            val total = conn.contentLengthLong
+            if (total > 0 && total != info.size) {
+                conn.disconnect()
+                throw UpdateException("Размер загружаемого файла не совпадает с релизом")
+            }
             try {
                 conn.inputStream.use { input ->
                     FileOutputStream(out).use { o ->
@@ -228,8 +233,12 @@ object Updater {
             } finally {
                 conn.disconnect()
             }
-            verifyDownloadedApk(context, out, info)
-            out
+                verifyDownloadedApk(context, out, info)
+                out
+            } catch (e: Exception) {
+                out.delete()
+                throw e
+            }
         }
 
     fun canInstall(context: Context): Boolean =
