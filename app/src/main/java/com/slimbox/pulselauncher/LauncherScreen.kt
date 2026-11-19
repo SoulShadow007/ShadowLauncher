@@ -354,7 +354,7 @@ fun LauncherScreen(homeTick: Int) {
         val sampler = NetSampler()
         var tick = 0
         netInfo = withContext(Dispatchers.IO) { readNetInfo(context) }
-        if (settings.netWidget) sampler.sample(netInfo.vpn)
+        if (settings.netWidget) sampler.sample()
         while (true) {
             delay(1000)
             if (tick % 5 == 4) netInfo = withContext(Dispatchers.IO) { readNetInfo(context) }
