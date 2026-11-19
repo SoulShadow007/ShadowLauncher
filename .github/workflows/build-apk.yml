@@ -30,6 +30,7 @@ jobs:
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/pulse.jks"
+            chmod 600 "$RUNNER_TEMP/pulse.jks"
             echo "KEYSTORE_PATH=$RUNNER_TEMP/pulse.jks" >> "$GITHUB_ENV"
           else
             echo "::warning::KEYSTORE_BASE64 не задан: APK подписан временным ключом и не обновит ранее установленную версию"
@@ -78,6 +79,35 @@ jobs:
           git commit -q -m "build errors for run ${{ github.run_id }} (${{ github.ref_name }})"
           git push -f origin HEAD:refs/heads/ci-logs
 
+      - name: Verify release APK production certificate
+        shell: bash
+        env:
+          EXPECTED_CERT_SHA256: 3A819437F7C8D78532509AFCEB502792F603EB10A73CD270D82AED9974BC498B
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -z "$SDK_ROOT" ]; then
+            echo "::error::Android SDK path is not available"
+            exit 1
+          fi
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n1)"
+          if [ -z "$APKSIGNER" ] || [ ! -x "$APKSIGNER" ]; then
+            echo "::error::apksigner was not found"
+            exit 1
+          fi
+          REPORT="$(mktemp)"
+          "$APKSIGNER" verify --print-certs "$APK" > "$REPORT"
+          ACTUAL="$(awk -F': ' '/(Signer #1 certificate SHA-256 digest|V[0-9]+ Signer: certificate SHA-256 digest):/ { gsub(":", "", $NF); print toupper($NF); exit }' "$REPORT")"
+          EXPECTED="${EXPECTED_CERT_SHA256//:/}"
+          rm -f "$REPORT"
+          if [ -z "$ACTUAL" ] || [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error::Release APK certificate fingerprint mismatch"
+            echo "Expected: $EXPECTED"
+            echo "Actual:   $ACTUAL"
+            exit 1
+          fi
+          echo "Production certificate verified: $ACTUAL"
+
       # Стабильные релизы публикуются из main.
       - name: Prepare named APK for releases
         if: success() && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ultimate-redesign')
@@ -120,3 +150,8 @@ jobs:
         with:
           name: SlimBox-Pulse-APK
           path: app/build/outputs/apk/**/*.apk
+
+      - name: Remove temporary signing keystore
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/pulse.jks"
