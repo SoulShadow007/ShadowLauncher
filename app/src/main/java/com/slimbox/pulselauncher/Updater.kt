@@ -25,6 +25,7 @@ const val UPDATE_REPO = "SoulShadow007/ShadowLauncher"
 
 /** versionCode = BUILD_OFFSET + номер сборки в GitHub Actions: так версии только растут. */
 const val BUILD_OFFSET = 1000
+private const val MAX_UPDATE_APK_BYTES = 100L * 1024L * 1024L
 
 data class UpdateInfo(val build: Int, val title: String, val notes: String, val assetId: Long, val size: Long, val sha256: String)
 
@@ -127,6 +128,9 @@ object Updater {
             if (!sha256.matches(Regex("^[0-9a-f]{64}$"))) {
                 throw UpdateException("GitHub не предоставил корректную SHA-256 контрольную сумму APK")
             }
+            if (size <= 0L || size > MAX_UPDATE_APK_BYTES) {
+                throw UpdateException("Некорректный размер APK в релизе")
+            }
             UpdateInfo(build, release.optString("name"), release.optString("body"), id, size, sha256)
         } finally {
             conn.disconnect()
@@ -157,8 +161,16 @@ object Updater {
                 val code = conn.responseCode
                 if (code in 300..399) {
                     val loc = conn.getHeaderField("Location") ?: throw IOException("Нет адреса перенаправления")
+                    val redirect = Uri.parse(loc)
+                    val host = redirect.host?.lowercase().orEmpty()
+                    val trustedHost = host == "api.github.com" || host == "github.com" ||
+                        host.endsWith(".githubusercontent.com")
+                    if (redirect.scheme != "https" || !trustedHost || redirect.userInfo != null) {
+                        conn.disconnect()
+                        throw UpdateException("Небезопасное перенаправление при скачивании APK")
+                    }
                     conn.disconnect()
-                    url = loc
+                    url = redirect.toString()
                     sendAuth = false
                     if (++redirects > 5) throw IOException("Слишком много перенаправлений")
                     continue
@@ -169,32 +181,45 @@ object Updater {
                 }
                 break
             }
-            val total = if (info.size > 0) info.size else conn.contentLengthLong
+            val total = info.size
+            val contentLength = conn.contentLengthLong
+            if (contentLength > 0L && contentLength != total) {
+                conn.disconnect()
+                throw UpdateException("Размер APK не совпадает с данными релиза")
+            }
             val digest = MessageDigest.getInstance("SHA-256")
+            var downloaded = 0L
             try {
                 conn.inputStream.use { input ->
                     FileOutputStream(out).use { o ->
                         val buf = ByteArray(64 * 1024)
-                        var done = 0L
                         var lastPercent = -1
                         while (true) {
                             val n = input.read(buf)
                             if (n < 0) break
+                            downloaded += n
+                            if (downloaded > MAX_UPDATE_APK_BYTES || downloaded > total) {
+                                throw UpdateException("Размер скачанного APK превышает допустимый")
+                            }
                             o.write(buf, 0, n)
                             digest.update(buf, 0, n)
-                            done += n
-                            if (total > 0) {
-                                val p = (done * 100 / total).toInt().coerceIn(0, 100)
-                                if (p != lastPercent) {
-                                    lastPercent = p
-                                    onProgress(p)
-                                }
+                            val p = (downloaded * 100 / total).toInt().coerceIn(0, 100)
+                            if (p != lastPercent) {
+                                lastPercent = p
+                                onProgress(p)
                             }
                         }
                     }
                 }
+            } catch (e: Exception) {
+                out.delete()
+                throw e
             } finally {
                 conn.disconnect()
+            }
+            if (downloaded != total) {
+                out.delete()
+                throw UpdateException("Скачанный APK неполный: размер не совпадает с релизом")
             }
             val actualSha256 = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
             if (!actualSha256.equals(info.sha256, ignoreCase = true)) {
