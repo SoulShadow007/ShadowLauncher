@@ -87,7 +87,7 @@ jobs:
           fi
           REPORT="$RUNNER_TEMP/release-signer.txt"
           "$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk | tee "$REPORT"
-          ACTUAL="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/ { gsub(":", "", $2); print toupper($2); exit }' "$REPORT")"
+          ACTUAL="$(awk -F': ' '/(Signer #1 certificate SHA-256 digest|V[0-9]+ Signer: certificate SHA-256 digest):/ { gsub(":", "", $2); print toupper($2); exit }' "$REPORT")"
           EXPECTED="3A819437F7C8D78532509AFCEB502792F603EB10A73CD270D82AED9974BC498B"
           if [[ "$ACTUAL" != "$EXPECTED" ]]; then
             echo "::error::Release APK signer fingerprint mismatch. Expected the existing production certificate."
