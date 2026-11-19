@@ -34,9 +34,10 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      # Release credentials are available only to trusted release branches, never to PRs or feature branches.
+      # Release credentials are available to trusted release branches. A manual run on
+      # security-hardening is allowed only for signing validation; it never publishes a release.
       - name: Restore release signing keystore
-        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ultimate-redesign')
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ultimate-redesign' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/security-hardening'))
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
@@ -50,14 +51,14 @@ jobs:
           echo "KEYSTORE_PATH=$RUNNER_TEMP/pulse.jks" >> "$GITHUB_ENV"
 
       - name: Build debug APK
-        if: github.event_name == 'pull_request' || (github.ref != 'refs/heads/main' && github.ref != 'refs/heads/ultimate-redesign')
+        if: github.event_name == 'pull_request' || (github.ref != 'refs/heads/main' && github.ref != 'refs/heads/ultimate-redesign' && !(github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/security-hardening'))
         shell: bash
         run: |
           set -o pipefail
           ./gradlew assembleDebug --console=plain 2>&1 | tee build.log
 
       - name: Build signed APKs for trusted release branches
-        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ultimate-redesign')
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ultimate-redesign' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/security-hardening'))
         shell: bash
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -72,6 +73,27 @@ jobs:
             fi
           done
           ./gradlew assembleDebug assembleRelease --console=plain 2>&1 | tee build.log
+
+      - name: Verify release APK signing certificate
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ultimate-redesign' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/security-hardening'))
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n1)"
+          if [[ -z "$APKSIGNER" ]]; then
+            echo "::error::apksigner was not found; refusing to accept an unverified release APK."
+            exit 1
+          fi
+          REPORT="$RUNNER_TEMP/release-signer.txt"
+          "$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk | tee "$REPORT"
+          ACTUAL="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/ { gsub(":", "", $2); print toupper($2); exit }' "$REPORT")"
+          EXPECTED="3A819437F7C8D78532509AFCEB502792F603EB10A73CD270D82AED9974BC498B"
+          if [[ "$ACTUAL" != "$EXPECTED" ]]; then
+            echo "::error::Release APK signer fingerprint mismatch. Expected the existing production certificate."
+            exit 1
+          fi
+          echo "Verified release APK signer fingerprint: $ACTUAL"
 
       - name: Report compiler errors
         if: failure()
@@ -98,8 +120,9 @@ jobs:
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/SlimBox-Pulse-debug.apk
-          if [[ "$GITHUB_EVENT_NAME" != "pull_request" && ( "$GITHUB_REF" == "refs/heads/main" || "$GITHUB_REF" == "refs/heads/ultimate-redesign" ) ]]; then
+          if [[ "$GITHUB_EVENT_NAME" != "pull_request" && ( "$GITHUB_REF" == "refs/heads/main" || "$GITHUB_REF" == "refs/heads/ultimate-redesign" || ( "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$GITHUB_REF" == "refs/heads/security-hardening" ) ) ]]; then
             cp app/build/outputs/apk/release/app-release.apk dist/SlimBox-Pulse.apk
+            cp "$RUNNER_TEMP/release-signer.txt" dist/release-signer.txt
           fi
 
       - name: Upload Ready APK
@@ -107,7 +130,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: SlimBox-Pulse-APK
-          path: dist/*.apk
+          path: dist/*
           if-no-files-found: error
           retention-days: 14
 
