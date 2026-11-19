@@ -91,6 +91,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
@@ -1431,7 +1433,7 @@ fun InfoDialog(title: String, text: String, accent: Color, onDismiss: () -> Unit
 }
 
 @Composable
-fun TextInputDialog(title: String, initial: String, accent: Color, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+fun TextInputDialog(title: String, initial: String, accent: Color, onConfirm: (String) -> Unit, onDismiss: () -> Unit, secret: Boolean = false) {
     val skin = LocalSkin.current
     var text by remember { mutableStateOf(initial) }
     Dialog(onDismissRequest = onDismiss) {
@@ -1441,6 +1443,7 @@ fun TextInputDialog(title: String, initial: String, accent: Color, onConfirm: (S
                 value = text,
                 onValueChange = { text = it },
                 singleLine = true,
+                visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = skin.text,
                     unfocusedTextColor = skin.text,
