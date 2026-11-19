@@ -145,7 +145,7 @@ fun LauncherScreen(homeTick: Int) {
     var uptimeStr by remember { mutableStateOf("…") }
     var cleaning by remember { mutableStateOf(false) }
     var isHome by remember { mutableStateOf(isDefaultHome(context)) }
-    var netInfo by remember { mutableStateOf(NetInfo("…", false, null)) }
+    var netInfo by remember { mutableStateOf(NetInfo("…", false)) }
     var netDown by remember { mutableStateOf(0f) }
     var netUp by remember { mutableStateOf(0f) }
 
