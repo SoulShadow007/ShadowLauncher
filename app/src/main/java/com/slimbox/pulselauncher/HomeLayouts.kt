@@ -452,7 +452,10 @@ private fun PreviewShelf(c: HomeCtx) {
 @Composable
 private fun ColumnScope.GridHome(c: HomeCtx) {
     val tileH = tileDims(c.st, TileKind.WIDE).second
-    Spacer(Modifier.height(24.dp))
+    Spacer(Modifier.height(12.dp))
+    PreviewHero(c)
+    PreviewShelf(c)
+    Spacer(Modifier.weight(1f))
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = PAD),
         verticalAlignment = Alignment.CenterVertically
@@ -476,8 +479,6 @@ private fun ColumnScope.GridHome(c: HomeCtx) {
             }
         }
     }
-    PreviewHero(c)
-    PreviewShelf(c)
-    Spacer(Modifier.weight(1f))
+    Spacer(Modifier.height(4.dp))
     c.statusRow()
 }
