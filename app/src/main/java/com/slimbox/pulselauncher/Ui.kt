@@ -955,7 +955,7 @@ fun AppTile(
                     // На горизонтальной полке оставляем дополнительный запас для масштаба и тени.
                     // LazyVerticalGrid самостоятельно прокручивает сфокусированную ячейку.
                     bringRequester.bringIntoView(
-                        Rect(-marginPx, 0f, tileBox.width + marginPx, tileBox.height.toFloat())
+                        Rect(-marginPx, -marginPx, tileBox.width + marginPx, tileBox.height + marginPx)
                     )
                 } catch (_: Exception) { }
             }
@@ -1906,13 +1906,6 @@ fun SettingsScreen(
                     letterSpacing = 1.8.sp
                 )
                 Spacer(Modifier.weight(1f))
-                Text(
-                    "ЗАКРЫТЬ  ✕",
-                    color = LocalSkin.current.dim,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onDismiss).padding(horizontal = 12.dp, vertical = 8.dp)
-                )
             }
             when (cat) {
                 SettingsCategory.THEME -> {
