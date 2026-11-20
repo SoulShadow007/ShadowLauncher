@@ -24,8 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -48,8 +46,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
 
 const val REELO_NATIVE_PACKAGE = "ru.reelo.androidtv.compose"
 
@@ -210,7 +206,7 @@ private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color) {
             if (c.previewLoading) CircularProgressIndicator(Modifier.size(15.dp), color = pink, strokeWidth = 1.5.dp)
             Box {
                 IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(30.dp)) {
-                    Icon(Icons.Filled.Settings, contentDescription = "Настроить предложения Reelo", tint = Color(0xFFAAA8B1))
+                    Text("⚙", color = Color(0xFFAAA8B1), fontSize = 19.sp)
                 }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                     DropdownMenuItem(text = { Text("Все предложения") }, onClick = { selectedSection = "Все предложения"; c.onPreviewFocused(c.previewItems.firstOrNull()); menuExpanded = false })
