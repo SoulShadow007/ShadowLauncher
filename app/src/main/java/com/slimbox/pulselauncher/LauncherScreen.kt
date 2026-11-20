@@ -123,7 +123,6 @@ fun LauncherScreen(homeTick: Int) {
     // Отдельные requesters: HOME и ALL_APPS могут одновременно существовать
     // внутри AnimatedContent во время перехода между разделами.
     val contentFocus = remember { FocusRequester() }
-    val allAppsFocus = remember { FocusRequester() }
     val previewFocus = remember { FocusRequester() }
     val settingsFocus = remember { FocusRequester() }
     // Отдельные постоянные цели фокуса верхней панели Android TV.
@@ -971,7 +970,6 @@ fun LauncherScreen(homeTick: Int) {
                                         sizeOverride = null,
                                         tileAccent = resolveAccent(settings.accent, skin, app.dominantColor),
                                         pinned = app.packageName in pinned,
-                                        focusRequester = if (allApps.isNotEmpty() && app.packageName == allApps.first().packageName) allAppsFocus else null,
                                         // focusedApp используется на главном экране, но не в сетке приложений.
                                         // Не заставляем весь экран пересобираться при каждом шаге DPAD.
                                         onFocused = {},
