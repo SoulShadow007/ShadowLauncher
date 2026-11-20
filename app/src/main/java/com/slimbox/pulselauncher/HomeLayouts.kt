@@ -106,28 +106,20 @@ fun ColumnScope.HomeContent(c: HomeCtx) {
 
 @Composable
 private fun Tile(c: HomeCtx, app: InstalledApp, index: Int) {
-    // Возврат из верхней навигации должен вести к последней активной плитке,
-    // а не всегда к первому элементу LazyRow (он может быть уже выгружен).
-    // В двухрядной сетке UP со второй строки должен вести на первую,
-    // а при включённом «Недавно запускали» — на ряд недавних приложений.
-    val hasRecentRow = c.skin.home == HomeLayout.ROW && c.st.showRecent && c.recents.isNotEmpty()
-    val isTopGridRow = c.skin.home != HomeLayout.GRID2 || index % 2 == 0
-    Box(Modifier.focusProperties {
-        if (!hasRecentRow && isTopGridRow) {
-            up = if (c.focused != null && c.previewMode != PreviewMode.OFF && c.previewItems.isNotEmpty()) c.previewFocusRequester else c.navHomeFocus
-        }
-    }) {
+    // Единственная программная точка входа из верхней панели — выбранная плитка.
+    // Если пользователь ещё ничего не выбирал, первой целью становится первая плитка.
+    // Между рядами и полками дальше работает штатный пространственный поиск Compose.
+    val initialFocusPackage = c.focused?.packageName ?: c.apps.firstOrNull()?.packageName
     AppTile(
         app = app,
         st = c.st,
         skin = c.skin,
         tileAccent = resolveAccent(c.st.accent, c.skin, app.dominantColor),
-        focusRequester = if (app.packageName == c.focused?.packageName) c.contentFocus else null,
+        focusRequester = if (app.packageName == initialFocusPackage) c.contentFocus else null,
         onFocused = { c.onFocused(app) },
         onClick = { c.onLaunch(app) },
         onLongClick = { c.onMenu(app) }
     )
-    }
 }
 
 @Composable
@@ -459,14 +451,6 @@ private fun PreviewShelf(c: HomeCtx) {
                             .width(156.dp)
                             // Сохраняем возврат на последнюю выбранную карточку превью.
                             .then(if (index == previewFocusIndex) Modifier.focusRequester(c.previewFocusRequester) else Modifier)
-                            .focusProperties {
-                                up = c.navHomeFocus
-                                // При наличии ряда недавних DOWN оставляем Compose,
-                                // чтобы пульт сначала попадал в него, а не перескакивал через него.
-                                if (!(c.skin.home == HomeLayout.ROW && c.st.showRecent && c.recents.isNotEmpty())) {
-                                    down = c.contentFocus
-                                }
-                            }
                             .onFocusChanged { if (it.isFocused) c.onPreviewFocused(item) }
                             .clickable(
                                 interactionSource = interactionSource,
