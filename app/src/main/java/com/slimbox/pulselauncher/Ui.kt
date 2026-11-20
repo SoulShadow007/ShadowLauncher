@@ -1828,7 +1828,7 @@ private fun InfoLine(text: String) {
 private fun onOff(v: Boolean) = if (v) "Вкл" else "Выкл"
 
 @Composable
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
 fun SettingsScreen(
     st: LauncherSettings,
     accent: Color,
