@@ -778,19 +778,20 @@ fun LauncherScreen(homeTick: Int) {
                             LazyVerticalGrid(
                                 // Ячейка равна ширине плитки, лишнее место делится по краям:
                                 // плитки стоят близко друг к другу и группа центрируется
-                                columns = GridCells.FixedSize(if (skin.shell == Shell.REELO_CINEMA) 270.dp else tileDims(settings, skin.tileKind).first),
+                                columns = GridCells.FixedSize(if (skin.shell == Shell.REELO_CINEMA) 240.dp else tileDims(settings, skin.tileKind).first),
                                 modifier = Modifier.fillMaxWidth().weight(1f),
-                                contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 40.dp, bottom = 40.dp),
+                                contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 32.dp, bottom = 76.dp),
                                 horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
-                                verticalArrangement = Arrangement.spacedBy(20.dp)
+                                verticalArrangement = Arrangement.spacedBy(26.dp)
                             ) {
                                 gridItems(allApps, key = { it.packageName }) { app ->
+                                    Box(Modifier.padding(horizontal = if (skin.shell == Shell.REELO_CINEMA) 8.dp else 0.dp, vertical = if (skin.shell == Shell.REELO_CINEMA) 10.dp else 0.dp)) {
                                     AppTile(
                                         app = app,
                                         st = settings,
                                         skin = skin,
                                         kind = if (skin.shell == Shell.REELO_CINEMA) TileKind.WIDE else skin.tileKind,
-                                        sizeOverride = if (skin.shell == Shell.REELO_CINEMA) Pair(270.dp, 152.dp) else null,
+                                        sizeOverride = if (skin.shell == Shell.REELO_CINEMA) Pair(210.dp, 118.dp) else null,
                                         tileAccent = resolveAccent(settings.accent, skin, app.dominantColor),
                                         pinned = app.packageName in pinned,
                                         focusRequester = if (allApps.isNotEmpty() && app.packageName == allApps.first().packageName) contentFocus else null,
@@ -802,6 +803,7 @@ fun LauncherScreen(homeTick: Int) {
                                         onLongClick = { menuFromHome = false; menuTargetApp = app },
                                         bringIntoViewOnFocus = false
                                     )
+                                    }
                                 }
                             }
                         }
