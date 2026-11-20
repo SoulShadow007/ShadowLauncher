@@ -173,7 +173,7 @@ private fun ReeloLaunchButton(label: String, focusRequester: FocusRequester, onC
 
 @Composable
 private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color) {
-    Column(Modifier.fillMaxWidth().height(218.dp)) {
+    Column(Modifier.fillMaxWidth().height(226.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().height(24.dp),
             verticalAlignment = Alignment.CenterVertically
