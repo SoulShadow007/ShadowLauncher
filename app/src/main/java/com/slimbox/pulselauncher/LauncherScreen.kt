@@ -408,7 +408,8 @@ fun LauncherScreen(homeTick: Int) {
             try {
                 when (destination) {
                     Screen.HOME -> contentFocus.requestFocus()
-                    Screen.ALL_APPS -> if (allApps.isNotEmpty()) allAppsFocus.requestFocus()
+                    // LazyVerticalGrid восстанавливает последнюю видимую позицию сам.
+                    // Не вызываем requester первой ячейки: она может быть вне композиции.
                     Screen.SETTINGS, Screen.ZEN -> Unit
                 }
             } catch (_: Exception) { }
@@ -758,7 +759,7 @@ fun LauncherScreen(homeTick: Int) {
                         downFocusRequester = when {
                             settingsOpen -> settingsFocus
                             activeScreen == Screen.HOME -> contentFocus
-                            activeScreen == Screen.ALL_APPS -> allAppsFocus
+                            activeScreen == Screen.ALL_APPS -> null
                             else -> null
                         }
                     )
@@ -917,7 +918,7 @@ fun LauncherScreen(homeTick: Int) {
                                         }
                                     },
                                     onMenu = { menuFromHome = true; menuTargetApp = it },
-                                    openApps = { restoreContentFocus = true; activeScreen = Screen.ALL_APPS },
+                                    openApps = { restoreContentFocus = false; activeScreen = Screen.ALL_APPS },
                                     statusRow = statusRow,
                                     timeStr = timeStr,
                                     dateStr = dateStr,
@@ -957,9 +958,10 @@ fun LauncherScreen(homeTick: Int) {
                             ) {
                                 gridItems(allApps, key = { it.packageName }) { app ->
                                     Box(
-                                        Modifier
-                                            .padding(horizontal = if (skin.shell == Shell.REELO_CINEMA) 8.dp else 0.dp, vertical = if (skin.shell == Shell.REELO_CINEMA) 14.dp else 0.dp)
-                                            .focusProperties { up = navAppsFocus }
+                                        Modifier.padding(
+                                            horizontal = if (skin.shell == Shell.REELO_CINEMA) 8.dp else 0.dp,
+                                            vertical = if (skin.shell == Shell.REELO_CINEMA) 14.dp else 0.dp
+                                        )
                                     ) {
                                     AppTile(
                                         app = app,
@@ -976,6 +978,9 @@ fun LauncherScreen(homeTick: Int) {
 
                                         onClick = { launchApp(app) },
                                         onLongClick = { menuFromHome = false; menuTargetApp = app },
+                                        // LazyVerticalGrid прокручивает фокусируемую ячейку сама.
+                                        // Второй bringIntoViewRequester создавал конкурирующие scroll-запросы.
+                                        bringIntoViewOnFocus = false
                                     )
                                     }
                                 }
