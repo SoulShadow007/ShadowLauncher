@@ -192,7 +192,12 @@ fun LauncherScreen(homeTick: Int) {
 
     val pinnedApps = remember(pinned, allApps) { pinned.mapNotNull { p -> allApps.find { it.packageName == p } } }
     val recentApps = remember(recents, allApps) { recents.mapNotNull { p -> allApps.find { it.packageName == p } } }
-    val homePreviewApp = focusedApp?.takeIf { it.packageName in pinned } ?: pinnedApps.firstOrNull()
+    val reeloNativeApp = remember(allApps) { allApps.firstOrNull { it.packageName == REELO_NATIVE_PACKAGE } }
+    val homePreviewApp = if (settings.shell == Shell.REELO_CINEMA) {
+        reeloNativeApp
+    } else {
+        focusedApp?.takeIf { it.packageName in pinned } ?: pinnedApps.firstOrNull()
+    }
 
     // ---------------- действия
     fun savePinnedList(list: List<String>) {
@@ -346,9 +351,13 @@ fun LauncherScreen(homeTick: Int) {
     }
 
     // Для каждого выбранного приложения сохраняется собственный режим превью.
-    LaunchedEffect(homePreviewApp?.packageName) {
+    LaunchedEffect(homePreviewApp?.packageName, settings.shell) {
         selectedPreview = null
-        previewMode = homePreviewApp?.let { loadPreviewMode(prefs, it.packageName) } ?: PreviewMode.AUTO
+        previewMode = if (settings.shell == Shell.REELO_CINEMA) {
+            PreviewMode.AUTO
+        } else {
+            homePreviewApp?.let { loadPreviewMode(prefs, it.packageName) } ?: PreviewMode.AUTO
+        }
     }
 
     // Превью обновляется только при смене выбранного приложения или возврате на главный экран.
