@@ -355,9 +355,12 @@ fun LauncherScreen(homeTick: Int) {
         lastInteraction[0] = System.currentTimeMillis()
         focusedApp = null
     }
-    LaunchedEffect(activeScreen, isLoading, pinnedApps.isEmpty()) {
-        if (activeScreen != Screen.ZEN) {
-            delay(450)
+    // Единственная точка восстановления D-pad-фокуса для главной и списка приложений.
+    // Важно реагировать не только на смену экрана, но и на возврат Activity из запущенного приложения
+    // (resumed) и смену оболочки: activeScreen при этом может вообще не меняться.
+    LaunchedEffect(activeScreen, isLoading, pinnedApps.isEmpty(), resumed, settings.shell) {
+        if (resumed && activeScreen != Screen.ZEN) {
+            delay(500)
             try { contentFocus.requestFocus() } catch (_: Exception) { }
         }
     }
