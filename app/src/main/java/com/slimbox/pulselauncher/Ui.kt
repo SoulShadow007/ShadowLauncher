@@ -71,6 +71,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusGroup
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -1826,7 +1827,7 @@ fun SettingsScreen(
     var cat by remember { mutableStateOf(SettingsCategory.THEME) }
     var confirmReset by remember { mutableStateOf(false) }
 
-    Box(modifier = modifier.fillMaxSize().focusGroup(), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.fillMaxSize().focusGroup().focusProperties { exit = { FocusRequester.Cancel } }, contentAlignment = Alignment.Center) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.48f)))
         Row(
             modifier = Modifier.width(900.dp).fillMaxHeight(0.88f).padding(12.dp).focusGroup()
