@@ -80,6 +80,7 @@ class HomeCtx(
     val statusRow: @Composable () -> Unit,
     val timeStr: String,
     val dateStr: String,
+    val greeting: String,
     val onOpenSettings: () -> Unit,
     val weatherSlot: @Composable () -> Unit
 )
