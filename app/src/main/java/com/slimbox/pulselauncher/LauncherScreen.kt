@@ -354,20 +354,28 @@ fun LauncherScreen(homeTick: Int) {
     // Превью обновляется только при смене выбранного приложения или возврате на главный экран.
     // Запросы к TV Provider выполняются в IO и отменяются при быстром перемещении по плиткам.
     LaunchedEffect(homePreviewApp?.packageName, previewMode, tvListingsGranted, activeScreen, resumed, previewRefreshTick) {
-        previewItems = emptyList()
-        previewLoading = false
         if (activeScreen != Screen.HOME || !resumed || homePreviewApp == null || previewMode == PreviewMode.OFF) {
+            previewItems = emptyList()
+            previewLoading = false
             previewMessage = ""
             return@LaunchedEffect
         }
         if (Build.VERSION.SDK_INT < 26) {
+            previewItems = emptyList()
+            previewLoading = false
             previewMessage = "Карточки Android TV поддерживаются начиная с Android 8.0"
             return@LaunchedEffect
         }
         if (!tvListingsGranted) {
+            previewItems = emptyList()
+            previewLoading = false
             previewMessage = "Удержи ОК на приложении и выбери «Настроить превью», чтобы включить рекомендации"
             return@LaunchedEffect
         }
+        // Быстрое перемещение фокуса не должно запускать цепочку запросов к TV Provider.
+        // Загружаем карточки только после короткой паузы на выбранном приложении.
+        delay(250)
+        previewItems = emptyList()
         previewLoading = true
         previewMessage = ""
         try {
@@ -753,10 +761,14 @@ fun LauncherScreen(homeTick: Int) {
                                         skin = skin,
                                         tileAccent = resolveAccent(settings.accent, skin, app.dominantColor),
                                         pinned = app.packageName in pinned,
-                                        focusRequester = if (app.packageName == allApps.first().packageName) contentFocus else null,
-                                        onFocused = { focusedApp = app },
+                                        focusRequester = if (allApps.isNotEmpty() && app.packageName == allApps.first().packageName) contentFocus else null,
+                                        // focusedApp используется на главном экране, но не в сетке приложений.
+                                        // Не заставляем весь экран пересобираться при каждом шаге DPAD.
+                                        onFocused = {},
+
                                         onClick = { launchApp(app) },
-                                        onLongClick = { menuFromHome = false; menuTargetApp = app }
+                                        onLongClick = { menuFromHome = false; menuTargetApp = app },
+                                        bringIntoViewOnFocus = false
                                     )
                                 }
                             }
