@@ -167,15 +167,30 @@ private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color) {
                     .padding(horizontal = 22.dp, vertical = 12.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
-                Text(
-                    when {
-                        !c.reeloNativeInstalled -> "Установите Reelo Native — здесь появятся его рекомендации, если приложение публикует их для Android TV."
-                        c.previewLoading -> "Загружаем рекомендации Reelo…"
-                        c.previewMessage.isNotBlank() -> c.previewMessage
-                        else -> "Пока нет карточек от Reelo Native. Откройте приложение — каталог и просмотр доступны там."
-                    },
-                    color = Color(0xFFAAA8B1), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
-                )
+                Column(verticalArrangement = Arrangement.Center) {
+                    Text(
+                        when {
+                            !c.reeloNativeInstalled -> "Установите Reelo Native — здесь появятся его рекомендации, если приложение публикует их для Android TV."
+                            c.previewLoading -> "Загружаем рекомендации Reelo…"
+                            c.previewMessage.isNotBlank() -> c.previewMessage
+                            else -> "Пока нет карточек от Reelo Native. Откройте приложение — каталог и просмотр доступны там."
+                        },
+                        color = Color(0xFFAAA8B1), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
+                    )
+                    if (c.reeloNativeInstalled && !c.tvListingsGranted) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                                .background(Color(0xFF2B1830))
+                                .clickable(onClick = c.onRequestTvListingsPermission)
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("РАЗРЕШИТЬ РЕКОМЕНДАЦИИ", color = Color(0xFFFA238B),
+                                fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                        }
+                    }
+                }
             }
         } else {
             LazyRow(
