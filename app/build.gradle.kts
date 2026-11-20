@@ -61,9 +61,13 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            // CI runners are recreated for every build, so their default debug
+            // keystore changes and Android rejects updates to an installed debug APK.
+            // Reuse the stable production certificate when CI secrets are available.
+            if (releaseSigningReady) {
+                signingConfig = signingConfigs.getByName("pulse")
+            }
         }
-        // Debug builds intentionally use the standard Android debug certificate.
-        // Only release builds use the production signing key.
         release {
             isMinifyEnabled = true
             isShrinkResources = true
