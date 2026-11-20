@@ -254,7 +254,9 @@ private fun ColumnScope.EmptyHome(c: HomeCtx) {
             fontSize = 15.sp
         )
         Spacer(Modifier.height(18.dp))
-        Box(Modifier.width(360.dp)) {
+        Box(
+            Modifier.width(360.dp).focusProperties { up = c.navHomeFocus }
+        ) {
             SkinButton("Открыть «Приложения»", c.accent, focusRequester = c.contentFocus) { c.openApps() }
         }
         Spacer(Modifier.height(24.dp))
@@ -300,7 +302,11 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
                     skin = c.skin,
                     tileAccent = resolveAccent(c.st.accent, c.skin, app.dominantColor),
                     onFocused = { c.onFocused(app) },
-                    onClick = { c.onLaunch(app) }
+                    onClick = { c.onLaunch(app) },
+                    navHomeFocus = c.navHomeFocus,
+                    previewFocusRequester = c.previewFocusRequester,
+                    contentFocus = c.contentFocus,
+                    hasPreview = c.previewItems.isNotEmpty()
                 )
             }
         }
