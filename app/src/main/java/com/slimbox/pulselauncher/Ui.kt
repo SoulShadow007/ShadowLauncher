@@ -1929,7 +1929,7 @@ fun SettingsScreen(
                         "Свои картинки",
                         bgSummary,
                         accent,
-                        hint = "Одна картинка или целая папка — выбор пультом"
+                        hint = "Фото или GIF-файл; можно выбрать целую папку"
                     ) { onPickBackground() }
                     SettingRow("Видеофон", if (st.videoUri.isBlank()) "Не выбран" else "Выбран", accent, hint = "Локальное видео на фоне, без звука и по кругу") { onPickVideo() }
                     SettingRow("Смена картинок", st.slideInterval.label, accent, hint = "Если выбрана папка") {
