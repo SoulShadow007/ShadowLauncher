@@ -263,7 +263,7 @@ private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color) {
     val visibleItems = remember(c.previewItems, selectedSection) {
         if (selectedSection == "Все предложения") c.previewItems else c.previewItems.filter { it.section == selectedSection }
     }
-    Column(Modifier.fillMaxWidth().height(190.dp)) {
+    Column(Modifier.fillMaxWidth().height(198.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().height(42.dp),
             verticalAlignment = Alignment.CenterVertically
