@@ -306,7 +306,9 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
                     navHomeFocus = c.navHomeFocus,
                     previewFocusRequester = c.previewFocusRequester,
                     contentFocus = c.contentFocus,
-                    hasPreview = c.previewItems.isNotEmpty()
+                    hasPreview = c.focused != null &&
+                        c.previewMode != PreviewMode.OFF &&
+                        c.previewItems.isNotEmpty()
                 )
             }
         }
