@@ -730,6 +730,14 @@ fun LauncherScreen(homeTick: Int) {
                                     },
                                     onLaunch = { launchApp(it) },
                                     reeloNativeInstalled = allApps.any { it.packageName == REELO_NATIVE_PACKAGE },
+                                    tvListingsGranted = tvListingsGranted,
+                                    onRequestTvListingsPermission = {
+                                        try {
+                                            tvListingsPermissionLauncher.launch("android.permission.READ_TV_LISTINGS")
+                                        } catch (_: Exception) {
+                                            Toast.makeText(context, "Запрос разрешения недоступен", Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
                                     onOpenReelo = {
                                         val nativeIntent = context.packageManager.getLaunchIntentForPackage(REELO_NATIVE_PACKAGE)
                                         try {
