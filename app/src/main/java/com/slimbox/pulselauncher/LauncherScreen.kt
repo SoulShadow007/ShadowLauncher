@@ -407,8 +407,9 @@ fun LauncherScreen(homeTick: Int) {
             try {
                 when (destination) {
                     Screen.HOME -> contentFocus.requestFocus()
-                    // LazyVerticalGrid восстанавливает последнюю видимую позицию сам.
-                    // Не вызываем requester первой ячейки: она может быть вне композиции.
+                    // LazyVerticalGrid сохраняет свою позицию; не запрашиваем фокус
+                    // у первой ячейки, которая может быть выгружена из композиции.
+                    Screen.ALL_APPS -> Unit
                     Screen.SETTINGS, Screen.ZEN -> Unit
                 }
             } catch (_: Exception) { }
