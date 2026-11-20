@@ -834,6 +834,7 @@ fun LauncherScreen(homeTick: Int) {
                                     statusRow = statusRow,
                                     timeStr = timeStr,
                                     dateStr = dateStr,
+                                    greeting = greetStr,
                                     onOpenSettings = { settingsOpen = true },
                                     weatherSlot = { WeatherSlot(compact = true) }
                                 )
@@ -861,7 +862,7 @@ fun LauncherScreen(homeTick: Int) {
                             LazyVerticalGrid(
                                 // Ячейка равна ширине плитки, лишнее место делится по краям:
                                 // плитки стоят близко друг к другу и группа центрируется
-                                columns = GridCells.FixedSize(if (skin.shell == Shell.REELO_CINEMA) 240.dp else tileDims(settings, skin.tileKind).first),
+                                columns = GridCells.FixedSize(if (skin.shell == Shell.REELO_CINEMA) tileDims(settings, TileKind.WIDE).first + 24.dp else tileDims(settings, skin.tileKind).first),
                                 modifier = Modifier.fillMaxWidth().weight(1f).focusGroup(),
                                 contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 36.dp, bottom = 124.dp),
                                 horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
@@ -874,7 +875,7 @@ fun LauncherScreen(homeTick: Int) {
                                         st = settings,
                                         skin = skin,
                                         kind = if (skin.shell == Shell.REELO_CINEMA) TileKind.WIDE else skin.tileKind,
-                                        sizeOverride = if (skin.shell == Shell.REELO_CINEMA) Pair(210.dp, 118.dp) else null,
+                                        sizeOverride = null,
                                         tileAccent = resolveAccent(settings.accent, skin, app.dominantColor),
                                         pinned = app.packageName in pinned,
                                         focusRequester = if (allApps.isNotEmpty() && app.packageName == allApps.first().packageName) contentFocus else null,
