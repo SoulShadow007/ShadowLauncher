@@ -409,6 +409,30 @@ internal fun SkinBackdrop(skin: Skin, animated: Boolean, speed: Float) {
                     )
                 }
             }
+            Shell.REELO_CINEMA -> {
+                // Спокойные цветовые ореолы вместо постоянной анимации — экономим GPU на ТВ-приставке.
+                drawRect(
+                    Brush.radialGradient(
+                        listOf(Color(0x553F2A75), Color.Transparent),
+                        center = Offset(w * 0.78f, h * 0.12f),
+                        radius = w * 0.72f
+                    )
+                )
+                drawRect(
+                    Brush.radialGradient(
+                        listOf(Color(0x332B153A), Color.Transparent),
+                        center = Offset(w * 0.08f, h * 0.88f),
+                        radius = w * 0.62f
+                    )
+                )
+                drawRect(
+                    Brush.verticalGradient(
+                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.22f)),
+                        startY = h * 0.45f,
+                        endY = h
+                    )
+                )
+            }
             Shell.OCEAN -> {
                 // солнечные лучи сквозь воду и всплывающие пузырьки
                 for (k in 0..2) {
@@ -1002,6 +1026,7 @@ fun AppTile(
                 Shell.PAPER -> Color(0xFFFFF8E9)
                 Shell.DECO -> Color(0xFF17130D)
                 Shell.CINEMA -> Color(0xFF2B0913)
+                Shell.REELO_CINEMA -> Color(0xFF171925)
                 Shell.OCEAN -> Color(0xFF07334A)
                 Shell.PLAYSTATION -> Color(0xFF101B3A)
                 Shell.XBOX -> Color(0xFF101A0D)
@@ -1014,6 +1039,7 @@ fun AppTile(
                 Shell.PAPER -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.65f), Color(0xFFF1E5CE)))
                 Shell.DECO -> Brush.linearGradient(listOf(Color(0x44D7B56D), Color.Transparent, Color(0x332F2415)))
                 Shell.CINEMA -> Brush.verticalGradient(listOf(Color(0x44FF5B70), Color.Transparent, Color(0x66070008)))
+                Shell.REELO_CINEMA -> Brush.verticalGradient(listOf(Color(0x44A78BFA), Color.Transparent, Color(0x44060810)))
                 Shell.OCEAN -> Brush.linearGradient(listOf(Color(0x445FE3D3), Color.Transparent, Color(0x66001525)))
                 Shell.PLAYSTATION -> Brush.radialGradient(listOf(Color(0x553A9BFF), Color.Transparent), radius = 520f)
                 Shell.XBOX -> Brush.linearGradient(listOf(Color(0x445DC21E), Color.Transparent, Color(0x66000000)))
@@ -1045,6 +1071,7 @@ fun AppTile(
                         Shell.PAPER -> skin.shape(6)
                         Shell.DECO -> skin.shape(12)
                         Shell.CINEMA -> RoundedCornerShape(4.dp)
+                        Shell.REELO_CINEMA -> RoundedCornerShape(16.dp)
                         Shell.OCEAN -> RoundedCornerShape(28.dp)
                         Shell.PLAYSTATION -> RoundedCornerShape(50)
                         Shell.XBOX, Shell.METRO -> RoundedCornerShape(0.dp)
@@ -1055,6 +1082,7 @@ fun AppTile(
                         Shell.PAPER -> Color(0xFFFFFDF6)
                         Shell.DECO -> Color(0xFF241D12)
                         Shell.CINEMA -> Color(0xFF3B111D)
+                        Shell.REELO_CINEMA -> Color(0xFF202334)
                         Shell.OCEAN -> Color(0xFF0D4961)
                         Shell.PLAYSTATION -> Color(0xFF182B56)
                         Shell.XBOX -> Color(0xFF1B3212)
