@@ -105,7 +105,7 @@ fun ColumnScope.HomeContent(c: HomeCtx) {
 }
 
 @Composable
-private fun Tile(c: HomeCtx, app: InstalledApp, index: Int) {
+private fun Tile(c: HomeCtx, app: InstalledApp) {
     // Единственная программная точка входа из верхней панели — выбранная плитка.
     // Если пользователь ещё ничего не выбирал, первой целью становится первая плитка.
     // Между рядами и полками дальше работает штатный пространственный поиск Compose.
@@ -295,12 +295,6 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
                     tileAccent = resolveAccent(c.st.accent, c.skin, app.dominantColor),
                     onFocused = { c.onFocused(app) },
                     onClick = { c.onLaunch(app) },
-                    navHomeFocus = c.navHomeFocus,
-                    previewFocusRequester = c.previewFocusRequester,
-                    contentFocus = c.contentFocus,
-                    hasPreview = c.focused != null &&
-                        c.previewMode != PreviewMode.OFF &&
-                        c.previewItems.isNotEmpty()
                 )
             }
         }
@@ -327,7 +321,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
             contentPadding = PaddingValues(start = PAD, end = PAD, top = 12.dp, bottom = 10.dp)
         ) {
             itemsIndexed(c.apps, key = { _, app -> app.packageName }) { index, app ->
-                Tile(c, app, index)
+                Tile(c, app)
             }
         }
     }
