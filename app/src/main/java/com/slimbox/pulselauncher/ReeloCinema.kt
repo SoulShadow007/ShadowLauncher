@@ -3,7 +3,6 @@ package com.slimbox.pulselauncher
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -161,7 +160,7 @@ private fun ReeloLaunchButton(
     Row(
         modifier = Modifier
             .width(300.dp).height(62.dp)
-            .then(if (focused) Modifier.focusRequester(focusRequester) else Modifier)
+            .focusRequester(focusRequester)
             .clip(shape)
             .background(
                 if (focused) Brush.horizontalGradient(listOf(Color(0xFFFF4AA0), Color(0xFF9B43FF)))
@@ -169,7 +168,6 @@ private fun ReeloLaunchButton(
             )
             .border(if (focused) 3.dp else 1.dp, Color.White.copy(alpha = if (focused) 0.95f else 0.25f), shape)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .focusable(interactionSource = interaction)
             .padding(horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
