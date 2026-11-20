@@ -101,6 +101,7 @@ enum class Shell(val label: String, val blurb: String) {
     PAPER("Бумага", "Светлая, типографская"),
     DECO("Арт-деко", "Латунь на чёрном"),
     CINEMA("Кинозал", "Бархат, золото и бегущие огни"),
+    REELO_CINEMA("Reelo Cinema", "Современный онлайн-кинотеатр"),
     OCEAN("Глубина", "Подводный свет и пузырьки"),
     PLAYSTATION("Стиль PlayStation", "Синий, кольцо выбора, волны"),
     XBOX("Стиль Xbox", "Сетка в два ряда, зелёный"),
@@ -208,6 +209,17 @@ fun skinFor(shell: Shell): Skin = when (shell) {
         shapeKind = ShapeKind.ROUND, corner = 4, focus = FocusStyle.MARQUEE, nav = NavStyle.TICKET, shadowDp = 0,
         tileKind = TileKind.WIDE, labelMode = LabelMode.BELOW,
         bgTop = Color(0xFF3A0A14), bgBottom = Color(0xFF0A0206)
+    )
+    Shell.REELO_CINEMA -> Skin(
+        shell = shell, isLight = false,
+        bg = Color(0xFF090A12), surface = Color(0xFF171925), text = Color(0xFFF5F5FA),
+        line = Color(0x35FFFFFF), accent = Color(0xFFFF3D6E), ink = Color(0xFF000000),
+        heading = FontFamily.SansSerif, body = FontFamily.SansSerif,
+        clockSize = 52, clockWeight = FontWeight.Medium, headingWeight = FontWeight.SemiBold,
+        upperLabels = false, upperHeading = false, prompt = false, tracking = 0f,
+        shapeKind = ShapeKind.ROUND, corner = 18, focus = FocusStyle.GLOW, nav = NavStyle.GLASS, shadowDp = 0,
+        tileKind = TileKind.POSTER, labelMode = LabelMode.BELOW,
+        bgTop = Color(0xFF171426), bgBottom = Color(0xFF07080D)
     )
     Shell.OCEAN -> Skin(
         shell = shell, isLight = false,
