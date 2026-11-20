@@ -38,7 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusGroup
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.TileMode
@@ -347,7 +347,7 @@ private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color) {
             }
         } else {
             LazyRow(
-                modifier = Modifier.fillMaxWidth().weight(1f).focusProperties { right = androidx.compose.ui.focus.FocusRequester.Cancel },
+                modifier = Modifier.fillMaxWidth().weight(1f).focusGroup(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(top = 5.dp, bottom = 6.dp, end = 16.dp)
             ) {
