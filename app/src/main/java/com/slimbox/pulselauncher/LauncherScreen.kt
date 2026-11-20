@@ -648,7 +648,7 @@ fun LauncherScreen(homeTick: Int) {
                     NavBar(
                         skin = skin,
                         accent = accent,
-                        current = activeScreen,
+                        current = if (settingsOpen) Screen.SETTINGS else activeScreen,
                         onHome = { activeScreen = Screen.HOME },
                         onApps = { activeScreen = Screen.ALL_APPS },
                         onSettings = { settingsOpen = true }
@@ -657,7 +657,10 @@ fun LauncherScreen(homeTick: Int) {
 
                 @Composable
                 fun SettingsOverlay() {
-                            SettingsScreen(
+                    LaunchedEffect(Unit) {
+                        try { contentFocus.requestFocus() } catch (_: Exception) { }
+                    }
+                    SettingsScreen(
                                 st = settings,
                                 accent = accent,
                                 cityName = city.name,
