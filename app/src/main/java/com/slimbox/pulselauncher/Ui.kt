@@ -1245,11 +1245,7 @@ fun MiniTile(
     skin: Skin,
     tileAccent: Color,
     onFocused: () -> Unit,
-    onClick: () -> Unit,
-    navHomeFocus: FocusRequester,
-    previewFocusRequester: FocusRequester,
-    contentFocus: FocusRequester,
-    hasPreview: Boolean
+    onClick: () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
