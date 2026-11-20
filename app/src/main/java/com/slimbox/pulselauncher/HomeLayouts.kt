@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -267,8 +268,15 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
     )
     Spacer(Modifier.weight(topSpacerWeight))
 
-    // Контент выбранного приложения находится над нижней панелью избранного.
-    PreviewHero(c)
+    // При входе на главную и возврате из приложения явно восстанавливаем фокус
+    // на первой плитке избранного — иначе некоторые TV-прошивки оставляют ряд без фокуса.
+    LaunchedEffect(c.apps, c.isLoading) {
+        if (!c.isLoading && c.apps.isNotEmpty()) {
+            try { c.contentFocus.requestFocus() } catch (_: Exception) { }
+        }
+    }
+
+    // В остальных оболочках оставляем компактную полку без растянутого баннера-постера.
     PreviewShelf(c)
 
     if (showRecentRow) {
@@ -374,10 +382,10 @@ private fun PreviewShelf(c: HomeCtx) {
     if (c.previewMode == PreviewMode.OFF) return
 
     Column(
-        Modifier.fillMaxWidth().height(144.dp).padding(top = 8.dp)
+        Modifier.fillMaxWidth().height(156.dp).padding(top = 8.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().height(22.dp).padding(horizontal = PAD),
+            modifier = Modifier.fillMaxWidth().height(34.dp).padding(horizontal = PAD),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -393,7 +401,7 @@ private fun PreviewShelf(c: HomeCtx) {
                 letterSpacing = 1.6.sp
             )
             Spacer(Modifier.width(9.dp))
-            Text(app.label, color = c.skin.faint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(app.label, modifier = Modifier.weight(1f), color = c.skin.faint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.weight(1f))
             if (c.previewLoading) {
                 CircularProgressIndicator(
