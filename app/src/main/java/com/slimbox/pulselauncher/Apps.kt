@@ -97,10 +97,10 @@ enum class SlideInterval(val label: String, val seconds: Int) {
 // ============================================================ оболочки (скины)
 
 enum class Shell(val label: String, val blurb: String) {
+    REELO_CINEMA("Reelo Cinema", "Персональный онлайн-кинотеатр"),
     GRAPHITE("Графит", "Архитектурный минимализм"),
     DECO("Арт-деко", "Геометрия и тёплая латунь"),
     CINEMA("Кинозал", "Бархатная премьера"),
-    REELO_CINEMA("Reelo Cinema", "Персональный онлайн-кинотеатр"),
     OCEAN("Глубина", "Объёмный подводный мир"),
     PLAYSTATION("Стиль PlayStation", "Игровая медиа-витрина"),
     TVOS("Стиль Apple TV", "Постеры и кинематографичные слои")
