@@ -780,12 +780,12 @@ fun LauncherScreen(homeTick: Int) {
                                 // плитки стоят близко друг к другу и группа центрируется
                                 columns = GridCells.FixedSize(if (skin.shell == Shell.REELO_CINEMA) 240.dp else tileDims(settings, skin.tileKind).first),
                                 modifier = Modifier.fillMaxWidth().weight(1f),
-                                contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 32.dp, bottom = 76.dp),
+                                contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 36.dp, bottom = 124.dp),
                                 horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
                                 verticalArrangement = Arrangement.spacedBy(26.dp)
                             ) {
                                 gridItems(allApps, key = { it.packageName }) { app ->
-                                    Box(Modifier.padding(horizontal = if (skin.shell == Shell.REELO_CINEMA) 8.dp else 0.dp, vertical = if (skin.shell == Shell.REELO_CINEMA) 10.dp else 0.dp)) {
+                                    Box(Modifier.padding(horizontal = if (skin.shell == Shell.REELO_CINEMA) 8.dp else 0.dp, vertical = if (skin.shell == Shell.REELO_CINEMA) 14.dp else 0.dp)) {
                                     AppTile(
                                         app = app,
                                         st = settings,
