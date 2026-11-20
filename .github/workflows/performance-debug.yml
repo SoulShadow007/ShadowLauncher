@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - performance-baseline
-      - reelo-cinema-native
   pull_request:
     branches:
       - performance-baseline
@@ -29,7 +28,8 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      # Debug-only CI: this job never receives or restores the production signing key.
+      # Debug-only CI for performance-baseline. The TV launcher branch uses
+      # the production-signed release artifact so Android keeps the same HOME identity.
       - name: Build Debug APK
         run: ./gradlew assembleDebug --console=plain
 
