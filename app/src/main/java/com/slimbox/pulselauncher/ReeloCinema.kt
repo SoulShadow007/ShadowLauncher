@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -76,7 +77,7 @@ fun ReeloCinemaHome(c: HomeCtx) {
                     fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
             }
 
-            val heroItem = c.previewItems.firstOrNull()
+            val heroItem = c.selectedPreview ?: c.previewItems.firstOrNull()
             Box(
                 modifier = Modifier.fillMaxWidth().weight(1f)
                     .clip(RoundedCornerShape(28.dp))
@@ -173,7 +174,7 @@ private fun ReeloLaunchButton(label: String, focusRequester: FocusRequester, onC
 
 @Composable
 private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color) {
-    Column(Modifier.fillMaxWidth().height(226.dp)) {
+    Column(Modifier.fillMaxWidth().height(178.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().height(24.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -221,8 +222,8 @@ private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color) {
             }
         } else {
             LazyRow(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.fillMaxWidth().weight(1f).focusProperties { right = androidx.compose.ui.focus.FocusRequester.Cancel },
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(top = 5.dp, bottom = 6.dp, end = 16.dp)
             ) {
                 itemsIndexed(c.previewItems, key = { index, item ->
@@ -232,7 +233,7 @@ private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color) {
                     val focused by interaction.collectIsFocusedAsState()
                     val shape = RoundedCornerShape(13.dp)
                     Column(
-                        modifier = Modifier.width(280.dp)
+                        modifier = Modifier.width(204.dp)
                             .onFocusChanged { if (it.isFocused) c.onPreviewFocused(item) }
                             .clip(shape)
                             .border(if (focused) 3.dp else 1.dp,
@@ -240,7 +241,7 @@ private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color) {
                             .clickable(interactionSource = interaction, indication = null) { c.onPreviewClick(item) }
                     ) {
                         Box(
-                            modifier = Modifier.fillMaxWidth().height(158.dp)
+                            modifier = Modifier.fillMaxWidth().height(115.dp)
                                 .background(Brush.linearGradient(listOf(Color(0xFF242038), Color(0xFF111923)))),
                             contentAlignment = Alignment.Center
                         ) {
