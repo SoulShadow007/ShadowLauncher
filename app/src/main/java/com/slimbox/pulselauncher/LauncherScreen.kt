@@ -145,6 +145,13 @@ fun LauncherScreen(homeTick: Int) {
     // Свои фоновые картинки
     var bgSources by remember { mutableStateOf<List<String>>(emptyList()) }
     var showPicker by remember { mutableStateOf(false) }
+    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+            settings.update { videoUri = uri.toString(); bgFolder = ""; gifUri = ""; bgMode = BgMode.CUSTOM }
+            Toast.makeText(context, "Видео установлено как фон", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     var timeStr by remember { mutableStateOf("--:--") }
     var dateStr by remember { mutableStateOf("") }
@@ -610,6 +617,7 @@ fun LauncherScreen(homeTick: Int) {
                     targetW = pxW,
                     targetH = pxH,
                     gifLoader = gifImageLoader,
+                    videoUri = settings.videoUri,
                     weather = weather
                 )
             }
@@ -682,10 +690,12 @@ fun LauncherScreen(homeTick: Int) {
                                 updateTokenSet = settings.updateToken.isNotBlank(),
                                 firstFocus = settingsFocus,
                                 onPickBackground = { openPicker() },
+                                onPickVideo = { videoPicker.launch(arrayOf("video/*")) },
                                 onClearBackground = {
                                     settings.update {
                                         bgFolder = ""
                                         gifUri = ""
+                                        videoUri = ""
                                         if (bgMode == BgMode.CUSTOM) bgMode = BgMode.SKIN
                                     }
                                 },
