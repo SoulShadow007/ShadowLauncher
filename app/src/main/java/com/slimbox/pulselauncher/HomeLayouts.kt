@@ -107,8 +107,14 @@ fun ColumnScope.HomeContent(c: HomeCtx) {
 private fun Tile(c: HomeCtx, app: InstalledApp, index: Int) {
     // Возврат из верхней навигации должен вести к последней активной плитке,
     // а не всегда к первому элементу LazyRow (он может быть уже выгружен).
+    // В двухрядной сетке UP со второй строки должен вести на первую,
+    // а при включённом «Недавно запускали» — на ряд недавних приложений.
+    val hasRecentRow = c.skin.home == HomeLayout.ROW && c.st.showRecent && c.recents.isNotEmpty()
+    val isTopGridRow = c.skin.home != HomeLayout.GRID2 || index % 2 == 0
     Box(Modifier.focusProperties {
-        if (c.previewItems.isNotEmpty()) up = c.previewFocusRequester
+        if (c.previewItems.isNotEmpty() && !hasRecentRow && isTopGridRow) {
+            up = c.previewFocusRequester
+        }
     }) {
     AppTile(
         app = app,
@@ -442,7 +448,13 @@ private fun PreviewShelf(c: HomeCtx) {
                             .width(156.dp)
                             // Сохраняем возврат на последнюю выбранную карточку превью.
                             .then(if (item == c.selectedPreview || (c.selectedPreview == null && index == 0)) Modifier.focusRequester(c.previewFocusRequester) else Modifier)
-                            .focusProperties { down = c.contentFocus }
+                            .focusProperties {
+                                // Если между превью и избранным есть ряд недавних,
+                                // оставляем DPAD-навигацию Compose: DOWN должен попасть в него.
+                                if (!(c.skin.home == HomeLayout.ROW && c.st.showRecent && c.recents.isNotEmpty())) {
+                                    down = c.contentFocus
+                                }
+                            }
                             .onFocusChanged { if (it.isFocused) c.onPreviewFocused(item) }
                             .clickable(
                                 interactionSource = interactionSource,
