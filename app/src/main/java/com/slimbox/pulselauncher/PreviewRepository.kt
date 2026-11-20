@@ -6,8 +6,16 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.util.Locale
+import org.json.JSONObject
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
 /** Источник карточек для приложения на главном экране. */
@@ -176,4 +184,79 @@ fun launchPreviewItem(context: Context, item: AppPreviewItem) {
             }
         } catch (_: Exception) { }
     }
+}
+
+
+/**
+ * Optional high-resolution poster lookup through the official Stremio Cinemeta metadata add-on.
+ * Original TV Provider artwork remains the fallback when a confident title match is unavailable.
+ */
+suspend fun resolveCinemetaPosters(
+    items: List<AppPreviewItem>,
+    prefs: SharedPreferences
+): Map<String, String> = coroutineScope {
+    items.distinctBy { it.title }.take(12).map { item ->
+        async(Dispatchers.IO) {
+            item.title to resolveCinemetaPoster(item.title, prefs)
+        }
+    }.awaitAll().mapNotNull { (title, poster) ->
+        poster?.let { title to it }
+    }.toMap()
+}
+
+private fun resolveCinemetaPoster(title: String, prefs: SharedPreferences): String? {
+    val normalized = title.lowercase(Locale.ROOT)
+        .replace(Regex("\\s*\\(\\d{4}\\)\\s*$"), "")
+        .replace(Regex("[^\\p{L}\\p{N}]"), "")
+    if (normalized.isBlank()) return null
+    val cacheKey = "cinemeta_poster_" + normalized.hashCode()
+    prefs.getString(cacheKey, null)?.let { return it }
+
+    fun normalize(value: String): String = value.lowercase(Locale.ROOT)
+        .replace(Regex("\\s*\\(\\d{4}\\)\\s*$"), "")
+        .replace(Regex("[^\\p{L}\\p{N}]"), "")
+
+    for (type in listOf("movie", "series")) {
+        var connection: HttpURLConnection? = null
+        try {
+            val query = URLEncoder.encode(title, "UTF-8").replace("+", "%20")
+            connection = (URL("https://v3-cinemeta.strem.io/catalog/$type/top/search=$query.json").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 3500
+                readTimeout = 3500
+                requestMethod = "GET"
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("User-Agent", "SlimBoxPulse/2.8")
+            }
+            if (connection.responseCode !in 200..299) continue
+            val root = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+            val metas = root.optJSONArray("metas") ?: continue
+            var bestPoster: String? = null
+            var bestScore = 0
+            for (i in 0 until metas.length()) {
+                val meta = metas.optJSONObject(i) ?: continue
+                val name = meta.optString("name").takeIf { it.isNotBlank() } ?: continue
+                val candidate = normalize(name)
+                val score = when {
+                    candidate == normalized -> 100
+                    candidate.startsWith(normalized) || normalized.startsWith(candidate) -> 88
+                    candidate.contains(normalized) || normalized.contains(candidate) -> 76
+                    else -> 0
+                }
+                val poster = meta.optString("poster").takeIf { it.startsWith("https://") } ?: continue
+                if (score > bestScore) {
+                    bestScore = score
+                    bestPoster = poster.replace("/poster/medium/", "/poster/large/")
+                }
+            }
+            if (bestScore >= 76 && bestPoster != null) {
+                prefs.edit().putString(cacheKey, bestPoster).apply()
+                return bestPoster
+            }
+        } catch (_: Exception) {
+            // Metadata lookup is optional; keep the original provider poster on any network error.
+        } finally {
+            connection?.disconnect()
+        }
+    }
+    null
 }
