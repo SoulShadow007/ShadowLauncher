@@ -54,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -119,6 +120,7 @@ fun LauncherScreen(homeTick: Int) {
     var settingsOpen by remember { mutableStateOf(false) }
     val lastInteraction = remember { LongArray(1) { System.currentTimeMillis() } }
     val contentFocus = remember { FocusRequester() }
+    val settingsFocus = remember { FocusRequester() }
 
     var allApps by remember { mutableStateOf<List<InstalledApp>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
@@ -658,7 +660,8 @@ fun LauncherScreen(homeTick: Int) {
                 @Composable
                 fun SettingsOverlay() {
                     LaunchedEffect(Unit) {
-                        try { contentFocus.requestFocus() } catch (_: Exception) { }
+                        delay(80)
+                        try { settingsFocus.requestFocus() } catch (_: Exception) { }
                     }
                     SettingsScreen(
                                 st = settings,
@@ -677,7 +680,7 @@ fun LauncherScreen(homeTick: Int) {
                                 updateAvailable = updateAvailable != null,
                                 versionLabel = versionLabel,
                                 updateTokenSet = settings.updateToken.isNotBlank(),
-                                firstFocus = contentFocus,
+                                firstFocus = settingsFocus,
                                 onPickBackground = { openPicker() },
                                 onClearBackground = {
                                     settings.update {
@@ -704,9 +707,9 @@ fun LauncherScreen(homeTick: Int) {
                 }
 
                 Column(
-                    modifier = Modifier.fillMaxSize().then(
-                        if (settings.shell == Shell.REELO_CINEMA) Modifier else Modifier.padding(vertical = 22.dp)
-                    )
+                    modifier = Modifier.fillMaxSize()
+                        .focusProperties { canFocus = !settingsOpen }
+                        .then(if (settings.shell == Shell.REELO_CINEMA) Modifier else Modifier.padding(vertical = 22.dp))
                 ) {
                     // ---- верхняя панель: часы Reelo встроены в полноэкранную сцену
                     if (settings.shell != Shell.REELO_CINEMA) TopHeader(
