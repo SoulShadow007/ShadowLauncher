@@ -258,5 +258,5 @@ private fun resolveCinemetaPoster(title: String, prefs: SharedPreferences): Stri
             connection?.disconnect()
         }
     }
-    null
+    return null
 }
