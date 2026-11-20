@@ -129,6 +129,10 @@ fun ReeloCinemaHome(c: HomeCtx) {
                 Spacer(Modifier.width(18.dp))
                 Text("КИНО И СЕРИАЛЫ", color = muted, fontSize = 11.sp,
                     fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                if (c.st.showGreeting && c.greeting.isNotBlank()) {
+                    Spacer(Modifier.width(14.dp))
+                    Text(c.greeting, color = muted.copy(alpha = 0.82f), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
                 Spacer(Modifier.weight(1f))
                 Box(
                     Modifier.clip(RoundedCornerShape(50))
