@@ -532,7 +532,7 @@ private fun ColumnScope.GridHome(c: HomeCtx) {
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             gridItemsIndexed(c.apps, key = { _, app -> app.packageName }) { index, app ->
-                Tile(c, app, index)
+                Tile(c, app)
             }
         }
     }
