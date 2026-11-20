@@ -120,18 +120,9 @@ fun LauncherScreen(homeTick: Int) {
     var activeScreen by remember { mutableStateOf(Screen.HOME) }
     var settingsOpen by remember { mutableStateOf(false) }
     val lastInteraction = remember { LongArray(1) { System.currentTimeMillis() } }
-    // Отдельные requesters: HOME и ALL_APPS могут одновременно существовать
-    // внутри AnimatedContent во время перехода между разделами.
     val contentFocus = remember { FocusRequester() }
     val previewFocus = remember { FocusRequester() }
     val settingsFocus = remember { FocusRequester() }
-    // Отдельные постоянные цели фокуса верхней панели Android TV.
-    val navHomeFocus = remember { FocusRequester() }
-    val navAppsFocus = remember { FocusRequester() }
-    val navSettingsFocus = remember { FocusRequester() }
-    // Фокус восстанавливается только после системного возврата/внутренней кнопки,
-    // но не после перехода по самой верхней панели.
-    var restoreContentFocus by remember { mutableStateOf(false) }
 
     var allApps by remember { mutableStateOf<List<InstalledApp>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
@@ -322,28 +313,13 @@ fun LauncherScreen(homeTick: Int) {
     // ---------------- эффекты
     LaunchedEffect(homeTick) {
         if (homeTick > 0) {
-            val wasAlreadyHome = activeScreen == Screen.HOME
-            restoreContentFocus = true
             activeScreen = Screen.HOME
-            settingsOpen = false
             menuTargetApp = null
-            previewSettingsTarget = null
             showWeather = false
             showCityPicker = false
             showNameDialog = false
             showHomeHint = false
             showPicker = false
-            showTokenDialog = false
-            updateJob?.cancel()
-            updateUi = UpdateUi.Hidden
-
-            // Повторный HOME не перезапрашивает рекомендации и постеры.
-            // Если мы уже на главной, достаточно вернуть фокус; при переходе
-            // с другого экрана его восстановит отдельный эффект activeScreen.
-            if (wasAlreadyHome) {
-                delay(80)
-                try { contentFocus.requestFocus() } catch (_: Exception) { }
-            }
         }
     }
 
@@ -360,25 +336,15 @@ fun LauncherScreen(homeTick: Int) {
         }
     }
 
-    // Системные показатели читаем на IO: особенно температура CPU обращается к /sys.
-    // Файловые операции не должны задерживать главный поток и DPAD.
+    // Системные показатели: опрашиваем только пока лаунчер на переднем плане.
     LaunchedEffect(resumed) {
         if (!resumed) return@LaunchedEffect
         while (true) {
-            val metrics = withContext(Dispatchers.IO) {
-                listOf(
-                    readRamUsage(context),
-                    readFreeStorage(),
-                    readCpuTempC()?.let { "$it°C" } ?: "",
-                    readNetworkLabel(context),
-                    readUptime()
-                )
-            }
-            ramStr = metrics[0]
-            storageStr = metrics[1]
-            tempStr = metrics[2].takeIf { it.isNotBlank() }
-            netStr = metrics[3]
-            uptimeStr = metrics[4]
+            ramStr = readRamUsage(context)
+            storageStr = readFreeStorage()
+            tempStr = readCpuTempC()?.let { "$it°C" }
+            netStr = readNetworkLabel(context)
+            uptimeStr = readUptime()
             delay(10_000L)
         }
     }
@@ -387,33 +353,15 @@ fun LauncherScreen(homeTick: Int) {
     LaunchedEffect(activeScreen) {
         isHome = isDefaultHome(context)
         lastInteraction[0] = System.currentTimeMillis()
-        // Не сбрасываем focusedApp: при возврате на HOME фокус и превью
-        // должны вернуться к последнему выбранному избранному приложению.
+        focusedApp = null
     }
-    // Первичный фокус ставится один раз. Позже верхняя панель не должна
-    // терять его из-за повторных загрузок приложений или рекомендаций.
-    LaunchedEffect(Unit) {
-        delay(250)
-        try { contentFocus.requestFocus() } catch (_: Exception) { }
-    }
-
-    // Возвращаем фокус в контент только после Back/HOME или кнопки внутри экрана.
-    // Обычные переходы по NavBar сохраняют фокус на выбранной кнопке панели.
-    LaunchedEffect(activeScreen, resumed, restoreContentFocus) {
-        if (!resumed || !restoreContentFocus) return@LaunchedEffect
-        val destination = activeScreen
-        delay(320)
-        if (activeScreen == destination && restoreContentFocus) {
-            try {
-                when (destination) {
-                    Screen.HOME -> contentFocus.requestFocus()
-                    // LazyVerticalGrid сохраняет свою позицию; не запрашиваем фокус
-                    // у первой ячейки, которая может быть выгружена из композиции.
-                    Screen.ALL_APPS -> Unit
-                    Screen.SETTINGS, Screen.ZEN -> Unit
-                }
-            } catch (_: Exception) { }
-            restoreContentFocus = false
+    // Единственная точка восстановления D-pad-фокуса для главной и списка приложений.
+    // Важно реагировать не только на смену экрана, но и на возврат Activity из запущенного приложения
+    // (resumed) и смену оболочки: activeScreen при этом может вообще не меняться.
+    LaunchedEffect(activeScreen, isLoading, pinnedApps.isEmpty(), resumed, settings.shell) {
+        if (resumed && activeScreen != Screen.ZEN) {
+            delay(500)
+            try { contentFocus.requestFocus() } catch (_: Exception) { }
         }
     }
 
@@ -457,21 +405,18 @@ fun LauncherScreen(homeTick: Int) {
         try {
             val items = loadAppPreviews(context, homePreviewApp.packageName, previewMode)
             previewItems = items
-            previewMessage = if (items.isEmpty()) "Это приложение не публикует карточки для главного экрана" else ""
-            // Не держим полку рекомендаций в состоянии загрузки, пока ищутся постеры.
-            previewLoading = false
             if (settings.shell == Shell.REELO_CINEMA && items.isNotEmpty()) {
                 val posters = resolveCinemetaPosters(items, prefs)
                 if (posters.isNotEmpty()) {
-                    val enrichedItems = items.map { item ->
+                    previewItems = items.map { item ->
                         posters[item.title]?.let { item.copy(posterUri = it) } ?: item
                     }
-                    previewItems = enrichedItems
                     selectedPreview?.let { selected ->
-                        selectedPreview = enrichedItems.firstOrNull { it.title == selected.title }
+                        selectedPreview = previewItems.firstOrNull { it.title == selected.title }
                     }
                 }
             }
+            previewMessage = if (items.isEmpty()) "Это приложение не публикует карточки для главного экрана" else ""
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -629,30 +574,10 @@ fun LauncherScreen(homeTick: Int) {
         }
     }
 
-    BackHandler(enabled = true) {
+    BackHandler(enabled = settingsOpen || activeScreen != Screen.HOME) {
         when {
-            showHomeHint -> showHomeHint = false
-            showTokenDialog -> showTokenDialog = false
-            updateUi !is UpdateUi.Hidden -> {
-                updateJob?.cancel()
-                updateUi = UpdateUi.Hidden
-            }
-            showNameDialog -> showNameDialog = false
-            showPicker -> showPicker = false
-            showCityPicker -> showCityPicker = false
-            showWeather -> showWeather = false
-            previewSettingsTarget != null -> previewSettingsTarget = null
-            menuTargetApp != null -> menuTargetApp = null
             settingsOpen -> settingsOpen = false
-            activeScreen != Screen.HOME -> {
-                restoreContentFocus = true
-                activeScreen = Screen.HOME
-            }
-            else -> {
-                // Back на корневом экране лаунчера не должен закрывать Activity.
-                lastInteraction[0] = System.currentTimeMillis()
-                try { contentFocus.requestFocus() } catch (_: Exception) { }
-            }
+            activeScreen != Screen.HOME -> activeScreen = Screen.HOME
         }
     }
 
@@ -752,16 +677,7 @@ fun LauncherScreen(homeTick: Int) {
                         current = if (settingsOpen) Screen.SETTINGS else activeScreen,
                         onHome = { activeScreen = Screen.HOME },
                         onApps = { activeScreen = Screen.ALL_APPS },
-                        onSettings = { settingsOpen = true },
-                        homeFocusRequester = navHomeFocus,
-                        appsFocusRequester = navAppsFocus,
-                        settingsFocusRequester = navSettingsFocus,
-                        downFocusRequester = when {
-                            settingsOpen -> settingsFocus
-                            activeScreen == Screen.HOME -> contentFocus
-                            activeScreen == Screen.ALL_APPS -> null
-                            else -> null
-                        }
+                        onSettings = { settingsOpen = true }
                     )
                 }
 
@@ -881,7 +797,6 @@ fun LauncherScreen(homeTick: Int) {
                                     focused = homePreviewApp,
                                     contentFocus = contentFocus,
                                     previewFocusRequester = previewFocus,
-                                    navHomeFocus = navHomeFocus,
                                     isLoading = isLoading,
                                     recents = recentApps,
                                     previewItems = previewItems,
@@ -918,7 +833,7 @@ fun LauncherScreen(homeTick: Int) {
                                         }
                                     },
                                     onMenu = { menuFromHome = true; menuTargetApp = it },
-                                    openApps = { restoreContentFocus = false; activeScreen = Screen.ALL_APPS },
+                                    openApps = { activeScreen = Screen.ALL_APPS },
                                     statusRow = statusRow,
                                     timeStr = timeStr,
                                     dateStr = dateStr,
@@ -957,12 +872,7 @@ fun LauncherScreen(homeTick: Int) {
                                 verticalArrangement = Arrangement.spacedBy(26.dp)
                             ) {
                                 gridItems(allApps, key = { it.packageName }) { app ->
-                                    Box(
-                                        Modifier.padding(
-                                            horizontal = if (skin.shell == Shell.REELO_CINEMA) 8.dp else 0.dp,
-                                            vertical = if (skin.shell == Shell.REELO_CINEMA) 14.dp else 0.dp
-                                        )
-                                    ) {
+                                    Box(Modifier.padding(horizontal = if (skin.shell == Shell.REELO_CINEMA) 8.dp else 0.dp, vertical = if (skin.shell == Shell.REELO_CINEMA) 14.dp else 0.dp)) {
                                     AppTile(
                                         app = app,
                                         st = settings,
@@ -971,15 +881,13 @@ fun LauncherScreen(homeTick: Int) {
                                         sizeOverride = null,
                                         tileAccent = resolveAccent(settings.accent, skin, app.dominantColor),
                                         pinned = app.packageName in pinned,
+                                        focusRequester = if (allApps.isNotEmpty() && app.packageName == allApps.first().packageName) contentFocus else null,
                                         // focusedApp используется на главном экране, но не в сетке приложений.
                                         // Не заставляем весь экран пересобираться при каждом шаге DPAD.
                                         onFocused = {},
 
                                         onClick = { launchApp(app) },
                                         onLongClick = { menuFromHome = false; menuTargetApp = app },
-                                        // LazyVerticalGrid прокручивает фокусируемую ячейку сама.
-                                        // Второй bringIntoViewRequester создавал конкурирующие scroll-запросы.
-                                        bringIntoViewOnFocus = false
                                     )
                                     }
                                 }
@@ -1170,7 +1078,7 @@ fun LauncherScreen(homeTick: Int) {
                 InfoDialog(
                     title = "Сделать лаунчер главным",
                     text = "На этой прошивке нет системного выбора домашнего приложения. " +
-                        "Подключите приставку по ADB и выполните команду:\n\n${adbSetHomeCommand(context)}\n\n" +
+                        "Подключите приставку по ADB и выполните команду:\n\n$ADB_SET_HOME\n\n" +
                         "Либо нажмите кнопку Home: если система предложит выбрать лаунчер, выберите этот и «Всегда».",
                     accent = accent,
                     onDismiss = { showHomeHint = false }

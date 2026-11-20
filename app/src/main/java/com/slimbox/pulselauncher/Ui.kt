@@ -294,11 +294,6 @@ private fun VideoBackground(source: String) {
         modifier = Modifier.fillMaxSize(),
         factory = { context ->
             VideoView(context).also { view ->
-                // Фоновый видеоплеер не должен участвовать в DPAD-навигации.
-                // VideoView по умолчанию может быть focusable и перехватывать фокус у Compose.
-                view.isFocusable = false
-                view.isFocusableInTouchMode = false
-                view.clearFocus()
                 playerView = view
                 view.tag = source
                 view.setVideoURI(uri)
@@ -629,7 +624,7 @@ fun ClockBlock(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun NavButton(text: String, selected: Boolean, skin: Skin, accent: Color, focusRequester: FocusRequester, leftFocusRequester: FocusRequester, rightFocusRequester: FocusRequester, downFocusRequester: FocusRequester?, onClick: () -> Unit) {
+private fun NavButton(text: String, selected: Boolean, skin: Skin, accent: Color, onClick: () -> Unit) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
@@ -651,12 +646,6 @@ private fun NavButton(text: String, selected: Boolean, skin: Skin, accent: Color
         label = "NavGlassColor"
     )
     val click = Modifier
-        .focusRequester(focusRequester)
-        .focusProperties {
-            left = leftFocusRequester
-            right = rightFocusRequester
-            downFocusRequester?.let { down = it }
-        }
         .graphicsLayer {
             val scale = 1f + activeProgress * 0.025f
             scaleX = scale
@@ -781,18 +770,7 @@ private fun NavButton(text: String, selected: Boolean, skin: Skin, accent: Color
 }
 
 @Composable
-fun NavBar(
-    skin: Skin,
-    accent: Color,
-    current: Screen,
-    onHome: () -> Unit,
-    onApps: () -> Unit,
-    onSettings: () -> Unit,
-    homeFocusRequester: FocusRequester,
-    appsFocusRequester: FocusRequester,
-    settingsFocusRequester: FocusRequester,
-    downFocusRequester: FocusRequester? = null
-) {
+fun NavBar(skin: Skin, accent: Color, current: Screen, onHome: () -> Unit, onApps: () -> Unit, onSettings: () -> Unit) {
     val glass = skin.nav == NavStyle.GLASS
     val container = if (glass) {
         Modifier.clip(RoundedCornerShape(50)).background(skin.text.copy(alpha = 0.10f)).padding(4.dp)
@@ -800,15 +778,15 @@ fun NavBar(
         Modifier
     }
     Row(
-        modifier = container.focusGroup(),
+        modifier = container,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (skin.nav == NavStyle.BLOCK || skin.nav == NavStyle.TICKET) 12.dp else 4.dp)
     ) {
-        NavButton("Главная", current == Screen.HOME, skin, accent, homeFocusRequester, homeFocusRequester, appsFocusRequester, downFocusRequester, onHome)
+        NavButton("Главная", current == Screen.HOME, skin, accent, onHome)
         if (skin.nav == NavStyle.SPACED) Box(Modifier.width(1.dp).height(14.dp).background(skin.line))
-        NavButton("Приложения", current == Screen.ALL_APPS, skin, accent, appsFocusRequester, homeFocusRequester, settingsFocusRequester, downFocusRequester, onApps)
+        NavButton("Приложения", current == Screen.ALL_APPS, skin, accent, onApps)
         if (skin.nav == NavStyle.SPACED) Box(Modifier.width(1.dp).height(14.dp).background(skin.line))
-        NavButton("Настройки", current == Screen.SETTINGS, skin, accent, settingsFocusRequester, appsFocusRequester, settingsFocusRequester, downFocusRequester, onSettings)
+        NavButton("Настройки", current == Screen.SETTINGS, skin, accent, onSettings)
     }
 }
 
@@ -1240,13 +1218,7 @@ fun AppTile(
 /** Компактная плитка для ряда «Недавние». */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun MiniTile(
-    app: InstalledApp,
-    skin: Skin,
-    tileAccent: Color,
-    onFocused: () -> Unit,
-    onClick: () -> Unit
-) {
+fun MiniTile(app: InstalledApp, skin: Skin, tileAccent: Color, onFocused: () -> Unit, onClick: () -> Unit) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
