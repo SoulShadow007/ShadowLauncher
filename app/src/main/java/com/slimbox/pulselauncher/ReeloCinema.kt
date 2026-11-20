@@ -94,17 +94,13 @@ fun ReeloCinemaHome(c: HomeCtx) {
                     .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
             ) {
                 if (heroItem != null && !heroItem.posterUri.isNullOrBlank()) {
+                    // Один слой изображения без дублирования: сохраняем исходные пропорции
+                    // и не показываем вторую уменьшенную копию поверх растянутого фона.
                     AsyncImage(
                         model = heroItem.posterUri,
                         contentDescription = heroItem.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    AsyncImage(
-                        model = heroItem.posterUri,
-                        contentDescription = null,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 230.dp, vertical = 10.dp)
+                        modifier = Modifier.fillMaxSize().padding(start = 400.dp, end = 28.dp, top = 18.dp, bottom = 18.dp)
                     )
                     Box(
                         Modifier.fillMaxSize().background(
@@ -209,8 +205,20 @@ private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color) {
             Spacer(Modifier.weight(1f))
             if (c.previewLoading) CircularProgressIndicator(Modifier.size(15.dp), color = pink, strokeWidth = 1.5.dp)
             Box {
-                IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(30.dp)) {
-                    Text("⚙", color = Color(0xFFAAA8B1), fontSize = 19.sp)
+                var gearFocused by remember { mutableStateOf(false) }
+                IconButton(
+                    onClick = { menuExpanded = true },
+                    modifier = Modifier.size(42.dp)
+                        .onFocusChanged { gearFocused = it.isFocused }
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (gearFocused) Color(0xFFFA238B).copy(alpha = 0.28f) else Color.White.copy(alpha = 0.06f))
+                        .border(
+                            if (gearFocused) 3.dp else 1.dp,
+                            if (gearFocused) Color(0xFFFF65B0) else Color.White.copy(alpha = 0.22f),
+                            RoundedCornerShape(12.dp)
+                        )
+                ) {
+                    Text("⚙", color = if (gearFocused) Color.White else Color(0xFFFF65B0), fontSize = 22.sp)
                 }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                     DropdownMenuItem(text = { Text("Все предложения") }, onClick = { selectedSection = "Все предложения"; c.onPreviewFocused(c.previewItems.firstOrNull()); menuExpanded = false })
