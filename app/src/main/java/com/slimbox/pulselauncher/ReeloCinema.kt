@@ -58,17 +58,13 @@ const val REELO_NATIVE_PACKAGE = "ru.reelo.androidtv.compose"
  */
 @Composable
 fun ReeloCinemaHome(c: HomeCtx) {
-    val bg = Color(0xFF08090B)
-    val white = Color(0xFFF5F4F7)
-    val muted = Color(0xFFAAA8B1)
-    val pink = Color(0xFFFA238B)
-
+    val bg = Color(0xFF07080B)
+    val white = Color(0xFFF7F6FA)
+    val muted = Color(0xFFB8B7C1)
+    val accent = Color(0xFFFF3B91)
     val heroItem = c.selectedPreview ?: c.previewItems.firstOrNull()
-    Box(
-        modifier = Modifier.fillMaxSize().background(bg)
-    ) {
-        // Постер выбранной рекомендации — единый полноэкранный фон.
-        // Crop сохраняет пропорции исходника, заполняя экран без растяжения.
+
+    Box(Modifier.fillMaxSize().background(bg)) {
         if (heroItem != null && !heroItem.posterUri.isNullOrBlank()) {
             AsyncImage(
                 model = heroItem.posterUri,
@@ -77,82 +73,109 @@ fun ReeloCinemaHome(c: HomeCtx) {
                 modifier = Modifier.fillMaxSize()
             )
         } else {
-            Box(Modifier.fillMaxSize().background(
-                Brush.linearGradient(listOf(Color(0xFF24102B), Color(0xFF101622), bg))
-            ))
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFF24102D), Color(0xFF111A2B), bg)
+                    )
+                )
+            )
         }
 
-        // Затемнение слева для читаемости текста и снизу под лентой рекомендаций.
-        Box(Modifier.fillMaxSize().background(
-            Brush.horizontalGradient(
-                0f to Color(0xF508090B),
-                0.42f to Color(0xC808090B),
-                0.76f to Color(0x5008090B),
-                1f to Color(0x1808090B)
+        // Кинематографичное затемнение без blur и тяжёлых постоянно работающих эффектов.
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.horizontalGradient(
+                    0f to Color(0xF807080B),
+                    0.34f to Color(0xE807080B),
+                    0.62f to Color(0x9A07080B),
+                    1f to Color(0x2407080B)
+                )
             )
-        ))
-        Box(Modifier.fillMaxSize().background(
-            Brush.verticalGradient(
-                0f to Color(0x5508090B),
-                0.42f to Color.Transparent,
-                0.72f to Color(0x4408090B),
-                1f to Color(0xF008090B)
+        )
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0f to Color(0x7007080B),
+                    0.34f to Color.Transparent,
+                    0.62f to Color(0x3507080B),
+                    1f to Color(0xF507080B)
+                )
             )
-        ))
+        )
 
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 54.dp, vertical = 18.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 64.dp, vertical = 26.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // Верхняя панель — сдержанная, чтобы не спорить с постером.
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Reelo", color = white, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-                Spacer(Modifier.width(16.dp))
-                Box(Modifier.width(1.dp).height(24.dp).background(Color.White.copy(alpha = 0.28f)))
-                Spacer(Modifier.width(16.dp))
-                Text("ВАШ ДОМАШНИЙ КИНОТЕАТР", color = muted, fontSize = 12.sp,
+                Text("REELO", color = white, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 2.4.sp)
+                Spacer(Modifier.width(18.dp))
+                Box(Modifier.width(1.dp).height(22.dp).background(Color.White.copy(alpha = 0.28f)))
+                Spacer(Modifier.width(18.dp))
+                Text("КИНО И СЕРИАЛЫ", color = muted, fontSize = 11.sp,
                     fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Spacer(Modifier.weight(1f))
-                Text(if (c.reeloNativeInstalled) "NATIVE ПОДКЛЮЧЁН" else "ВЕБ-ВЕРСИЯ",
-                    color = if (c.reeloNativeInstalled) Color(0xFF3DE1C5) else muted,
-                    fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Box(
+                    Modifier.clip(RoundedCornerShape(50))
+                        .background(Color.Black.copy(alpha = 0.34f))
+                        .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(50))
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.size(7.dp).clip(RoundedCornerShape(50))
+                            .background(if (c.reeloNativeInstalled) Color(0xFF43D9B2) else muted))
+                        Text(
+                            if (c.reeloNativeInstalled) "REELO NATIVE" else "REELO WEB",
+                            color = white.copy(alpha = 0.88f), fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp
+                        )
+                    }
+                }
             }
 
+            // Главный материал занимает всё свободное пространство над полкой.
             Column(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 verticalArrangement = Arrangement.Center
             ) {
-                Column(Modifier.fillMaxWidth(0.58f)) {
+                Column(Modifier.fillMaxWidth(0.56f)) {
                     Text(
-                        if (heroItem != null) "РЕКОМЕНДУЕМ ВАМ" else "ВАШ ДОМАШНИЙ КИНОТЕАТР",
-                        color = pink, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.2.sp
+                        if (heroItem != null) "ВЫБРАНО ДЛЯ ВАС" else "ВАШ ДОМАШНИЙ КИНОТЕАТР",
+                        color = accent, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 2.4.sp
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        heroItem?.title ?: "Всё ваше кино —\nв одном месте",
+                        color = white, fontSize = 43.sp, lineHeight = 49.sp,
+                        fontWeight = FontWeight.ExtraBold, maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(14.dp))
                     Text(
-                        heroItem?.title ?: "Всё ваше кино —\nв одном приложении",
-                        color = white, fontSize = 37.sp, lineHeight = 44.sp,
-                        fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text(
                         if (heroItem != null) heroItem.description?.takeIf { it.isNotBlank() }
-                            ?: "Подборка из Reelo. Выберите, чтобы открыть просмотр."
+                            ?: "Подборка из Reelo. Выберите фильм, чтобы перейти к просмотру."
                         else if (c.reeloNativeInstalled)
-                            "Каталог, ваша библиотека и просмотр на большом экране — в Reelo Native."
+                            "Откройте Reelo Native и продолжайте смотреть на большом экране."
                         else
-                            "Откройте Reelo в браузере или установите Reelo Native для телевизора.",
-                        color = muted, fontSize = 15.sp, lineHeight = 22.sp,
+                            "Откройте Reelo в браузере или установите приложение для телевизора.",
+                        color = muted, fontSize = 15.sp, lineHeight = 23.sp,
                         maxLines = 3, overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(Modifier.height(22.dp))
+                    Spacer(Modifier.height(24.dp))
                     ReeloLaunchButton(
-                        label = if (heroItem != null) "СМОТРЕТЬ  ›" else if (c.reeloNativeInstalled) "ОТКРЫТЬ REELO  ›" else "ОТКРЫТЬ REELO.ONE  ›",
+                        label = if (heroItem != null) "СМОТРЕТЬ  ›"
+                            else if (c.reeloNativeInstalled) "ОТКРЫТЬ REELO  ›"
+                            else "ОТКРЫТЬ REELO.ONE  ›",
                         focusRequester = c.contentFocus,
                         onClick = if (heroItem != null) ({ c.onPreviewClick(heroItem) }) else c.onOpenReelo
                     )
                 }
             }
 
-            ReeloContentShelf(c, pink, Color(0xFFB72CFF))
+            ReeloContentShelf(c, accent, Color(0xFF9C5CFF))
             c.statusRow()
         }
     }
