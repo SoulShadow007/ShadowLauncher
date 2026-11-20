@@ -310,7 +310,6 @@ private fun CustomBackground(sources: List<String>, intervalMs: Long, targetW: I
                 modifier = Modifier.fillMaxSize()
             )
         }
-        }
     }
 }
 
@@ -2019,6 +2018,7 @@ fun SettingsScreen(
                     InfoLine("SlimBox Pulse Launcher $APP_VERSION")
                 }
             }
+        }
         }
     }
 }
