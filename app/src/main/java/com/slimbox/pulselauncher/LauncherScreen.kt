@@ -685,7 +685,8 @@ fun LauncherScreen(homeTick: Int) {
                         current = if (settingsOpen) Screen.SETTINGS else activeScreen,
                         onHome = { activeScreen = Screen.HOME },
                         onApps = { activeScreen = Screen.ALL_APPS },
-                        onSettings = { settingsOpen = true }
+                        onSettings = { settingsOpen = true },
+                        downFocusRequester = contentFocus
                     )
                 }
 
