@@ -400,6 +400,17 @@ fun LauncherScreen(homeTick: Int) {
         try {
             val items = loadAppPreviews(context, homePreviewApp.packageName, previewMode)
             previewItems = items
+            if (settings.shell == Shell.REELO_CINEMA && items.isNotEmpty()) {
+                val posters = resolveCinemetaPosters(items, prefs)
+                if (posters.isNotEmpty()) {
+                    previewItems = items.map { item ->
+                        posters[item.title]?.let { item.copy(posterUri = it) } ?: item
+                    }
+                    selectedPreview?.let { selected ->
+                        selectedPreview = previewItems.firstOrNull { it.title == selected.title }
+                    }
+                }
+            }
             previewMessage = if (items.isEmpty()) "Это приложение не публикует карточки для главного экрана" else ""
         } catch (e: CancellationException) {
             throw e
