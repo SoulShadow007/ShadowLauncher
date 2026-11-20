@@ -310,6 +310,7 @@ private fun CustomBackground(sources: List<String>, intervalMs: Long, targetW: I
                 modifier = Modifier.fillMaxSize()
             )
         }
+        }
     }
 }
 
@@ -1750,13 +1751,13 @@ fun SettingRow(
             .skinSurface(skin, isActive, accent, cornerDp = minOf(skin.corner, 12))
             .hoverable(interactionSource)
             .combinedClickable(interactionSource = interactionSource, indication = null, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 15.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = skin.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(title, color = skin.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             if (hint != null) {
-                Text(hint, color = skin.faint, fontSize = 12.sp)
+                Text(hint, color = skin.faint, fontSize = 10.sp)
             }
         }
         Spacer(Modifier.width(12.dp))
@@ -1770,7 +1771,7 @@ fun SettingRow(
                 .border(1.dp, if (on == true) accent else skin.line, pillShape)
                 .padding(horizontal = 14.dp, vertical = 6.dp)
         ) {
-            Text(value, color = pillFg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(value, color = pillFg, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
@@ -1823,10 +1824,19 @@ fun SettingsScreen(
     var cat by remember { mutableStateOf(SettingsCategory.THEME) }
     var confirmReset by remember { mutableStateOf(false) }
 
-    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.48f)))
+        Row(
+            modifier = Modifier.width(820.dp).fillMaxHeight().padding(12.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(LocalSkin.current.surface.copy(alpha = 0.98f))
+                .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(24.dp))
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
         Column(
-            Modifier.width(220.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            Modifier.width(176.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             SettingsCategory.entries.forEachIndexed { i, c ->
                 SkinButton(
@@ -1842,7 +1852,7 @@ fun SettingsScreen(
             }
         }
         Column(
-            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp, horizontal = 8.dp),
+            modifier = Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 4.dp, horizontal = 4.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
@@ -1857,8 +1867,8 @@ fun SettingsScreen(
                 SettingsCategory.THEME -> {
                     InfoLine("Оболочка меняет весь вид: цвета, шрифты, формы плиток, рамки и навигацию")
                     Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        modifier = Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Shell.entries.forEach { sh ->
                             ShellPreview(sh, st.shell == sh, accent) { st.update { shell = sh } }
