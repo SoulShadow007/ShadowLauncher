@@ -68,6 +68,8 @@ class HomeCtx(
     val onFocused: (InstalledApp) -> Unit,
     val onLaunch: (InstalledApp) -> Unit,
     val reeloNativeInstalled: Boolean,
+    val tvListingsGranted: Boolean,
+    val onRequestTvListingsPermission: () -> Unit,
     val onOpenReelo: () -> Unit,
     val onMenu: (InstalledApp) -> Unit,
     val openApps: () -> Unit,
