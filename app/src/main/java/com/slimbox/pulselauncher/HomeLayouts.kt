@@ -73,7 +73,10 @@ class HomeCtx(
     val onOpenReelo: () -> Unit,
     val onMenu: (InstalledApp) -> Unit,
     val openApps: () -> Unit,
-    val statusRow: @Composable () -> Unit
+    val statusRow: @Composable () -> Unit,
+    val timeStr: String,
+    val dateStr: String,
+    val onOpenSettings: () -> Unit
 )
 
 /** Главный экран. Всё прижато к низу: ряд плиток (или две строки у Xbox и Метро) и строка показателей. */
