@@ -353,15 +353,25 @@ fun LauncherScreen(homeTick: Int) {
         }
     }
 
-    // Системные показатели: опрашиваем только пока лаунчер на переднем плане.
+    // Системные показатели читаем на IO: особенно температура CPU обращается к /sys.
+    // Файловые операции не должны задерживать главный поток и DPAD.
     LaunchedEffect(resumed) {
         if (!resumed) return@LaunchedEffect
         while (true) {
-            ramStr = readRamUsage(context)
-            storageStr = readFreeStorage()
-            tempStr = readCpuTempC()?.let { "$it°C" }
-            netStr = readNetworkLabel(context)
-            uptimeStr = readUptime()
+            val metrics = withContext(Dispatchers.IO) {
+                listOf(
+                    readRamUsage(context),
+                    readFreeStorage(),
+                    readCpuTempC()?.let { "$it°C" } ?: "",
+                    readNetworkLabel(context),
+                    readUptime()
+                )
+            }
+            ramStr = metrics[0]
+            storageStr = metrics[1]
+            tempStr = metrics[2].takeIf { it.isNotBlank() }
+            netStr = metrics[3]
+            uptimeStr = metrics[4]
             delay(10_000L)
         }
     }
