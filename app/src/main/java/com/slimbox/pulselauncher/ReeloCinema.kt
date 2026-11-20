@@ -77,42 +77,70 @@ fun ReeloCinemaHome(c: HomeCtx) {
                     fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
             }
 
+            val heroItem = c.previewItems.firstOrNull()
             Box(
                 modifier = Modifier.fillMaxWidth().weight(1f)
-                    .clip(RoundedCornerShape(30.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF21102B), Color(0xFF11131F), Color(0xFF09141B))))
-                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(30.dp))
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF24102B), Color(0xFF101622), Color(0xFF08131A))))
+                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
             ) {
-                Box(Modifier.align(Alignment.CenterEnd).padding(end = 76.dp).size(330.dp)
-                    .clip(CircleShape).background(
-                        Brush.radialGradient(listOf(pink.copy(alpha = 0.42f), purple.copy(alpha = 0.18f), Color.Transparent))
+                if (heroItem != null && !heroItem.posterUri.isNullOrBlank()) {
+                    AsyncImage(
+                        model = heroItem.posterUri,
+                        contentDescription = heroItem.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            Brush.horizontalGradient(
+                                0f to Color(0xF008090B),
+                                0.48f to Color(0xB808090B),
+                                1f to Color(0x1808090B)
+                            )
+                        )
+                    )
+                    Box(Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(listOf(Color.Transparent, Color(0x9908090B)))
                     ))
-                Box(Modifier.align(Alignment.CenterEnd).padding(end = 132.dp).size(210.dp)
-                    .clip(CircleShape).border(2.dp, cyan.copy(alpha = 0.45f), CircleShape))
-                Box(Modifier.align(Alignment.CenterEnd).padding(end = 186.dp).size(112.dp)
-                    .clip(CircleShape).background(
-                        Brush.linearGradient(listOf(purple.copy(alpha = 0.55f), pink.copy(alpha = 0.40f), Color(0xFF3DE1C5).copy(alpha = 0.35f)))
-                    ))
+                } else {
+                    Box(Modifier.align(Alignment.CenterEnd).padding(end = 54.dp).size(310.dp)
+                        .clip(RoundedCornerShape(36.dp)).background(
+                            Brush.radialGradient(listOf(pink.copy(alpha = 0.32f), purple.copy(alpha = 0.16f), Color.Transparent))
+                        ))
+                    Box(Modifier.align(Alignment.CenterEnd).padding(end = 118.dp).size(190.dp)
+                        .clip(RoundedCornerShape(28.dp)).border(2.dp, cyan.copy(alpha = 0.32f), RoundedCornerShape(28.dp)))
+                    Box(Modifier.align(Alignment.CenterEnd).padding(end = 170.dp).size(112.dp)
+                        .clip(RoundedCornerShape(22.dp)).background(
+                            Brush.linearGradient(listOf(purple.copy(alpha = 0.45f), pink.copy(alpha = 0.32f), cyan.copy(alpha = 0.24f)))
+                        ))
+                }
 
-                Column(modifier = Modifier.align(Alignment.CenterStart).padding(start = 52.dp, end = 430.dp)) {
-                    Text("КИНО НАЧИНАЕТСЯ ЗДЕСЬ", color = pink, fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold, letterSpacing = 2.2.sp)
-                    Spacer(Modifier.height(16.dp))
-                    Text("Всё ваше кино —\nв одном приложении", color = white, fontSize = 39.sp,
-                        lineHeight = 46.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Column(modifier = Modifier.align(Alignment.CenterStart).padding(start = 48.dp, end = 390.dp)) {
+                    Text(
+                        if (heroItem != null) "РЕКОМЕНДУЕМ ВАМ" else "ВАШ ДОМАШНИЙ КИНОТЕАТР",
+                        color = pink, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.2.sp
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        heroItem?.title ?: "Всё ваше кино —\\nв одном приложении",
+                        color = white, fontSize = 37.sp, lineHeight = 44.sp,
+                        fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis
+                    )
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        if (c.reeloNativeInstalled)
-                            "Откройте Reelo Native — каталог, ваша библиотека и просмотр на большом экране."
+                        if (heroItem != null) "Подборка из Reelo. Выберите, чтобы открыть просмотр."
+                        else if (c.reeloNativeInstalled)
+                            "Каталог, ваша библиотека и просмотр на большом экране — в Reelo Native."
                         else
-                            "Откройте Reelo в браузере. Установите Reelo Native, чтобы пользоваться нативным интерфейсом на телевизоре.",
-                        color = muted, fontSize = 16.sp, lineHeight = 23.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
+                            "Откройте Reelo в браузере или установите Reelo Native для телевизора.",
+                        color = muted, fontSize = 15.sp, lineHeight = 22.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(22.dp))
                     ReeloLaunchButton(
-                        label = if (c.reeloNativeInstalled) "ОТКРЫТЬ REELO  ›" else "ОТКРЫТЬ REELO.ONE  ›",
+                        label = if (heroItem != null) "СМОТРЕТЬ  ›" else if (c.reeloNativeInstalled) "ОТКРЫТЬ REELO  ›" else "ОТКРЫТЬ REELO.ONE  ›",
                         focusRequester = c.contentFocus,
-                        onClick = c.onOpenReelo
+                        onClick = if (heroItem != null) ({ c.onPreviewClick(heroItem) }) else c.onOpenReelo
                     )
                 }
             }
@@ -146,7 +174,7 @@ private fun ReeloLaunchButton(label: String, focusRequester: FocusRequester, onC
 
 @Composable
 private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color) {
-    Column(Modifier.fillMaxWidth().height(176.dp)) {
+    Column(Modifier.fillMaxWidth().height(218.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().height(24.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -205,7 +233,7 @@ private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color) {
                     val focused by interaction.collectIsFocusedAsState()
                     val shape = RoundedCornerShape(13.dp)
                     Column(
-                        modifier = Modifier.width(224.dp)
+                        modifier = Modifier.width(280.dp)
                             .onFocusChanged { if (it.isFocused) c.onPreviewFocused(item) }
                             .clip(shape)
                             .border(if (focused) 3.dp else 1.dp,
@@ -213,7 +241,7 @@ private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color) {
                             .clickable(interactionSource = interaction, indication = null) { c.onPreviewClick(item) }
                     ) {
                         Box(
-                            modifier = Modifier.fillMaxWidth().height(112.dp)
+                            modifier = Modifier.fillMaxWidth().height(158.dp)
                                 .background(Brush.linearGradient(listOf(Color(0xFF242038), Color(0xFF111923)))),
                             contentAlignment = Alignment.Center
                         ) {
@@ -223,12 +251,12 @@ private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color) {
                                     contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()
                                 )
                             } else {
-                                Text(item.title, color = Color.White, fontSize = 14.sp,
+                                Text(item.title, color = Color.White, fontSize = 16.sp,
                                     fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                         }
                         Text(item.title, modifier = Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 5.dp),
-                            color = if (focused) pink else Color(0xFFF5F4F7), fontSize = 11.sp,
+                            color = if (focused) pink else Color(0xFFF5F4F7), fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
