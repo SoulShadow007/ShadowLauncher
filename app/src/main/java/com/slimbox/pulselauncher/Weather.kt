@@ -425,31 +425,37 @@ fun WeatherWidget(
     val isFocused by interactionSource.collectIsFocusedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isActive = isFocused || isHovered
+    val reeloCompact = compact && skin.shell == Shell.REELO_CINEMA
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .width(if (compact) 150.dp else 240.dp)
-            .skinSurface(skin, isActive, accent, cornerDp = minOf(skin.corner, 14))
+            .width(if (reeloCompact) 104.dp else if (compact) 150.dp else 240.dp)
+            .then(
+                if (reeloCompact) Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (isActive) Color.White.copy(alpha = 0.12f) else Color.Transparent)
+                else Modifier.skinSurface(skin, isActive, accent, cornerDp = minOf(skin.corner, 14))
+            )
             .hoverable(interactionSource)
             .combinedClickable(interactionSource = interactionSource, indication = null, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .padding(horizontal = if (reeloCompact) 3.dp else 14.dp, vertical = if (reeloCompact) 4.dp else 10.dp)
     ) {
         if (weather != null) {
             WeatherIcon(
                 kind = weatherKind(weather.code),
                 isDay = weather.isDay,
-                modifier = Modifier.size(52.dp),
+                modifier = Modifier.size(if (reeloCompact) 30.dp else 52.dp),
                 animated = animated,
                 speed = speed,
                 light = skin.isLight
             )
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(if (reeloCompact) 6.dp else 10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     fmtTemp(weather.temp, fahrenheit),
                     color = skin.text,
-                    fontSize = 26.sp,
+                    fontSize = if (reeloCompact) 17.sp else 26.sp,
                     fontFamily = skin.heading,
                     fontWeight = skin.headingWeight
                 )
@@ -462,7 +468,7 @@ fun WeatherWidget(
             Column(modifier = Modifier.weight(1f)) {
                 Text(skin.label("Погода"), color = skin.faint, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = skin.tracking.sp)
                 Text(if (failed) "Нет данных" else "Загрузка…", color = skin.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text(cityName, color = skin.dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!reeloCompact) Text(cityName, color = skin.dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
