@@ -129,7 +129,7 @@ fun ReeloCinemaHome(c: HomeCtx) {
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        if (heroItem != null) "Подборка из Reelo. Выберите, чтобы открыть просмотр."
+                        if (heroItem != null) heroItem.description?.takeIf { it.isNotBlank() } ?: "Подборка из Reelo. Выберите, чтобы открыть просмотр."
                         else if (c.reeloNativeInstalled)
                             "Каталог, ваша библиотека и просмотр на большом экране — в Reelo Native."
                         else
