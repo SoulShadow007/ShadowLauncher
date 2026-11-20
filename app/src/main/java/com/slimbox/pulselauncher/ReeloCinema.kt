@@ -204,7 +204,7 @@ private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color) {
             Text("ИЗ REELO", color = Color(0xFFF5F4F7), fontSize = 13.sp,
                 fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
             Spacer(Modifier.width(10.dp))
-            Text("РЕКОМЕНДАЦИИ И ПРОДОЛЖЕНИЕ ПРОСМОТРА", color = Color(0xFFAAA8B1),
+            Text(selectedSection.uppercase(), color = Color(0xFFAAA8B1),
                 fontSize = 10.sp, letterSpacing = 1.sp)
             Spacer(Modifier.weight(1f))
             if (c.previewLoading) CircularProgressIndicator(Modifier.size(15.dp), color = pink, strokeWidth = 1.5.dp)
@@ -213,9 +213,9 @@ private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color) {
                     Icon(Icons.Filled.Settings, contentDescription = "Настроить предложения Reelo", tint = Color(0xFFAAA8B1))
                 }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                    DropdownMenuItem(text = { Text("Все предложения") }, onClick = { selectedSection = "Все предложения"; menuExpanded = false })
+                    DropdownMenuItem(text = { Text("Все предложения") }, onClick = { selectedSection = "Все предложения"; c.onPreviewFocused(c.previewItems.firstOrNull()); menuExpanded = false })
                     sections.forEach { section ->
-                        DropdownMenuItem(text = { Text(section) }, onClick = { selectedSection = section; menuExpanded = false })
+                        DropdownMenuItem(text = { Text(section) }, onClick = { selectedSection = section; c.onPreviewFocused(c.previewItems.firstOrNull { it.section == section }); menuExpanded = false })
                     }
                 }
             }
