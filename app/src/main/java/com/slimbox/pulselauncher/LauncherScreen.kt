@@ -130,6 +130,9 @@ fun LauncherScreen(homeTick: Int) {
     val navHomeFocus = remember { FocusRequester() }
     val navAppsFocus = remember { FocusRequester() }
     val navSettingsFocus = remember { FocusRequester() }
+    // Фокус восстанавливается только после системного возврата/внутренней кнопки,
+    // но не после перехода по самой верхней панели.
+    var restoreContentFocus by remember { mutableStateOf(false) }
 
     var allApps by remember { mutableStateOf<List<InstalledApp>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
@@ -321,6 +324,7 @@ fun LauncherScreen(homeTick: Int) {
     LaunchedEffect(homeTick) {
         if (homeTick > 0) {
             val wasAlreadyHome = activeScreen == Screen.HOME
+            restoreContentFocus = true
             activeScreen = Screen.HOME
             settingsOpen = false
             menuTargetApp = null
@@ -387,19 +391,29 @@ fun LauncherScreen(homeTick: Int) {
         // Не сбрасываем focusedApp: при возврате на HOME фокус и превью
         // должны вернуться к последнему выбранному избранному приложению.
     }
-    // Восстанавливаем фокус только в активном разделе.
-    // У HOME и ALL_APPS разные FocusRequester: AnimatedContent временно держит
-    // исходный и целевой экран одновременно, поэтому общий requester неоднозначен.
-    LaunchedEffect(activeScreen, isLoading, pinnedApps.isEmpty(), allApps.isEmpty(), resumed, settings.shell) {
-        if (!resumed) return@LaunchedEffect
-        delay(500) // ждём завершения перехода AnimatedContent
-        try {
-            when (activeScreen) {
-                Screen.HOME -> contentFocus.requestFocus()
-                Screen.ALL_APPS -> if (allApps.isNotEmpty()) allAppsFocus.requestFocus()
-                Screen.SETTINGS, Screen.ZEN -> Unit
-            }
-        } catch (_: Exception) { }
+    // Первичный фокус ставится один раз. Позже верхняя панель не должна
+    // терять его из-за повторных загрузок приложений или рекомендаций.
+    LaunchedEffect(Unit) {
+        delay(250)
+        try { contentFocus.requestFocus() } catch (_: Exception) { }
+    }
+
+    // Возвращаем фокус в контент только после Back/HOME или кнопки внутри экрана.
+    // Обычные переходы по NavBar сохраняют фокус на выбранной кнопке панели.
+    LaunchedEffect(activeScreen, resumed, restoreContentFocus) {
+        if (!resumed || !restoreContentFocus) return@LaunchedEffect
+        val destination = activeScreen
+        delay(320)
+        if (activeScreen == destination && restoreContentFocus) {
+            try {
+                when (destination) {
+                    Screen.HOME -> contentFocus.requestFocus()
+                    Screen.ALL_APPS -> if (allApps.isNotEmpty()) allAppsFocus.requestFocus()
+                    Screen.SETTINGS, Screen.ZEN -> Unit
+                }
+            } catch (_: Exception) { }
+            restoreContentFocus = false
+        }
     }
 
     // Для каждого выбранного приложения сохраняется собственный режим превью.
@@ -629,7 +643,10 @@ fun LauncherScreen(homeTick: Int) {
             previewSettingsTarget != null -> previewSettingsTarget = null
             menuTargetApp != null -> menuTargetApp = null
             settingsOpen -> settingsOpen = false
-            activeScreen != Screen.HOME -> activeScreen = Screen.HOME
+            activeScreen != Screen.HOME -> {
+                restoreContentFocus = true
+                activeScreen = Screen.HOME
+            }
             else -> {
                 // Back на корневом экране лаунчера не должен закрывать Activity.
                 lastInteraction[0] = System.currentTimeMillis()
@@ -900,7 +917,7 @@ fun LauncherScreen(homeTick: Int) {
                                         }
                                     },
                                     onMenu = { menuFromHome = true; menuTargetApp = it },
-                                    openApps = { activeScreen = Screen.ALL_APPS },
+                                    openApps = { restoreContentFocus = true; activeScreen = Screen.ALL_APPS },
                                     statusRow = statusRow,
                                     timeStr = timeStr,
                                     dateStr = dateStr,
