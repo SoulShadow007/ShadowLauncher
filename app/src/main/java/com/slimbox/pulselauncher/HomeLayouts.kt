@@ -61,6 +61,7 @@ class HomeCtx(
     val focused: InstalledApp?,
     val contentFocus: FocusRequester,
     val previewFocusRequester: FocusRequester,
+    val navHomeFocus: FocusRequester,
     val isLoading: Boolean,
     val recents: List<InstalledApp>,
     val previewItems: List<AppPreviewItem>,
@@ -112,8 +113,8 @@ private fun Tile(c: HomeCtx, app: InstalledApp, index: Int) {
     val hasRecentRow = c.skin.home == HomeLayout.ROW && c.st.showRecent && c.recents.isNotEmpty()
     val isTopGridRow = c.skin.home != HomeLayout.GRID2 || index % 2 == 0
     Box(Modifier.focusProperties {
-        if (c.previewItems.isNotEmpty() && !hasRecentRow && isTopGridRow) {
-            up = c.previewFocusRequester
+        if (!hasRecentRow && isTopGridRow) {
+            up = if (c.previewItems.isNotEmpty()) c.previewFocusRequester else c.navHomeFocus
         }
     }) {
     AppTile(
@@ -449,8 +450,9 @@ private fun PreviewShelf(c: HomeCtx) {
                             // Сохраняем возврат на последнюю выбранную карточку превью.
                             .then(if (item == c.selectedPreview || (c.selectedPreview == null && index == 0)) Modifier.focusRequester(c.previewFocusRequester) else Modifier)
                             .focusProperties {
-                                // Если между превью и избранным есть ряд недавних,
-                                // оставляем DPAD-навигацию Compose: DOWN должен попасть в него.
+                                up = c.navHomeFocus
+                                // При наличии ряда недавних DOWN оставляем Compose,
+                                // чтобы пульт сначала попадал в него, а не перескакивал через него.
                                 if (!(c.skin.home == HomeLayout.ROW && c.st.showRecent && c.recents.isNotEmpty())) {
                                     down = c.contentFocus
                                 }
