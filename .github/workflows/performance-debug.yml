@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - performance-baseline
+      - reelo-cinema-native
   pull_request:
     branches:
       - performance-baseline
