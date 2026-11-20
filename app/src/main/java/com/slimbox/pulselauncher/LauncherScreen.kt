@@ -316,19 +316,27 @@ fun LauncherScreen(homeTick: Int) {
     // ---------------- эффекты
     LaunchedEffect(homeTick) {
         if (homeTick > 0) {
+            val wasAlreadyHome = activeScreen == Screen.HOME
             activeScreen = Screen.HOME
+            settingsOpen = false
             menuTargetApp = null
+            previewSettingsTarget = null
             showWeather = false
             showCityPicker = false
             showNameDialog = false
             showHomeHint = false
             showPicker = false
+            showTokenDialog = false
+            updateJob?.cancel()
+            updateUi = UpdateUi.Hidden
 
-            // Повторный вызов HOME (на некоторых ТВ — кнопка Back)
-            // должен не только обновить композицию, но и вернуть рабочий фокус.
-            previewRefreshTick++
-            delay(120)
-            try { contentFocus.requestFocus() } catch (_: Exception) { }
+            // Повторный HOME не перезапрашивает рекомендации и постеры.
+            // Если мы уже на главной, достаточно вернуть фокус; при переходе
+            // с другого экрана его восстановит отдельный эффект activeScreen.
+            if (wasAlreadyHome) {
+                delay(80)
+                try { contentFocus.requestFocus() } catch (_: Exception) { }
+            }
         }
     }
 
@@ -420,18 +428,21 @@ fun LauncherScreen(homeTick: Int) {
         try {
             val items = loadAppPreviews(context, homePreviewApp.packageName, previewMode)
             previewItems = items
+            previewMessage = if (items.isEmpty()) "Это приложение не публикует карточки для главного экрана" else ""
+            // Не держим полку рекомендаций в состоянии загрузки, пока ищутся постеры.
+            previewLoading = false
             if (settings.shell == Shell.REELO_CINEMA && items.isNotEmpty()) {
                 val posters = resolveCinemetaPosters(items, prefs)
                 if (posters.isNotEmpty()) {
-                    previewItems = items.map { item ->
+                    val enrichedItems = items.map { item ->
                         posters[item.title]?.let { item.copy(posterUri = it) } ?: item
                     }
+                    previewItems = enrichedItems
                     selectedPreview?.let { selected ->
-                        selectedPreview = previewItems.firstOrNull { it.title == selected.title }
+                        selectedPreview = enrichedItems.firstOrNull { it.title == selected.title }
                     }
                 }
             }
-            previewMessage = if (items.isEmpty()) "Это приложение не публикует карточки для главного экрана" else ""
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -589,10 +600,27 @@ fun LauncherScreen(homeTick: Int) {
         }
     }
 
-    BackHandler(enabled = settingsOpen || activeScreen != Screen.HOME) {
+    BackHandler(enabled = true) {
         when {
+            showHomeHint -> showHomeHint = false
+            showTokenDialog -> showTokenDialog = false
+            updateUi !is UpdateUi.Hidden -> {
+                updateJob?.cancel()
+                updateUi = UpdateUi.Hidden
+            }
+            showNameDialog -> showNameDialog = false
+            showPicker -> showPicker = false
+            showCityPicker -> showCityPicker = false
+            showWeather -> showWeather = false
+            previewSettingsTarget != null -> previewSettingsTarget = null
+            menuTargetApp != null -> menuTargetApp = null
             settingsOpen -> settingsOpen = false
             activeScreen != Screen.HOME -> activeScreen = Screen.HOME
+            else -> {
+                // Back на корневом экране лаунчера не должен закрывать Activity.
+                lastInteraction[0] = System.currentTimeMillis()
+                try { contentFocus.requestFocus() } catch (_: Exception) { }
+            }
         }
     }
 
@@ -1099,7 +1127,7 @@ fun LauncherScreen(homeTick: Int) {
                 InfoDialog(
                     title = "Сделать лаунчер главным",
                     text = "На этой прошивке нет системного выбора домашнего приложения. " +
-                        "Подключите приставку по ADB и выполните команду:\n\n$ADB_SET_HOME\n\n" +
+                        "Подключите приставку по ADB и выполните команду:\n\n${adbSetHomeCommand(context)}\n\n" +
                         "Либо нажмите кнопку Home: если система предложит выбрать лаунчер, выберите этот и «Всегда».",
                     accent = accent,
                     onDismiss = { showHomeHint = false }
