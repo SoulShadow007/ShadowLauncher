@@ -183,7 +183,7 @@ fun ReeloCinemaHome(c: HomeCtx) {
                         maxLines = 3, overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(24.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         ReeloLaunchButton(
                             label = if (heroItem != null) "СМОТРЕТЬ  ›"
                                 else if (c.reeloNativeInstalled) "ОТКРЫТЬ REELO  ›"
