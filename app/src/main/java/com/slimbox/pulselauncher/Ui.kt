@@ -18,6 +18,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.hoverable
@@ -842,7 +843,7 @@ fun AppTile(
     }
     // Плавный ease вместо пружины: без «подпрыгивания»
     val scale by animateFloatAsState(
-        targetValue = if (isActive) (if (st.focusScale == FocusScale.NONE) 1f else st.focusScale.value * boost) else 1f,
+        targetValue = if (isActive && bringIntoViewOnFocus) (if (st.focusScale == FocusScale.NONE) 1f else st.focusScale.value * boost) else 1f,
         animationSpec = tween(380, easing = FastOutSlowInEasing),
         label = "TileScale"
     )
@@ -1818,15 +1819,16 @@ fun SettingsScreen(
     onOpenAndroidSettings: () -> Unit,
     onEditName: () -> Unit,
     onReset: () -> Unit,
+    onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var cat by remember { mutableStateOf(SettingsCategory.THEME) }
     var confirmReset by remember { mutableStateOf(false) }
 
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.48f)))
         Row(
-            modifier = Modifier.width(820.dp).fillMaxHeight().padding(12.dp)
+            modifier = Modifier.width(900.dp).fillMaxHeight(0.88f).padding(12.dp)
                 .clip(RoundedCornerShape(24.dp))
                 .background(LocalSkin.current.surface.copy(alpha = 0.98f))
                 .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(24.dp))
@@ -1854,14 +1856,23 @@ fun SettingsScreen(
             modifier = Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 4.dp, horizontal = 4.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                cat.title.uppercase(),
-                color = accent,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.8.sp,
-                modifier = Modifier.padding(start = 6.dp, bottom = 2.dp)
-            )
+            Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    cat.title.uppercase(),
+                    color = accent,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.8.sp
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "ЗАКРЫТЬ  ✕",
+                    color = LocalSkin.current.dim,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onDismiss).padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+            }
             when (cat) {
                 SettingsCategory.THEME -> {
                     InfoLine("Оболочка меняет весь вид: цвета, шрифты, формы плиток, рамки и навигацию")
