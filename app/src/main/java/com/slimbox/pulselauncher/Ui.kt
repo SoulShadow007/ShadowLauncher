@@ -1260,10 +1260,6 @@ fun MiniTile(
         Box(
             modifier = Modifier
                 .size(64.dp)
-                .focusProperties {
-                    up = if (hasPreview) previewFocusRequester else navHomeFocus
-                    down = contentFocus
-                }
                 .skinSurface(skin, isActive, tileAccent, cornerDp = minOf(skin.corner, 14))
                 .hoverable(interactionSource)
                 .combinedClickable(interactionSource = interactionSource, indication = null, onClick = onClick),
