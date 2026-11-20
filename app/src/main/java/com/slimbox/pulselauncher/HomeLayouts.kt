@@ -268,14 +268,6 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
     )
     Spacer(Modifier.weight(topSpacerWeight))
 
-    // При входе на главную и возврате из приложения явно восстанавливаем фокус
-    // на первой плитке избранного — иначе некоторые TV-прошивки оставляют ряд без фокуса.
-    LaunchedEffect(c.apps, c.isLoading) {
-        if (!c.isLoading && c.apps.isNotEmpty()) {
-            try { c.contentFocus.requestFocus() } catch (_: Exception) { }
-        }
-    }
-
     // В остальных оболочках оставляем компактную полку без растянутого баннера-постера.
     PreviewShelf(c)
 
