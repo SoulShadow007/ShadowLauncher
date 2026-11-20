@@ -318,7 +318,7 @@ private fun CustomBackground(sources: List<String>, intervalMs: Long, targetW: I
 @Composable
 internal fun SkinBackdrop(skin: Skin, animated: Boolean, speed: Float) {
     val dynamic = animated && when (skin.shell) {
-        Shell.DECO, Shell.CINEMA, Shell.OCEAN, Shell.PLAYSTATION, Shell.XBOX, Shell.TVOS -> true
+        Shell.DECO, Shell.CINEMA, Shell.OCEAN, Shell.PLAYSTATION, Shell.TVOS -> true
         else -> false
     }
     val t: State<Float> = if (dynamic) {
@@ -346,20 +346,6 @@ internal fun SkinBackdrop(skin: Skin, animated: Boolean, speed: Float) {
             Shell.GRAPHITE -> {
                 // чуть светлее сверху: «свет из окна», без цветных пятен
                 drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.04f), Color.Transparent), endY = h * 0.55f))
-            }
-            Shell.PAPER -> {
-                // типографская точечная сетка
-                val gap = 26.dp.toPx()
-                val r = 1.1.dp.toPx()
-                var yy = gap
-                while (yy < h) {
-                    var xx = gap
-                    while (xx < w) {
-                        drawCircle(skin.ink.copy(alpha = 0.11f), radius = r, center = Offset(xx, yy))
-                        xx += gap
-                    }
-                    yy += gap
-                }
             }
             Shell.DECO -> {
                 // веер лучей медленно «проворачивается», дуги мерцают
@@ -470,17 +456,6 @@ internal fun SkinBackdrop(skin: Skin, animated: Boolean, speed: Float) {
                     )
                 }
             }
-            Shell.XBOX -> {
-                // диагональный световой клин «дышит»
-                val pulse = 0.05f + 0.03f * sin(tv * TWO_PI * 3f)
-                val wedge = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(0f, 0f)
-                    lineTo(w * 0.55f, 0f)
-                    lineTo(0f, h * 0.9f)
-                    close()
-                }
-                drawPath(wedge, skin.accent.copy(alpha = pulse))
-            }
             Shell.TVOS -> {
                 val cx = w * (0.5f + 0.25f * sin(tv * TWO_PI * 2f))
                 drawCircle(
@@ -489,7 +464,6 @@ internal fun SkinBackdrop(skin: Skin, animated: Boolean, speed: Float) {
                     center = Offset(cx, 0f)
                 )
             }
-            Shell.METRO -> { /* чистый чёрный: плитки — единственный цвет */ }
         }
     }
 }
@@ -1023,28 +997,22 @@ fun AppTile(
             // а не один и тот же градиент с перекрашенным акцентом.
             val shellTileBase = when (skin.shell) {
                 Shell.GRAPHITE -> skin.surface
-                Shell.PAPER -> Color(0xFFFFF8E9)
                 Shell.DECO -> Color(0xFF17130D)
                 Shell.CINEMA -> Color(0xFF2B0913)
                 Shell.REELO_CINEMA -> Color(0xFF171925)
                 Shell.OCEAN -> Color(0xFF07334A)
                 Shell.PLAYSTATION -> Color(0xFF101B3A)
-                Shell.XBOX -> Color(0xFF101A0D)
                 Shell.TVOS -> Color(0xFF252B3B)
-                Shell.METRO -> if (skin.colorTiles) app.dominantColor else Color(0xFF202020)
             }
             Box(Modifier.fillMaxSize().background(shellTileBase))
             val shellWash = when (skin.shell) {
                 Shell.GRAPHITE -> Brush.linearGradient(listOf(app.dominantColor.copy(alpha = 0.17f), Color.Transparent, Color.Black.copy(alpha = 0.12f)))
-                Shell.PAPER -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.65f), Color(0xFFF1E5CE)))
                 Shell.DECO -> Brush.linearGradient(listOf(Color(0x44D7B56D), Color.Transparent, Color(0x332F2415)))
                 Shell.CINEMA -> Brush.verticalGradient(listOf(Color(0x44FF5B70), Color.Transparent, Color(0x66070008)))
                 Shell.REELO_CINEMA -> Brush.verticalGradient(listOf(Color(0x44A78BFA), Color.Transparent, Color(0x44060810)))
                 Shell.OCEAN -> Brush.linearGradient(listOf(Color(0x445FE3D3), Color.Transparent, Color(0x66001525)))
                 Shell.PLAYSTATION -> Brush.radialGradient(listOf(Color(0x553A9BFF), Color.Transparent), radius = 520f)
-                Shell.XBOX -> Brush.linearGradient(listOf(Color(0x445DC21E), Color.Transparent, Color(0x66000000)))
                 Shell.TVOS -> Brush.verticalGradient(listOf(Color(0x55AAB8FF), Color.Transparent, Color(0x66060914)))
-                Shell.METRO -> Brush.linearGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.12f)))
             }
             if (!showBanner && kind != TileKind.POSTER) {
                 Box(Modifier.fillMaxSize().background(shellWash))
@@ -1068,35 +1036,30 @@ fun AppTile(
                 }
                 if (!skin.colorTiles && kind != TileKind.CIRCLE) {
                     val plateShape = when (skin.shell) {
-                        Shell.PAPER -> skin.shape(6)
                         Shell.DECO -> skin.shape(12)
                         Shell.CINEMA -> RoundedCornerShape(4.dp)
                         Shell.REELO_CINEMA -> RoundedCornerShape(16.dp)
                         Shell.OCEAN -> RoundedCornerShape(28.dp)
                         Shell.PLAYSTATION -> RoundedCornerShape(50)
-                        Shell.XBOX, Shell.METRO -> RoundedCornerShape(0.dp)
                         Shell.TVOS -> RoundedCornerShape(24.dp)
                         Shell.GRAPHITE -> RoundedCornerShape(18.dp)
                     }
                     val plateFill = when (skin.shell) {
-                        Shell.PAPER -> Color(0xFFFFFDF6)
                         Shell.DECO -> Color(0xFF241D12)
                         Shell.CINEMA -> Color(0xFF3B111D)
                         Shell.REELO_CINEMA -> Color(0xFF202334)
                         Shell.OCEAN -> Color(0xFF0D4961)
                         Shell.PLAYSTATION -> Color(0xFF182B56)
-                        Shell.XBOX -> Color(0xFF1B3212)
                         Shell.TVOS -> Color(0xFF343B50)
-                        Shell.METRO -> Color.Transparent
                         Shell.GRAPHITE -> Color.White.copy(alpha = 0.055f)
                     }
-                    val plateLine = if (skin.shell == Shell.PAPER) Color(0xFFB8A98D) else skin.line
+                    val plateLine = skin.line
                     Box(
                         modifier = Modifier
                             .size(iconSize * 1.42f)
                             .clip(plateShape)
                             .background(plateFill)
-                            .border(1.dp, plateLine.copy(alpha = if (skin.shell == Shell.PAPER) 0.8f else 0.65f), plateShape),
+                            .border(1.dp, plateLine.copy(alpha = 0.65f), plateShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Image(
