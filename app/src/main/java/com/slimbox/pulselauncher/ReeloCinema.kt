@@ -356,7 +356,7 @@ private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color) {
                         ) {
                             if (!item.posterUri.isNullOrBlank()) {
                                 AsyncImage(
-                                    model = remember(item.posterUri) { ImageRequest.Builder(context).data(item.posterUri).size(Size.ORIGINAL).crossfade(false).build() }, contentDescription = item.title,
+                                    model = remember(item.posterUri) { ImageRequest.Builder(context).data(item.posterUri).size(Size(640, 360)).crossfade(false).build() }, contentDescription = item.title,
                                     contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()
                                 )
                             } else {
