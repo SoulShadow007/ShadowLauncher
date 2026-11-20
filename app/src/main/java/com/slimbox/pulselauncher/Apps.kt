@@ -97,16 +97,13 @@ enum class SlideInterval(val label: String, val seconds: Int) {
 // ============================================================ оболочки (скины)
 
 enum class Shell(val label: String, val blurb: String) {
-    GRAPHITE("Графит", "Строгий минимализм"),
-    PAPER("Бумага", "Светлая, типографская"),
-    DECO("Арт-деко", "Латунь на чёрном"),
-    CINEMA("Кинозал", "Бархат, золото и бегущие огни"),
-    REELO_CINEMA("Reelo Cinema", "Современный онлайн-кинотеатр"),
-    OCEAN("Глубина", "Подводный свет и пузырьки"),
-    PLAYSTATION("Стиль PlayStation", "Синий, кольцо выбора, волны"),
-    XBOX("Стиль Xbox", "Сетка в два ряда, зелёный"),
-    TVOS("Стиль Apple TV", "Крупные постеры, мягкие тени"),
-    METRO("Метро", "Цветные плоские плитки")
+    GRAPHITE("Графит", "Архитектурный минимализм"),
+    DECO("Арт-деко", "Геометрия и тёплая латунь"),
+    CINEMA("Кинозал", "Бархатная премьера"),
+    REELO_CINEMA("Reelo Cinema", "Персональный онлайн-кинотеатр"),
+    OCEAN("Глубина", "Объёмный подводный мир"),
+    PLAYSTATION("Стиль PlayStation", "Игровая медиа-витрина"),
+    TVOS("Стиль Apple TV", "Постеры и кинематографичные слои")
 }
 
 enum class TileKind { WIDE, SQUARE, POSTER, CIRCLE }
@@ -172,41 +169,31 @@ data class Skin(
 fun skinFor(shell: Shell): Skin = when (shell) {
     Shell.GRAPHITE -> Skin(
         shell = shell, isLight = false,
-        bg = Color(0xFF0E0E10), surface = Color(0xFF18181B), text = Color(0xFFF1EFEA),
-        line = Color(0x2EFFFFFF), accent = Color(0xFFFF5B2E), ink = Color(0xFF000000),
+        bg = Color(0xFF090B10), surface = Color(0xFF171B24), text = Color(0xFFF4F6FA),
+        line = Color(0x35FFFFFF), accent = Color(0xFFFF765E), ink = Color(0xFF000000),
         heading = FontFamily.SansSerif, body = FontFamily.SansSerif,
         clockSize = 64, clockWeight = FontWeight.Light, headingWeight = FontWeight.Medium,
         upperLabels = true, upperHeading = false, prompt = false, tracking = 1.6f,
-        shapeKind = ShapeKind.ROUND, corner = 6, focus = FocusStyle.UNDERLINE, nav = NavStyle.UNDERLINE, shadowDp = 0
-    )
-    Shell.PAPER -> Skin(
-        shell = shell, isLight = true,
-        bg = Color(0xFFF1EBDC), surface = Color(0xFFFFFBEF), text = Color(0xFF1A1A1A),
-        line = Color(0xFF1A1A1A), accent = Color(0xFFE2452B), ink = Color(0xFF1A1A1A),
-        heading = FontFamily.Serif, body = FontFamily.SansSerif,
-        clockSize = 58, clockWeight = FontWeight.Bold, headingWeight = FontWeight.Bold,
-        upperLabels = false, upperHeading = false, prompt = false, tracking = 0f,
-        shapeKind = ShapeKind.ROUND, corner = 4, focus = FocusStyle.HARD_SHADOW, nav = NavStyle.BLOCK, shadowDp = 4,
-        tileKind = TileKind.SQUARE, labelMode = LabelMode.BELOW
+        shapeKind = ShapeKind.ROUND, corner = 14, focus = FocusStyle.GLOW, nav = NavStyle.GLASS, shadowDp = 2
     )
     Shell.DECO -> Skin(
         shell = shell, isLight = false,
-        bg = Color(0xFF0B0A09), surface = Color(0xFF15120E), text = Color(0xFFEDE3CC),
-        line = Color(0x66C9A24B), accent = Color(0xFFC9A24B), ink = Color(0xFF000000),
+        bg = Color(0xFF090807), surface = Color(0xFF19140F), text = Color(0xFFF5E8D1),
+        line = Color(0x88D6AD62), accent = Color(0xFFE5B95F), ink = Color(0xFF000000),
         heading = FontFamily.Serif, body = FontFamily.Serif,
         clockSize = 60, clockWeight = FontWeight.Light, headingWeight = FontWeight.Normal,
         upperLabels = true, upperHeading = true, prompt = false, tracking = 3f,
-        shapeKind = ShapeKind.CUT, corner = 12, focus = FocusStyle.FRAME, nav = NavStyle.SPACED, shadowDp = 0,
+        shapeKind = ShapeKind.CUT, corner = 16, focus = FocusStyle.FRAME_THICK, nav = NavStyle.TICKET, shadowDp = 1,
         tileKind = TileKind.SQUARE, labelMode = LabelMode.BELOW
     )
     Shell.CINEMA -> Skin(
         shell = shell, isLight = false,
-        bg = Color(0xFF14040A), surface = Color(0xFF2A0C14), text = Color(0xFFF6E7CF),
-        line = Color(0x66E0B35A), accent = Color(0xFFFFC857), ink = Color(0xFF000000),
+        bg = Color(0xFF10050B), surface = Color(0xFF28101A), text = Color(0xFFFFF0DC),
+        line = Color(0x77F0C16B), accent = Color(0xFFFFD078), ink = Color(0xFF000000),
         heading = FontFamily.Serif, body = FontFamily.Serif,
         clockSize = 60, clockWeight = FontWeight.Bold, headingWeight = FontWeight.Bold,
         upperLabels = true, upperHeading = false, prompt = false, tracking = 2f,
-        shapeKind = ShapeKind.ROUND, corner = 4, focus = FocusStyle.MARQUEE, nav = NavStyle.TICKET, shadowDp = 0,
+        shapeKind = ShapeKind.ROUND, corner = 18, focus = FocusStyle.GLOW, nav = NavStyle.TICKET, shadowDp = 2,
         tileKind = TileKind.WIDE, labelMode = LabelMode.BELOW,
         bgTop = Color(0xFF3A0A14), bgBottom = Color(0xFF0A0206)
     )
@@ -223,57 +210,36 @@ fun skinFor(shell: Shell): Skin = when (shell) {
     )
     Shell.OCEAN -> Skin(
         shell = shell, isLight = false,
-        bg = Color(0xFF031C2C), surface = Color(0xFF0C3A52), text = Color(0xFFE6F6FF),
-        line = Color(0x40BFEAFF), accent = Color(0xFF5FE3D3), ink = Color(0xFF000000),
+        bg = Color(0xFF031522), surface = Color(0xFF0B3044), text = Color(0xFFE9FAFF),
+        line = Color(0x55A8F1FF), accent = Color(0xFF54E7D0), ink = Color(0xFF000000),
         heading = FontFamily.SansSerif, body = FontFamily.SansSerif,
         clockSize = 62, clockWeight = FontWeight.Light, headingWeight = FontWeight.Normal,
         upperLabels = false, upperHeading = false, prompt = false, tracking = 0f,
-        shapeKind = ShapeKind.ROUND, corner = 28, focus = FocusStyle.GLOW, nav = NavStyle.GLASS, shadowDp = 0,
+        shapeKind = ShapeKind.ROUND, corner = 22, focus = FocusStyle.GLOW, nav = NavStyle.GLASS, shadowDp = 3,
         tileKind = TileKind.CIRCLE, labelMode = LabelMode.BELOW,
         bgTop = Color(0xFF0B5C7A), bgBottom = Color(0xFF021520)
     )
     Shell.PLAYSTATION -> Skin(
         shell = shell, isLight = false,
-        bg = Color(0xFF050B1F), surface = Color(0xFF14213F), text = Color(0xFFF5F8FF),
-        line = Color(0x33FFFFFF), accent = Color(0xFF3A9BFF), ink = Color(0xFF000000),
+        bg = Color(0xFF070A19), surface = Color(0xFF111A35), text = Color(0xFFF4F7FF),
+        line = Color(0x44A8C7FF), accent = Color(0xFF68A8FF), ink = Color(0xFF000000),
         heading = FontFamily.SansSerif, body = FontFamily.SansSerif,
         clockSize = 40, clockWeight = FontWeight.Light, headingWeight = FontWeight.Light,
         upperLabels = false, upperHeading = false, prompt = false, tracking = 0f,
-        shapeKind = ShapeKind.ROUND, corner = 16, focus = FocusStyle.RING, nav = NavStyle.UNDERLINE, shadowDp = 0,
+        shapeKind = ShapeKind.ROUND, corner = 20, focus = FocusStyle.RING, nav = NavStyle.GLASS, shadowDp = 2,
         tileKind = TileKind.WIDE, labelMode = LabelMode.FOCUSED_ONLY,
                 bgTop = Color(0xFF0B2A78), bgBottom = Color(0xFF020512)
     )
-    Shell.XBOX -> Skin(
-        shell = shell, isLight = false,
-        bg = Color(0xFF080808), surface = Color(0xFF1B1B1B), text = Color(0xFFF2F2F2),
-        line = Color(0x33FFFFFF), accent = Color(0xFF5DC21E), ink = Color(0xFF000000),
-        heading = FontFamily.SansSerif, body = FontFamily.SansSerif,
-        clockSize = 44, clockWeight = FontWeight.Normal, headingWeight = FontWeight.SemiBold,
-        upperLabels = false, upperHeading = false, prompt = false, tracking = 0f,
-        shapeKind = ShapeKind.SQUARE, corner = 0, focus = FocusStyle.FRAME_THICK, nav = NavStyle.UNDERLINE, shadowDp = 0,
-        tileKind = TileKind.WIDE, labelMode = LabelMode.INSIDE, home = HomeLayout.GRID2,
-        bgTop = Color(0xFF123B17), bgBottom = Color(0xFF040404)
-    )
     Shell.TVOS -> Skin(
         shell = shell, isLight = false,
-        bg = Color(0xFF14161F), surface = Color(0xFF262A38), text = Color(0xFFFFFFFF),
-        line = Color(0x26FFFFFF), accent = Color(0xFFFFFFFF), ink = Color(0xFF000000),
+        bg = Color(0xFF10131D), surface = Color(0xFF222A3A), text = Color(0xFFFFFFFF),
+        line = Color(0x30FFFFFF), accent = Color(0xFFFFFFFF), ink = Color(0xFF000000),
         heading = FontFamily.SansSerif, body = FontFamily.SansSerif,
         clockSize = 40, clockWeight = FontWeight.Medium, headingWeight = FontWeight.Medium,
         upperLabels = false, upperHeading = false, prompt = false, tracking = 0f,
-        shapeKind = ShapeKind.ROUND, corner = 20, focus = FocusStyle.SHADOW_LIFT, nav = NavStyle.GLASS, shadowDp = 0,
+        shapeKind = ShapeKind.ROUND, corner = 24, focus = FocusStyle.SHADOW_LIFT, nav = NavStyle.GLASS, shadowDp = 4,
         tileKind = TileKind.POSTER, labelMode = LabelMode.BELOW,
                 bgTop = Color(0xFF3A3F5C), bgBottom = Color(0xFF0C0E16)
-    )
-    Shell.METRO -> Skin(
-        shell = shell, isLight = false,
-        bg = Color(0xFF000000), surface = Color(0xFF1F1F1F), text = Color(0xFFFFFFFF),
-        line = Color(0x44FFFFFF), accent = Color(0xFFFFFFFF), ink = Color(0xFF000000),
-        heading = FontFamily.SansSerif, body = FontFamily.SansSerif,
-        clockSize = 56, clockWeight = FontWeight.Light, headingWeight = FontWeight.Light,
-        upperLabels = false, upperHeading = false, prompt = false, tracking = 0f,
-        shapeKind = ShapeKind.SQUARE, corner = 0, focus = FocusStyle.FRAME_THICK, nav = NavStyle.UNDERLINE, shadowDp = 0,
-        tileKind = TileKind.WIDE, labelMode = LabelMode.INSIDE, home = HomeLayout.GRID2, colorTiles = true
     )
 }
 
