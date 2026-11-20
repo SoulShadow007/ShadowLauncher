@@ -824,7 +824,8 @@ fun AppTile(
     focusRequester: FocusRequester? = null,
     onFocused: () -> Unit,
     onClick: () -> Unit,
-    onLongClick: () -> Unit
+    onLongClick: () -> Unit,
+    bringIntoViewOnFocus: Boolean = true
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
@@ -911,10 +912,10 @@ fun AppTile(
     LaunchedEffect(isFocused) {
         if (isFocused) {
             onFocused()
-            if (tileBox.width > 0) {
+            if (bringIntoViewOnFocus && tileBox.width > 0) {
                 try {
-                    // Запрашиваем только горизонтальную область: отрицательный Y-margin
-                    // заставлял родительскую колонку компенсировать фокус и визуально дёргал весь ряд.
+                    // На горизонтальной полке оставляем дополнительный запас для масштаба и тени.
+                    // LazyVerticalGrid самостоятельно прокручивает сфокусированную ячейку.
                     bringRequester.bringIntoView(
                         Rect(-marginPx, 0f, tileBox.width + marginPx, tileBox.height.toFloat())
                     )
@@ -927,8 +928,12 @@ fun AppTile(
         modifier = Modifier
             .wrapContentWidth(Alignment.CenterHorizontally)
             .width(w)
-            .bringIntoViewRequester(bringRequester)
-            .onSizeChanged { tileBox = it }
+            .then(
+                if (bringIntoViewOnFocus) Modifier
+                    .bringIntoViewRequester(bringRequester)
+                    .onSizeChanged { tileBox = it }
+                else Modifier
+            )
             // всё читается в слое, а не при композиции — без перекомпоновки на каждом кадре
             .graphicsLayer {
                 scaleX = scale
