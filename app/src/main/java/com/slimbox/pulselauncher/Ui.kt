@@ -1,6 +1,7 @@
 package com.slimbox.pulselauncher
 
 import android.net.Uri
+import android.widget.VideoView
 import android.view.KeyEvent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -104,6 +105,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.ImageLoader
@@ -255,10 +257,11 @@ fun ThemeBackground(
     targetW: Int,
     targetH: Int,
     gifLoader: ImageLoader,
+    videoUri: String,
     weather: WeatherData?
 ) {
     Box(Modifier.fillMaxSize()) {
-        val customEmpty = bgMode == BgMode.CUSTOM && bgSources.isEmpty()
+        val customEmpty = bgMode == BgMode.CUSTOM && bgSources.isEmpty() && videoUri.isBlank()
         if (bgMode == BgMode.SKIN || customEmpty) {
             Crossfade(
                 targetState = skin.shell,
@@ -271,12 +274,44 @@ fun ThemeBackground(
             if (bgMode == BgMode.WEATHER) {
                 WeatherBackground(weather, speed, animated)
             } else {
-                CustomBackground(bgSources, slideMs, targetW, targetH, gifLoader)
+                if (videoUri.isNotBlank()) VideoBackground(videoUri) else CustomBackground(bgSources, slideMs, targetW, targetH, gifLoader)
             }
             // вуаль цвета оболочки: текст читается и на картинке, и на светлых оболочках
             Box(Modifier.fillMaxSize().background(skin.bg.copy(alpha = if (skin.isLight) 0.80f else 0.42f)))
         }
         if (dim > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim)))
+    }
+}
+
+// Локальный видеофон: проигрываем без звука и зацикливаем; плеер живёт только пока фон на экране.
+@Composable
+private fun VideoBackground(source: String) {
+    val uri = remember(source) { Uri.parse(source) }
+    var playerView by remember(source) { mutableStateOf<VideoView?>(null) }
+    AndroidView(
+        modifier = Modifier.fillMaxSize(),
+        factory = { context ->
+            VideoView(context).also { view ->
+                playerView = view
+                view.tag = source
+                view.setVideoURI(uri)
+                view.setOnPreparedListener { player ->
+                    player.isLooping = true
+                    player.setVolume(0f, 0f)
+                    player.start()
+                }
+                view.setOnErrorListener { _, _, _ -> true }
+            }
+        },
+        update = { view ->
+            if (view.tag != source) {
+                view.tag = source
+                view.setVideoURI(uri)
+            }
+        }
+    )
+    DisposableEffect(playerView) {
+        onDispose { playerView?.stopPlayback() }
     }
 }
 
@@ -1810,6 +1845,7 @@ fun SettingsScreen(
     updateTokenSet: Boolean,
     firstFocus: FocusRequester,
     onPickBackground: () -> Unit,
+    onPickVideo: () -> Unit,
     onClearBackground: () -> Unit,
     onPickCity: () -> Unit,
     onRefreshWeather: () -> Unit,
@@ -1895,6 +1931,7 @@ fun SettingsScreen(
                         accent,
                         hint = "Одна картинка или целая папка — выбор пультом"
                     ) { onPickBackground() }
+                    SettingRow("Видеофон", if (st.videoUri.isBlank()) "Не выбран" else "Выбран", accent, hint = "Локальное видео на фоне, без звука и по кругу") { onPickVideo() }
                     SettingRow("Смена картинок", st.slideInterval.label, accent, hint = "Если выбрана папка") {
                         st.update { slideInterval = slideInterval.next() }
                     }
