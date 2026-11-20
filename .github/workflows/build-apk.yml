@@ -49,7 +49,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [[ "${GITHUB_REF_NAME}" == "performance-optimization" ]]; then
+          if [[ "${GITHUB_REF_NAME}" == "performance-optimization" || "${GITHUB_REF_NAME}" == "reelo-cinema-native" ]]; then
             ./gradlew assembleRelease --console=plain 2>&1 | tee build.log
           else
             ./gradlew assembleDebug assembleRelease --console=plain 2>&1 | tee build.log
@@ -156,11 +156,12 @@ jobs:
             --title "v${VERSION} · тестовая сборка ${{ github.run_number }}" \
             --notes "$NOTES"
 
-      - name: Upload Ready APK
+      - name: Upload production-signed launcher APK
         uses: actions/upload-artifact@v7
         with:
-          name: SlimBox-Pulse-APK
-          path: app/build/outputs/apk/**/*.apk
+          name: SlimBox-Pulse-Production-Signed
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
 
       - name: Remove temporary signing keystore
         if: always()
