@@ -323,6 +323,12 @@ fun LauncherScreen(homeTick: Int) {
             showNameDialog = false
             showHomeHint = false
             showPicker = false
+
+            // Повторный вызов HOME (на некоторых ТВ — кнопка Back)
+            // должен не только обновить композицию, но и вернуть рабочий фокус.
+            previewRefreshTick++
+            delay(120)
+            try { contentFocus.requestFocus() } catch (_: Exception) { }
         }
     }
 
