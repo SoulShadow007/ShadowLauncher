@@ -49,6 +49,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import coil.size.Size
+import androidx.compose.ui.platform.LocalContext
 
 const val REELO_NATIVE_PACKAGE = "ru.reelo.androidtv.compose"
 
@@ -63,11 +66,17 @@ fun ReeloCinemaHome(c: HomeCtx) {
     val muted = Color(0xFFB8B7C1)
     val accent = Color(0xFFFF3B91)
     val heroItem = c.selectedPreview ?: c.previewItems.firstOrNull()
+    val context = LocalContext.current
+    val heroImageRequest = remember(heroItem?.posterUri) {
+        heroItem?.posterUri?.takeIf { it.isNotBlank() }?.let {
+            ImageRequest.Builder(context).data(it).size(Size.ORIGINAL).crossfade(false).build()
+        }
+    }
 
     Box(Modifier.fillMaxSize().background(bg)) {
         if (heroItem != null && !heroItem.posterUri.isNullOrBlank()) {
             AsyncImage(
-                model = heroItem.posterUri,
+                model = heroImageRequest,
                 contentDescription = heroItem.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
@@ -133,6 +142,13 @@ fun ReeloCinemaHome(c: HomeCtx) {
                         )
                     }
                 }
+                Spacer(Modifier.width(22.dp))
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(c.timeStr, color = white, fontSize = 25.sp, fontWeight = FontWeight.Light)
+                    Text(c.dateStr, color = muted, fontSize = 10.sp, letterSpacing = 1.sp)
+                }
+                Spacer(Modifier.width(18.dp))
+                ReeloSettingsButton(onClick = c.onOpenSettings)
             }
 
             // Главный материал занимает всё свободное пространство над полкой.
@@ -165,13 +181,19 @@ fun ReeloCinemaHome(c: HomeCtx) {
                         maxLines = 3, overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(24.dp))
-                    ReeloLaunchButton(
-                        label = if (heroItem != null) "СМОТРЕТЬ  ›"
-                            else if (c.reeloNativeInstalled) "ОТКРЫТЬ REELO  ›"
-                            else "ОТКРЫТЬ REELO.ONE  ›",
-                        focusRequester = c.contentFocus,
-                        onClick = if (heroItem != null) ({ c.onPreviewClick(heroItem) }) else c.onOpenReelo
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ReeloLaunchButton(
+                            label = if (heroItem != null) "СМОТРЕТЬ  ›"
+                                else if (c.reeloNativeInstalled) "ОТКРЫТЬ REELO  ›"
+                                else "ОТКРЫТЬ REELO.ONE  ›",
+                            focusRequester = c.contentFocus,
+                            onClick = if (heroItem != null) ({ c.onPreviewClick(heroItem) }) else c.onOpenReelo
+                        )
+                        ReeloSecondaryButton(
+                            label = if (c.reeloNativeInstalled) "ОТКРЫТЬ ПРИЛОЖЕНИЕ" else "ОТКРЫТЬ REELO.ONE",
+                            onClick = c.onOpenReelo
+                        )
+                    }
                 }
             }
 
@@ -201,18 +223,49 @@ private fun ReeloLaunchButton(label: String, focusRequester: FocusRequester, onC
     }
 }
 
+@Composable
+private fun ReeloSettingsButton(onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        Modifier.size(44.dp).onFocusChanged { focused = it.isFocused }
+            .clip(RoundedCornerShape(13.dp))
+            .background(if (focused) Color(0xFFFA238B).copy(alpha = 0.30f) else Color.Black.copy(alpha = 0.34f))
+            .border(if (focused) 3.dp else 1.dp, if (focused) Color(0xFFFF65B0) else Color.White.copy(alpha = 0.25f), RoundedCornerShape(13.dp))
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { Text("⚙", color = Color.White, fontSize = 23.sp) }
+}
+
+@Composable
+private fun ReeloSecondaryButton(label: String, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        Modifier.height(62.dp).clip(shape)
+            .background(if (focused) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.34f))
+            .border(if (focused) 3.dp else 1.dp, Color.White.copy(alpha = if (focused) 0.95f else 0.42f), shape)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) { Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp) }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color) {
     var selectedSection by remember { mutableStateOf("Все предложения") }
     var menuExpanded by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     val sections = remember(c.previewItems) { c.previewItems.map { it.section }.filter { it.isNotBlank() }.distinct() }
     val visibleItems = remember(c.previewItems, selectedSection) {
         if (selectedSection == "Все предложения") c.previewItems else c.previewItems.filter { it.section == selectedSection }
     }
-    Column(Modifier.fillMaxWidth().height(178.dp)) {
+    Column(Modifier.fillMaxWidth().height(190.dp)) {
         Row(
-            modifier = Modifier.fillMaxWidth().height(24.dp),
+            modifier = Modifier.fillMaxWidth().height(42.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("ИЗ REELO", color = Color(0xFFF5F4F7), fontSize = 13.sp,
@@ -223,20 +276,17 @@ private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color) {
             Spacer(Modifier.weight(1f))
             if (c.previewLoading) CircularProgressIndicator(Modifier.size(15.dp), color = pink, strokeWidth = 1.5.dp)
             Box {
-                var gearFocused by remember { mutableStateOf(false) }
-                IconButton(
-                    onClick = { menuExpanded = true },
-                    modifier = Modifier.size(42.dp)
-                        .onFocusChanged { gearFocused = it.isFocused }
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (gearFocused) Color(0xFFFA238B).copy(alpha = 0.28f) else Color.White.copy(alpha = 0.06f))
-                        .border(
-                            if (gearFocused) 3.dp else 1.dp,
-                            if (gearFocused) Color(0xFFFF65B0) else Color.White.copy(alpha = 0.22f),
-                            RoundedCornerShape(12.dp)
-                        )
+                val interaction = remember { MutableInteractionSource() }
+                val focused by interaction.collectIsFocusedAsState()
+                Row(
+                    Modifier.clip(RoundedCornerShape(10.dp))
+                        .background(if (focused) Color(0xFFFA238B).copy(alpha = 0.25f) else Color.White.copy(alpha = 0.07f))
+                        .border(1.dp, if (focused) Color(0xFFFF65B0) else Color.White.copy(alpha = 0.20f), RoundedCornerShape(10.dp))
+                        .clickable(interactionSource = interaction, indication = null) { menuExpanded = true }
+                        .padding(horizontal = 13.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("⚙", color = if (gearFocused) Color.White else Color(0xFFFF65B0), fontSize = 22.sp)
+                    Text("РАЗДЕЛЫ  ▾", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
                 }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                     DropdownMenuItem(text = { Text("Все предложения") }, onClick = { selectedSection = "Все предложения"; c.onPreviewFocused(c.previewItems.firstOrNull()); menuExpanded = false })
@@ -306,7 +356,7 @@ private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color) {
                         ) {
                             if (!item.posterUri.isNullOrBlank()) {
                                 AsyncImage(
-                                    model = item.posterUri, contentDescription = item.title,
+                                    model = remember(item.posterUri) { ImageRequest.Builder(context).data(item.posterUri).size(Size.ORIGINAL).crossfade(false).build() }, contentDescription = item.title,
                                     contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()
                                 )
                             } else {
