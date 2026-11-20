@@ -105,13 +105,17 @@ fun ColumnScope.HomeContent(c: HomeCtx) {
 
 @Composable
 private fun Tile(c: HomeCtx, app: InstalledApp, index: Int) {
-    Box(Modifier.then(if (index == 0 && c.previewItems.isNotEmpty()) Modifier.focusProperties { up = c.previewFocusRequester } else Modifier)) {
+    // Возврат из верхней навигации должен вести к последней активной плитке,
+    // а не всегда к первому элементу LazyRow (он может быть уже выгружен).
+    Box(Modifier.focusProperties {
+        if (c.previewItems.isNotEmpty()) up = c.previewFocusRequester
+    }) {
     AppTile(
         app = app,
         st = c.st,
         skin = c.skin,
         tileAccent = resolveAccent(c.st.accent, c.skin, app.dominantColor),
-        focusRequester = if (index == 0) c.contentFocus else null,
+        focusRequester = if (app.packageName == c.focused?.packageName) c.contentFocus else null,
         onFocused = { c.onFocused(app) },
         onClick = { c.onLaunch(app) },
         onLongClick = { c.onMenu(app) }
@@ -436,7 +440,9 @@ private fun PreviewShelf(c: HomeCtx) {
                     Column(
                         modifier = Modifier
                             .width(156.dp)
-                            .then(if (index == 0) Modifier.focusRequester(c.previewFocusRequester).focusProperties { down = c.contentFocus } else Modifier)
+                            // Сохраняем возврат на последнюю выбранную карточку превью.
+                            .then(if (item == c.selectedPreview || (c.selectedPreview == null && index == 0)) Modifier.focusRequester(c.previewFocusRequester) else Modifier)
+                            .focusProperties { down = c.contentFocus }
                             .onFocusChanged { if (it.isFocused) c.onPreviewFocused(item) }
                             .clickable(
                                 interactionSource = interactionSource,
