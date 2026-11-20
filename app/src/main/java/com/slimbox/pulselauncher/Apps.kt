@@ -212,14 +212,14 @@ fun skinFor(shell: Shell): Skin = when (shell) {
     )
     Shell.REELO_CINEMA -> Skin(
         shell = shell, isLight = false,
-        bg = Color(0xFF090A12), surface = Color(0xFF171925), text = Color(0xFFF5F5FA),
-        line = Color(0x35FFFFFF), accent = Color(0xFFFF3D6E), ink = Color(0xFF000000),
+        bg = Color(0xFF08090B), surface = Color(0xFF151517), text = Color(0xFFF5F4F7),
+        line = Color(0x2EFFFFFF), accent = Color(0xFFFA238B), ink = Color(0xFF000000),
         heading = FontFamily.SansSerif, body = FontFamily.SansSerif,
         clockSize = 52, clockWeight = FontWeight.Medium, headingWeight = FontWeight.SemiBold,
         upperLabels = false, upperHeading = false, prompt = false, tracking = 0f,
         shapeKind = ShapeKind.ROUND, corner = 18, focus = FocusStyle.GLOW, nav = NavStyle.GLASS, shadowDp = 0,
         tileKind = TileKind.POSTER, labelMode = LabelMode.BELOW,
-        bgTop = Color(0xFF171426), bgBottom = Color(0xFF07080D)
+        bgTop = Color(0xFF151517), bgBottom = Color(0xFF08090B)
     )
     Shell.OCEAN -> Skin(
         shell = shell, isLight = false,
