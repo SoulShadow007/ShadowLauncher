@@ -1240,7 +1240,17 @@ fun AppTile(
 /** Компактная плитка для ряда «Недавние». */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun MiniTile(app: InstalledApp, skin: Skin, tileAccent: Color, onFocused: () -> Unit, onClick: () -> Unit) {
+fun MiniTile(
+    app: InstalledApp,
+    skin: Skin,
+    tileAccent: Color,
+    onFocused: () -> Unit,
+    onClick: () -> Unit,
+    navHomeFocus: FocusRequester,
+    previewFocusRequester: FocusRequester,
+    contentFocus: FocusRequester,
+    hasPreview: Boolean
+) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
@@ -1250,6 +1260,10 @@ fun MiniTile(app: InstalledApp, skin: Skin, tileAccent: Color, onFocused: () -> 
         Box(
             modifier = Modifier
                 .size(64.dp)
+                .focusProperties {
+                    up = if (hasPreview) previewFocusRequester else navHomeFocus
+                    down = contentFocus
+                }
                 .skinSurface(skin, isActive, tileAccent, cornerDp = minOf(skin.corner, 14))
                 .hoverable(interactionSource)
                 .combinedClickable(interactionSource = interactionSource, indication = null, onClick = onClick),
