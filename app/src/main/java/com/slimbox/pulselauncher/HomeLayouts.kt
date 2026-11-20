@@ -67,6 +67,8 @@ class HomeCtx(
     val onPreviewClick: (AppPreviewItem) -> Unit,
     val onFocused: (InstalledApp) -> Unit,
     val onLaunch: (InstalledApp) -> Unit,
+    val reeloNativeInstalled: Boolean,
+    val onOpenReelo: () -> Unit,
     val onMenu: (InstalledApp) -> Unit,
     val openApps: () -> Unit,
     val statusRow: @Composable () -> Unit
@@ -75,6 +77,10 @@ class HomeCtx(
 /** Главный экран. Всё прижато к низу: ряд плиток (или две строки у Xbox и Метро) и строка показателей. */
 @Composable
 fun ColumnScope.HomeContent(c: HomeCtx) {
+    if (c.skin.shell == Shell.REELO_CINEMA) {
+        ReeloCinemaHome(c)
+        return
+    }
     if (c.apps.isEmpty()) {
         EmptyHome(c)
         return
