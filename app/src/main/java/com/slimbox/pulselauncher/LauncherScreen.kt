@@ -720,6 +720,19 @@ fun LauncherScreen(homeTick: Int) {
                                         if (settings.focusSound) audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK)
                                     },
                                     onLaunch = { launchApp(it) },
+                                    reeloNativeInstalled = allApps.any { it.packageName == REELO_NATIVE_PACKAGE },
+                                    onOpenReelo = {
+                                        val nativeIntent = context.packageManager.getLaunchIntentForPackage(REELO_NATIVE_PACKAGE)
+                                        try {
+                                            if (nativeIntent != null) {
+                                                context.startActivity(nativeIntent)
+                                            } else {
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://reelo.one")))
+                                            }
+                                        } catch (_: Exception) {
+                                            Toast.makeText(context, "Не удалось открыть Reelo", Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
                                     onMenu = { menuFromHome = true; menuTargetApp = it },
                                     openApps = { activeScreen = Screen.ALL_APPS },
                                     statusRow = statusRow
