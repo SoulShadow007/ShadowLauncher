@@ -116,6 +116,7 @@ fun LauncherScreen(homeTick: Int) {
     // ---------------- состояние
     var settings by remember { mutableStateOf(LauncherSettings(prefs)) }
     var activeScreen by remember { mutableStateOf(Screen.HOME) }
+    var settingsOpen by remember { mutableStateOf(false) }
     val lastInteraction = remember { LongArray(1) { System.currentTimeMillis() } }
     val contentFocus = remember { FocusRequester() }
 
@@ -549,7 +550,10 @@ fun LauncherScreen(homeTick: Int) {
     }
 
     BackHandler(enabled = true) {
-        if (activeScreen != Screen.HOME) activeScreen = Screen.HOME
+        when {
+            settingsOpen -> settingsOpen = false
+            activeScreen != Screen.HOME -> activeScreen = Screen.HOME
+        }
     }
 
     val tmp = tempStr
@@ -647,17 +651,62 @@ fun LauncherScreen(homeTick: Int) {
                         current = activeScreen,
                         onHome = { activeScreen = Screen.HOME },
                         onApps = { activeScreen = Screen.ALL_APPS },
-                        onSettings = { activeScreen = Screen.SETTINGS }
+                        onSettings = { settingsOpen = true }
                     )
                 }
 
+                @Composable
+                fun SettingsOverlay() {
+                                SettingsScreen(
+                                    st = settings,
+                                    accent = accent,
+                                    cityName = city.name,
+                                    bgSummary = bgSummary,
+                                    pxWidth = pxW,
+                                    pxHeight = pxH,
+                                    designWidthDp = designW.toInt(),
+                                    tempNow = tmp,
+                                    isDefaultHome = isHome,
+                                    cleaning = cleaning,
+                                    weatherStatus = weatherStatus,
+                                    weatherBusy = weatherBusy,
+                                    updateStatus = updateAvailable?.let { "Доступна сборка ${it.build}" } ?: "Проверить",
+                                    updateAvailable = updateAvailable != null,
+                                    versionLabel = versionLabel,
+                                    updateTokenSet = settings.updateToken.isNotBlank(),
+                                    firstFocus = contentFocus,
+                                    onPickBackground = { openPicker() },
+                                    onClearBackground = {
+                                        settings.update {
+                                            bgFolder = ""
+                                            gifUri = ""
+                                            if (bgMode == BgMode.CUSTOM) bgMode = BgMode.SKIN
+                                        }
+                                    },
+                                    onPickCity = { showCityPicker = true },
+                                    onRefreshWeather = { manualRefresh = true; weatherTick++ },
+                                    onShowSaver = { settingsOpen = false; activeScreen = Screen.ZEN },
+                                    onCheckUpdate = { checkForUpdate() },
+                                    onEditUpdateToken = { showTokenDialog = true },
+                                    onSetHome = {
+                                        if (!requestDefaultHome(context)) showHomeHint = true
+                                    },
+                                    onCleanRam = { cleanRam() },
+                                    onOpenAndroidSettings = { openSystemSettings(context) },
+                                    onEditName = { showNameDialog = true },
+                                    onReset = { settings = LauncherSettings.reset(prefs) },
+                                    onDismiss = { settingsOpen = false },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                }
+
                 Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(vertical = 22.dp)
+                    modifier = Modifier.fillMaxSize().then(
+                        if (settings.shell == Shell.REELO_CINEMA) Modifier else Modifier.padding(vertical = 22.dp)
+                    )
                 ) {
-                    // ---- верхняя панель: у каждой оболочки своя компоновка
-                    TopHeader(
+                    // ---- верхняя панель: у Reelo Cinema часы встроены в полноэкранную сцену
+                    if (settings.shell != Shell.REELO_CINEMA) TopHeader(
                         skin = skin,
                         accent = accent,
                         timeStr = timeStr,
@@ -752,7 +801,10 @@ fun LauncherScreen(homeTick: Int) {
                                     },
                                     onMenu = { menuFromHome = true; menuTargetApp = it },
                                     openApps = { activeScreen = Screen.ALL_APPS },
-                                    statusRow = statusRow
+                                    statusRow = statusRow,
+                                    timeStr = timeStr,
+                                    dateStr = dateStr,
+                                    onOpenSettings = { settingsOpen = true }
                                 )
                             )
                         }
@@ -769,39 +821,7 @@ fun LauncherScreen(homeTick: Int) {
                                 )
                                 if (settings.showHint) {
                                     Text(
-                                        "Удерживайте ОК на приложении — меню. Галочка на плитке: приложение уже на главной",
-                                        color = skin.faint,
-                                        fontSize = 15.sp
-                                    )
-                                }
-                            }
-                            LazyVerticalGrid(
-                                // Ячейка равна ширине плитки, лишнее место делится по краям:
-                                // плитки стоят близко друг к другу и группа центрируется
-                                columns = GridCells.FixedSize(if (skin.shell == Shell.REELO_CINEMA) 240.dp else tileDims(settings, skin.tileKind).first),
-                                modifier = Modifier.fillMaxWidth().weight(1f),
-                                contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 36.dp, bottom = 124.dp),
-                                horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
-                                verticalArrangement = Arrangement.spacedBy(26.dp)
-                            ) {
-                                gridItems(allApps, key = { it.packageName }) { app ->
-                                    Box(Modifier.padding(horizontal = if (skin.shell == Shell.REELO_CINEMA) 8.dp else 0.dp, vertical = if (skin.shell == Shell.REELO_CINEMA) 14.dp else 0.dp)) {
-                                    AppTile(
-                                        app = app,
-                                        st = settings,
-                                        skin = skin,
-                                        kind = if (skin.shell == Shell.REELO_CINEMA) TileKind.WIDE else skin.tileKind,
-                                        sizeOverride = if (skin.shell == Shell.REELO_CINEMA) Pair(210.dp, 118.dp) else null,
-                                        tileAccent = resolveAccent(settings.accent, skin, app.dominantColor),
-                                        pinned = app.packageName in pinned,
-                                        focusRequester = if (allApps.isNotEmpty() && app.packageName == allApps.first().packageName) contentFocus else null,
-                                        // focusedApp используется на главном экране, но не в сетке приложений.
-                                        // Не заставляем весь экран пересобираться при каждом шаге DPAD.
-                                        onFocused = {},
-
-                                        onClick = { launchApp(app) },
-                                        onLongClick = { menuFromHome = false; menuTargetApp = app },
-                                        bringIntoViewOnFocus = false
+                                        "Удерживайте ОК на приложе                        Screen.SETTINGS -> { }ntoViewOnFocus = false
                                     )
                                     }
                                 }
@@ -859,6 +879,8 @@ fun LauncherScreen(homeTick: Int) {
                     }
                 }
             }
+
+            if (settingsOpen && activeScreen != Screen.ZEN) SettingsOverlay()
 
             // ---------------- модальные окна
             menuTargetApp?.let { app ->
