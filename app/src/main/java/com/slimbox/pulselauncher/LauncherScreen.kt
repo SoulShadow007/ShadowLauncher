@@ -362,7 +362,8 @@ fun LauncherScreen(homeTick: Int) {
     LaunchedEffect(activeScreen) {
         isHome = isDefaultHome(context)
         lastInteraction[0] = System.currentTimeMillis()
-        focusedApp = null
+        // Не сбрасываем focusedApp: при возврате на HOME фокус и превью
+        // должны вернуться к последнему выбранному избранному приложению.
     }
     // Восстанавливаем фокус только в активном разделе.
     // У HOME и ALL_APPS разные FocusRequester: AnimatedContent временно держит
@@ -692,7 +693,12 @@ fun LauncherScreen(homeTick: Int) {
                         onHome = { activeScreen = Screen.HOME },
                         onApps = { activeScreen = Screen.ALL_APPS },
                         onSettings = { settingsOpen = true },
-                        downFocusRequester = contentFocus
+                        downFocusRequester = when {
+                            settingsOpen -> settingsFocus
+                            activeScreen == Screen.HOME -> contentFocus
+                            activeScreen == Screen.ALL_APPS -> allAppsFocus
+                            else -> null
+                        }
                     )
                 }
 
