@@ -128,7 +128,7 @@ fun ReeloCinemaHome(c: HomeCtx) {
                     )
                     Spacer(Modifier.height(14.dp))
                     Text(
-                        heroItem?.title ?: "Всё ваше кино —\\nв одном приложении",
+                        heroItem?.title ?: "Всё ваше кино —\nв одном приложении",
                         color = white, fontSize = 37.sp, lineHeight = 44.sp,
                         fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis
                     )
