@@ -3,6 +3,7 @@ package com.slimbox.pulselauncher
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -69,6 +70,7 @@ fun ReeloCinemaHome(c: HomeCtx) {
     val context = LocalContext.current
     val previewFocusRequester = remember { FocusRequester() }
     val secondaryFocusRequester = remember { FocusRequester() }
+    val sectionFocusRequester = remember { FocusRequester() }
     val heroImageRequest = remember(heroItem?.posterUri) {
         heroItem?.posterUri?.takeIf { it.isNotBlank() }?.let {
             ImageRequest.Builder(context).data(it).size(Size.ORIGINAL).crossfade(false).build()
@@ -147,6 +149,10 @@ fun ReeloCinemaHome(c: HomeCtx) {
                 Spacer(Modifier.width(16.dp))
                 ReeloHeaderButton(label = "ПРИЛОЖЕНИЯ", onClick = c.openApps)
                 Spacer(Modifier.width(22.dp))
+                if (c.st.weatherShow) {
+                    c.weatherSlot()
+                    Spacer(Modifier.width(18.dp))
+                }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(c.timeStr, color = white, fontSize = 25.sp, fontWeight = FontWeight.Light)
                     Text(c.dateStr, color = muted, fontSize = 10.sp, letterSpacing = 1.sp)
@@ -203,7 +209,7 @@ fun ReeloCinemaHome(c: HomeCtx) {
                 }
             }
 
-            ReeloContentShelf(c, accent, Color(0xFF9C5CFF), previewFocusRequester, secondaryFocusRequester)
+            ReeloContentShelf(c, accent, Color(0xFF9C5CFF), previewFocusRequester, secondaryFocusRequester, sectionFocusRequester)
             c.statusRow()
         }
     }
@@ -278,7 +284,7 @@ private fun ReeloSecondaryButton(label: String, focusRequester: FocusRequester, 
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
-private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color, previewFocusRequester: FocusRequester, secondaryFocusRequester: FocusRequester) {
+private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color, previewFocusRequester: FocusRequester, secondaryFocusRequester: FocusRequester, sectionFocusRequester: FocusRequester) {
     var selectedSection by remember { mutableStateOf("Все предложения") }
     var menuExpanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -302,7 +308,9 @@ private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color, previewFoc
                 val interaction = remember { MutableInteractionSource() }
                 val focused by interaction.collectIsFocusedAsState()
                 Row(
-                    Modifier.clip(RoundedCornerShape(10.dp))
+                    Modifier.focusRequester(sectionFocusRequester)
+                        .focusProperties { up = secondaryFocusRequester; if (visibleItems.isNotEmpty()) down = previewFocusRequester }
+                        .clip(RoundedCornerShape(10.dp))
                         .background(if (focused) Color(0xFFFA238B).copy(alpha = 0.25f) else Color.White.copy(alpha = 0.07f))
                         .border(1.dp, if (focused) Color(0xFFFF65B0) else Color.White.copy(alpha = 0.20f), RoundedCornerShape(10.dp))
                         .clickable(interactionSource = interaction, indication = null) { menuExpanded = true }
@@ -354,7 +362,7 @@ private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color, previewFoc
             }
         } else {
             LazyRow(
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                modifier = Modifier.fillMaxWidth().weight(1f).focusGroup(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(top = 5.dp, bottom = 6.dp, end = 16.dp)
             ) {
@@ -366,7 +374,7 @@ private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color, previewFoc
                     val shape = RoundedCornerShape(13.dp)
                     Column(
                         modifier = Modifier.width(204.dp)
-                            .then(if (item == visibleItems.firstOrNull()) Modifier.focusRequester(previewFocusRequester).focusProperties { up = secondaryFocusRequester } else Modifier)
+                            .then(if (item == visibleItems.firstOrNull()) Modifier.focusRequester(previewFocusRequester).focusProperties { up = sectionFocusRequester } else Modifier)
                             .onFocusChanged { if (it.isFocused) c.onPreviewFocused(item) }
                             .clip(shape)
                             .border(if (focused) 3.dp else 1.dp,
