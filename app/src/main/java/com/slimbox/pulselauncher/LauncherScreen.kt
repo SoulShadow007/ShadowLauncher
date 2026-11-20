@@ -16,6 +16,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.focusGroup
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -120,6 +121,7 @@ fun LauncherScreen(homeTick: Int) {
     var settingsOpen by remember { mutableStateOf(false) }
     val lastInteraction = remember { LongArray(1) { System.currentTimeMillis() } }
     val contentFocus = remember { FocusRequester() }
+    val previewFocus = remember { FocusRequester() }
     val settingsFocus = remember { FocusRequester() }
 
     var allApps by remember { mutableStateOf<List<InstalledApp>>(emptyList()) }
@@ -569,7 +571,7 @@ fun LauncherScreen(homeTick: Int) {
         }
     }
 
-    BackHandler(enabled = true) {
+    BackHandler(enabled = settingsOpen || activeScreen != Screen.HOME) {
         when {
             settingsOpen -> settingsOpen = false
             activeScreen != Screen.HOME -> activeScreen = Screen.HOME
@@ -791,6 +793,7 @@ fun LauncherScreen(homeTick: Int) {
                                     apps = pinnedApps,
                                     focused = homePreviewApp,
                                     contentFocus = contentFocus,
+                                    previewFocusRequester = previewFocus,
                                     isLoading = isLoading,
                                     recents = recentApps,
                                     previewItems = previewItems,
@@ -831,7 +834,8 @@ fun LauncherScreen(homeTick: Int) {
                                     statusRow = statusRow,
                                     timeStr = timeStr,
                                     dateStr = dateStr,
-                                    onOpenSettings = { settingsOpen = true }
+                                    onOpenSettings = { settingsOpen = true },
+                                    weatherSlot = { WeatherSlot(compact = true) }
                                 )
                             )
                         }
@@ -858,7 +862,7 @@ fun LauncherScreen(homeTick: Int) {
                                 // Ячейка равна ширине плитки, лишнее место делится по краям:
                                 // плитки стоят близко друг к другу и группа центрируется
                                 columns = GridCells.FixedSize(if (skin.shell == Shell.REELO_CINEMA) 240.dp else tileDims(settings, skin.tileKind).first),
-                                modifier = Modifier.fillMaxWidth().weight(1f),
+                                modifier = Modifier.fillMaxWidth().weight(1f).focusGroup(),
                                 contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 36.dp, bottom = 124.dp),
                                 horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
                                 verticalArrangement = Arrangement.spacedBy(26.dp)
@@ -880,7 +884,6 @@ fun LauncherScreen(homeTick: Int) {
 
                                         onClick = { launchApp(app) },
                                         onLongClick = { menuFromHome = false; menuTargetApp = app },
-                                        bringIntoViewOnFocus = false
                                     )
                                     }
                                 }
