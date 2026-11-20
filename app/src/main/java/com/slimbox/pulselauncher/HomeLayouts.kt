@@ -61,7 +61,6 @@ class HomeCtx(
     val focused: InstalledApp?,
     val contentFocus: FocusRequester,
     val previewFocusRequester: FocusRequester,
-    val navHomeFocus: FocusRequester,
     val isLoading: Boolean,
     val recents: List<InstalledApp>,
     val previewItems: List<AppPreviewItem>,
@@ -105,21 +104,19 @@ fun ColumnScope.HomeContent(c: HomeCtx) {
 }
 
 @Composable
-private fun Tile(c: HomeCtx, app: InstalledApp) {
-    // Единственная программная точка входа из верхней панели — выбранная плитка.
-    // Если пользователь ещё ничего не выбирал, первой целью становится первая плитка.
-    // Между рядами и полками дальше работает штатный пространственный поиск Compose.
-    val initialFocusPackage = c.focused?.packageName ?: c.apps.firstOrNull()?.packageName
+private fun Tile(c: HomeCtx, app: InstalledApp, index: Int) {
+    Box(Modifier.then(if (index == 0 && c.previewItems.isNotEmpty()) Modifier.focusProperties { up = c.previewFocusRequester } else Modifier)) {
     AppTile(
         app = app,
         st = c.st,
         skin = c.skin,
         tileAccent = resolveAccent(c.st.accent, c.skin, app.dominantColor),
-        focusRequester = if (app.packageName == initialFocusPackage) c.contentFocus else null,
+        focusRequester = if (index == 0) c.contentFocus else null,
         onFocused = { c.onFocused(app) },
         onClick = { c.onLaunch(app) },
         onLongClick = { c.onMenu(app) }
     )
+    }
 }
 
 @Composable
@@ -246,9 +243,7 @@ private fun ColumnScope.EmptyHome(c: HomeCtx) {
             fontSize = 15.sp
         )
         Spacer(Modifier.height(18.dp))
-        Box(
-            Modifier.width(360.dp).focusProperties { up = c.navHomeFocus }
-        ) {
+        Box(Modifier.width(360.dp)) {
             SkinButton("Открыть «Приложения»", c.accent, focusRequester = c.contentFocus) { c.openApps() }
         }
         Spacer(Modifier.height(24.dp))
@@ -294,7 +289,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
                     skin = c.skin,
                     tileAccent = resolveAccent(c.st.accent, c.skin, app.dominantColor),
                     onFocused = { c.onFocused(app) },
-                    onClick = { c.onLaunch(app) },
+                    onClick = { c.onLaunch(app) }
                 )
             }
         }
@@ -321,7 +316,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
             contentPadding = PaddingValues(start = PAD, end = PAD, top = 12.dp, bottom = 10.dp)
         ) {
             itemsIndexed(c.apps, key = { _, app -> app.packageName }) { index, app ->
-                Tile(c, app)
+                Tile(c, app, index)
             }
         }
     }
@@ -377,8 +372,6 @@ private fun PreviewHero(c: HomeCtx) {
 private fun PreviewShelf(c: HomeCtx) {
     val app = c.focused ?: return
     if (c.previewMode == PreviewMode.OFF) return
-    val previewFocusIndex = c.previewItems.indexOfFirst { it == c.selectedPreview }
-        .let { if (it >= 0) it else 0 }
 
     Column(
         Modifier.fillMaxWidth().height(156.dp).padding(top = 8.dp)
@@ -443,8 +436,7 @@ private fun PreviewShelf(c: HomeCtx) {
                     Column(
                         modifier = Modifier
                             .width(156.dp)
-                            // Сохраняем возврат на последнюю выбранную карточку превью.
-                            .then(if (index == previewFocusIndex) Modifier.focusRequester(c.previewFocusRequester) else Modifier)
+                            .then(if (index == 0) Modifier.focusRequester(c.previewFocusRequester).focusProperties { down = c.contentFocus } else Modifier)
                             .onFocusChanged { if (it.isFocused) c.onPreviewFocused(item) }
                             .clickable(
                                 interactionSource = interactionSource,
@@ -532,7 +524,7 @@ private fun ColumnScope.GridHome(c: HomeCtx) {
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             gridItemsIndexed(c.apps, key = { _, app -> app.packageName }) { index, app ->
-                Tile(c, app)
+                Tile(c, app, index)
             }
         }
     }
