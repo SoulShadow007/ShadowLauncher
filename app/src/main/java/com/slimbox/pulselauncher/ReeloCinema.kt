@@ -142,6 +142,8 @@ fun ReeloCinemaHome(c: HomeCtx) {
                         )
                     }
                 }
+                Spacer(Modifier.width(16.dp))
+                ReeloHeaderButton(label = "ПРИЛОЖЕНИЯ", onClick = c.openApps)
                 Spacer(Modifier.width(22.dp))
                 Column(horizontalAlignment = Alignment.End) {
                     Text(c.timeStr, color = white, fontSize = 25.sp, fontWeight = FontWeight.Light)
@@ -221,6 +223,20 @@ private fun ReeloLaunchButton(label: String, focusRequester: FocusRequester, onC
     ) {
         Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.7.sp)
     }
+}
+
+@Composable
+private fun ReeloHeaderButton(label: String, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    Box(
+        Modifier.clip(RoundedCornerShape(11.dp))
+            .background(if (focused) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.30f))
+            .border(if (focused) 2.dp else 1.dp, Color.White.copy(alpha = if (focused) 0.85f else 0.25f), RoundedCornerShape(11.dp))
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 15.dp, vertical = 11.dp),
+        contentAlignment = Alignment.Center
+    ) { Text(label, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp) }
 }
 
 @Composable
