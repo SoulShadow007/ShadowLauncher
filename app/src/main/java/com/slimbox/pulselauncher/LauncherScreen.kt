@@ -574,10 +574,27 @@ fun LauncherScreen(homeTick: Int) {
         }
     }
 
-    BackHandler(enabled = settingsOpen || activeScreen != Screen.HOME) {
+    BackHandler(enabled = true) {
         when {
+            showHomeHint -> showHomeHint = false
+            showTokenDialog -> showTokenDialog = false
+            updateUi !is UpdateUi.Hidden -> {
+                updateJob?.cancel()
+                updateUi = UpdateUi.Hidden
+            }
+            showNameDialog -> showNameDialog = false
+            showPicker -> showPicker = false
+            showCityPicker -> showCityPicker = false
+            showWeather -> showWeather = false
+            previewSettingsTarget != null -> previewSettingsTarget = null
+            menuTargetApp != null -> menuTargetApp = null
             settingsOpen -> settingsOpen = false
             activeScreen != Screen.HOME -> activeScreen = Screen.HOME
+            else -> {
+                // Back на корневом экране не должен закрывать Activity и запускать лаунчер заново.
+                lastInteraction[0] = System.currentTimeMillis()
+                try { contentFocus.requestFocus() } catch (_: Exception) { }
+            }
         }
     }
 
