@@ -114,7 +114,7 @@ private fun Tile(c: HomeCtx, app: InstalledApp, index: Int) {
     val isTopGridRow = c.skin.home != HomeLayout.GRID2 || index % 2 == 0
     Box(Modifier.focusProperties {
         if (!hasRecentRow && isTopGridRow) {
-            up = if (c.previewItems.isNotEmpty()) c.previewFocusRequester else c.navHomeFocus
+            up = if (c.focused != null && c.previewMode != PreviewMode.OFF && c.previewItems.isNotEmpty()) c.previewFocusRequester else c.navHomeFocus
         }
     }) {
     AppTile(
@@ -389,6 +389,8 @@ private fun PreviewHero(c: HomeCtx) {
 private fun PreviewShelf(c: HomeCtx) {
     val app = c.focused ?: return
     if (c.previewMode == PreviewMode.OFF) return
+    val previewFocusIndex = c.previewItems.indexOfFirst { it == c.selectedPreview }
+        .let { if (it >= 0) it else 0 }
 
     Column(
         Modifier.fillMaxWidth().height(156.dp).padding(top = 8.dp)
@@ -454,7 +456,7 @@ private fun PreviewShelf(c: HomeCtx) {
                         modifier = Modifier
                             .width(156.dp)
                             // Сохраняем возврат на последнюю выбранную карточку превью.
-                            .then(if (item == c.selectedPreview || (c.selectedPreview == null && index == 0)) Modifier.focusRequester(c.previewFocusRequester) else Modifier)
+                            .then(if (index == previewFocusIndex) Modifier.focusRequester(c.previewFocusRequester) else Modifier)
                             .focusProperties {
                                 up = c.navHomeFocus
                                 // При наличии ряда недавних DOWN оставляем Compose,
