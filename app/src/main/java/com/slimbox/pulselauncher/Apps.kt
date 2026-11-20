@@ -616,7 +616,7 @@ fun pushRecent(prefs: SharedPreferences, pkg: String): List<String> {
 
 // ---------------- «главный лаунчер»
 
-const val ADB_SET_HOME = "adb shell cmd package set-home-activity com.slimbox.pulselauncher/.MainActivity"
+fun adbSetHomeCommand(context: Context): String = "adb shell cmd package set-home-activity ${context.packageName}/${MainActivity::class.java.name}"
 
 fun isDefaultHome(context: Context): Boolean {
     val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
