@@ -17,13 +17,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +40,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +48,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 
 const val REELO_NATIVE_PACKAGE = "ru.reelo.androidtv.compose"
 
@@ -90,6 +100,12 @@ fun ReeloCinemaHome(c: HomeCtx) {
                         contentDescription = heroItem.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
+                    )
+                    AsyncImage(
+                        model = heroItem.posterUri,
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 230.dp, vertical = 10.dp)
                     )
                     Box(
                         Modifier.fillMaxSize().background(
@@ -174,6 +190,12 @@ private fun ReeloLaunchButton(label: String, focusRequester: FocusRequester, onC
 
 @Composable
 private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color) {
+    var selectedSection by remember { mutableStateOf("Все предложения") }
+    var menuExpanded by remember { mutableStateOf(false) }
+    val sections = remember(c.previewItems) { c.previewItems.map { it.section }.filter { it.isNotBlank() }.distinct() }
+    val visibleItems = remember(c.previewItems, selectedSection) {
+        if (selectedSection == "Все предложения") c.previewItems else c.previewItems.filter { it.section == selectedSection }
+    }
     Column(Modifier.fillMaxWidth().height(178.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().height(24.dp),
@@ -186,9 +208,20 @@ private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color) {
                 fontSize = 10.sp, letterSpacing = 1.sp)
             Spacer(Modifier.weight(1f))
             if (c.previewLoading) CircularProgressIndicator(Modifier.size(15.dp), color = pink, strokeWidth = 1.5.dp)
+            Box {
+                IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(30.dp)) {
+                    Icon(Icons.Filled.Settings, contentDescription = "Настроить предложения Reelo", tint = Color(0xFFAAA8B1))
+                }
+                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                    DropdownMenuItem(text = { Text("Все предложения") }, onClick = { selectedSection = "Все предложения"; menuExpanded = false })
+                    sections.forEach { section ->
+                        DropdownMenuItem(text = { Text(section) }, onClick = { selectedSection = section; menuExpanded = false })
+                    }
+                }
+            }
         }
 
-        if (c.previewItems.isEmpty()) {
+        if (visibleItems.isEmpty()) {
             Box(
                 Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(16.dp))
                     .background(Color(0xFF151517)).border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(16.dp))
@@ -226,7 +259,7 @@ private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color) {
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(top = 5.dp, bottom = 6.dp, end = 16.dp)
             ) {
-                itemsIndexed(c.previewItems, key = { index, item ->
+                itemsIndexed(visibleItems, key = { index, item ->
                     "${item.packageName}-${item.title}-${item.posterUri ?: index}"
                 }) { _, item ->
                     val interaction = remember(item.packageName, item.title) { MutableInteractionSource() }
