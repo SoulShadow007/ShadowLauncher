@@ -17,6 +17,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 /** Источник карточек для приложения на главном экране. */
 enum class PreviewMode(val label: String) {
@@ -188,16 +190,21 @@ fun launchPreviewItem(context: Context, item: AppPreviewItem) {
 
 
 /**
- * Optional high-resolution poster lookup through the official Stremio Cinemeta metadata add-on.
- * Original TV Provider artwork remains the fallback when a confident title match is unavailable.
+ * Optional high-resolution poster lookup. It never blocks the UI and is deliberately
+ * throttled because this is decoration, not a prerequisite for launcher navigation.
  */
+private val CINEMETA_LOOKUP_LIMIT = Semaphore(3)
+private const val CINEMETA_NEGATIVE_CACHE_MS = 6 * 60 * 60 * 1000L
+
 suspend fun resolveCinemetaPosters(
     items: List<AppPreviewItem>,
     prefs: SharedPreferences
 ): Map<String, String> = coroutineScope {
-    items.distinctBy { it.title }.take(12).map { item ->
+    items.distinctBy { it.title }.take(8).map { item ->
         async(Dispatchers.IO) {
-            item.title to resolveCinemetaPoster(item.title, prefs)
+            CINEMETA_LOOKUP_LIMIT.withPermit {
+                item.title to resolveCinemetaPoster(item.title, prefs)
+            }
         }
     }.awaitAll().mapNotNull { (title, poster) ->
         poster?.let { title to it }
@@ -211,23 +218,29 @@ private fun resolveCinemetaPoster(title: String, prefs: SharedPreferences): Stri
     if (normalized.isBlank()) return null
     val cacheKey = "cinemeta_poster_" + normalized.hashCode()
     prefs.getString(cacheKey, null)?.let { return it }
+    val checkedKey = "${cacheKey}_checked_at"
+    val now = System.currentTimeMillis()
+    val checkedAt = prefs.getLong(checkedKey, 0L)
+    if (checkedAt > 0L && now - checkedAt < CINEMETA_NEGATIVE_CACHE_MS) return null
 
     fun normalize(value: String): String = value.lowercase(Locale.ROOT)
         .replace(Regex("\\s*\\(\\d{4}\\)\\s*$"), "")
         .replace(Regex("[^\\p{L}\\p{N}]"), "")
 
+    var completedLookup = false
     for (type in listOf("movie", "series")) {
         var connection: HttpURLConnection? = null
         try {
             val query = URLEncoder.encode(title, "UTF-8").replace("+", "%20")
             connection = (URL("https://v3-cinemeta.strem.io/catalog/$type/top/search=$query.json").openConnection() as HttpURLConnection).apply {
-                connectTimeout = 3500
-                readTimeout = 3500
+                connectTimeout = 2500
+                readTimeout = 2500
                 requestMethod = "GET"
                 setRequestProperty("Accept", "application/json")
                 setRequestProperty("User-Agent", "SlimBoxPulse/2.8")
             }
             if (connection.responseCode !in 200..299) continue
+            completedLookup = true
             val root = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
             val metas = root.optJSONArray("metas") ?: continue
             var bestPoster: String? = null
@@ -249,14 +262,18 @@ private fun resolveCinemetaPoster(title: String, prefs: SharedPreferences): Stri
                 }
             }
             if (bestScore >= 76 && bestPoster != null) {
-                prefs.edit().putString(cacheKey, bestPoster).apply()
+                prefs.edit()
+                    .putString(cacheKey, bestPoster)
+                    .putLong(checkedKey, now)
+                    .apply()
                 return bestPoster
             }
         } catch (_: Exception) {
-            // Metadata lookup is optional; keep the original provider poster on any network error.
+            // A network error is not negative-cached; the next real refresh may retry.
         } finally {
             connection?.disconnect()
         }
     }
+    if (completedLookup) prefs.edit().putLong(checkedKey, now).apply()
     return null
 }
