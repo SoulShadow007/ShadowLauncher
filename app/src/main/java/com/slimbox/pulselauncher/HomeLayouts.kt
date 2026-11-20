@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +36,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
@@ -56,6 +59,7 @@ class HomeCtx(
     val apps: List<InstalledApp>,
     val focused: InstalledApp?,
     val contentFocus: FocusRequester,
+    val previewFocusRequester: FocusRequester,
     val isLoading: Boolean,
     val recents: List<InstalledApp>,
     val previewItems: List<AppPreviewItem>,
@@ -76,7 +80,8 @@ class HomeCtx(
     val statusRow: @Composable () -> Unit,
     val timeStr: String,
     val dateStr: String,
-    val onOpenSettings: () -> Unit
+    val onOpenSettings: () -> Unit,
+    val weatherSlot: @Composable () -> Unit
 )
 
 /** Главный экран. Всё прижато к низу: ряд плиток (или две строки у Xbox и Метро) и строка показателей. */
@@ -98,6 +103,7 @@ fun ColumnScope.HomeContent(c: HomeCtx) {
 
 @Composable
 private fun Tile(c: HomeCtx, app: InstalledApp, index: Int) {
+    Box(Modifier.then(if (index == 0 && c.previewItems.isNotEmpty()) Modifier.focusProperties { up = c.previewFocusRequester } else Modifier)) {
     AppTile(
         app = app,
         st = c.st,
@@ -108,6 +114,7 @@ private fun Tile(c: HomeCtx, app: InstalledApp, index: Int) {
         onClick = { c.onLaunch(app) },
         onLongClick = { c.onMenu(app) }
     )
+    }
 }
 
 @Composable
@@ -271,7 +278,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
             Text("НЕДАВНО ЗАПУСКАЛИ", color = c.skin.faint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
         }
         LazyRow(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(start = PAD, end = PAD, top = 6.dp, bottom = 4.dp)
         ) {
@@ -303,7 +310,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
         LoadingBox(c)
     } else {
         LazyRow(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(18.dp),
             contentPadding = PaddingValues(start = PAD, end = PAD, top = 12.dp, bottom = 10.dp)
         ) {
@@ -414,20 +421,21 @@ private fun PreviewShelf(c: HomeCtx) {
             }
         } else {
             LazyRow(
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                modifier = Modifier.fillMaxWidth().weight(1f).focusGroup(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(start = PAD, end = PAD, top = 7.dp, bottom = 5.dp)
             ) {
                 itemsIndexed(
                     c.previewItems,
                     key = { index, item -> "${item.packageName}-${item.title}-${item.posterUri ?: index}" }
-                ) { _, item ->
+                ) { index, item ->
                     val interactionSource = remember(item.packageName, item.title) { MutableInteractionSource() }
                     val isFocused by interactionSource.collectIsFocusedAsState()
                     val cardShape = RoundedCornerShape(10.dp)
                     Column(
                         modifier = Modifier
                             .width(156.dp)
+                            .then(if (index == 0) Modifier.focusRequester(c.previewFocusRequester).focusProperties { down = c.contentFocus } else Modifier)
                             .onFocusChanged { if (it.isFocused) c.onPreviewFocused(item) }
                             .clickable(
                                 interactionSource = interactionSource,
@@ -509,7 +517,7 @@ private fun ColumnScope.GridHome(c: HomeCtx) {
     } else {
         LazyHorizontalGrid(
             rows = GridCells.Fixed(2),
-            modifier = Modifier.fillMaxWidth().height(tileH * 2 + 22.dp + 28.dp),
+            modifier = Modifier.fillMaxWidth().height(tileH * 2 + 22.dp + 28.dp).focusGroup(),
             contentPadding = PaddingValues(start = PAD, end = PAD, top = 14.dp, bottom = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(20.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
