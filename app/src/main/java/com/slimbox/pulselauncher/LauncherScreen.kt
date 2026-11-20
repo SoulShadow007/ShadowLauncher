@@ -120,7 +120,10 @@ fun LauncherScreen(homeTick: Int) {
     var activeScreen by remember { mutableStateOf(Screen.HOME) }
     var settingsOpen by remember { mutableStateOf(false) }
     val lastInteraction = remember { LongArray(1) { System.currentTimeMillis() } }
+    // Отдельные requesters: HOME и ALL_APPS могут одновременно существовать
+    // внутри AnimatedContent во время перехода между разделами.
     val contentFocus = remember { FocusRequester() }
+    val allAppsFocus = remember { FocusRequester() }
     val previewFocus = remember { FocusRequester() }
     val settingsFocus = remember { FocusRequester() }
 
@@ -355,14 +358,19 @@ fun LauncherScreen(homeTick: Int) {
         lastInteraction[0] = System.currentTimeMillis()
         focusedApp = null
     }
-    // Единственная точка восстановления D-pad-фокуса для главной и списка приложений.
-    // Важно реагировать не только на смену экрана, но и на возврат Activity из запущенного приложения
-    // (resumed) и смену оболочки: activeScreen при этом может вообще не меняться.
-    LaunchedEffect(activeScreen, isLoading, pinnedApps.isEmpty(), resumed, settings.shell) {
-        if (resumed && activeScreen != Screen.ZEN) {
-            delay(500)
-            try { contentFocus.requestFocus() } catch (_: Exception) { }
-        }
+    // Восстанавливаем фокус только в активном разделе.
+    // У HOME и ALL_APPS разные FocusRequester: AnimatedContent временно держит
+    // исходный и целевой экран одновременно, поэтому общий requester неоднозначен.
+    LaunchedEffect(activeScreen, isLoading, pinnedApps.isEmpty(), allApps.isEmpty(), resumed, settings.shell) {
+        if (!resumed) return@LaunchedEffect
+        delay(500) // ждём завершения перехода AnimatedContent
+        try {
+            when (activeScreen) {
+                Screen.HOME -> contentFocus.requestFocus()
+                Screen.ALL_APPS -> if (allApps.isNotEmpty()) allAppsFocus.requestFocus()
+                Screen.SETTINGS, Screen.ZEN -> Unit
+            }
+        } catch (_: Exception) { }
     }
 
     // Для каждого выбранного приложения сохраняется собственный режим превью.
@@ -881,7 +889,7 @@ fun LauncherScreen(homeTick: Int) {
                                         sizeOverride = null,
                                         tileAccent = resolveAccent(settings.accent, skin, app.dominantColor),
                                         pinned = app.packageName in pinned,
-                                        focusRequester = if (allApps.isNotEmpty() && app.packageName == allApps.first().packageName) contentFocus else null,
+                                        focusRequester = if (allApps.isNotEmpty() && app.packageName == allApps.first().packageName) allAppsFocus else null,
                                         // focusedApp используется на главном экране, но не в сетке приложений.
                                         // Не заставляем весь экран пересобираться при каждом шаге DPAD.
                                         onFocused = {},
