@@ -294,6 +294,11 @@ private fun VideoBackground(source: String) {
         modifier = Modifier.fillMaxSize(),
         factory = { context ->
             VideoView(context).also { view ->
+                // Фоновый видеоплеер не должен участвовать в DPAD-навигации.
+                // VideoView по умолчанию может быть focusable и перехватывать фокус у Compose.
+                view.isFocusable = false
+                view.isFocusableInTouchMode = false
+                view.clearFocus()
                 playerView = view
                 view.tag = source
                 view.setVideoURI(uri)
