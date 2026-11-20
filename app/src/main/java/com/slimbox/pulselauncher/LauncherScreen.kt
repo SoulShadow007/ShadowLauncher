@@ -126,6 +126,10 @@ fun LauncherScreen(homeTick: Int) {
     val allAppsFocus = remember { FocusRequester() }
     val previewFocus = remember { FocusRequester() }
     val settingsFocus = remember { FocusRequester() }
+    // Отдельные постоянные цели фокуса верхней панели Android TV.
+    val navHomeFocus = remember { FocusRequester() }
+    val navAppsFocus = remember { FocusRequester() }
+    val navSettingsFocus = remember { FocusRequester() }
 
     var allApps by remember { mutableStateOf<List<InstalledApp>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
@@ -731,6 +735,9 @@ fun LauncherScreen(homeTick: Int) {
                         onHome = { activeScreen = Screen.HOME },
                         onApps = { activeScreen = Screen.ALL_APPS },
                         onSettings = { settingsOpen = true },
+                        homeFocusRequester = navHomeFocus,
+                        appsFocusRequester = navAppsFocus,
+                        settingsFocusRequester = navSettingsFocus,
                         downFocusRequester = when {
                             settingsOpen -> settingsFocus
                             activeScreen == Screen.HOME -> contentFocus
@@ -856,6 +863,7 @@ fun LauncherScreen(homeTick: Int) {
                                     focused = homePreviewApp,
                                     contentFocus = contentFocus,
                                     previewFocusRequester = previewFocus,
+                                    navHomeFocus = navHomeFocus,
                                     isLoading = isLoading,
                                     recents = recentApps,
                                     previewItems = previewItems,
@@ -931,7 +939,11 @@ fun LauncherScreen(homeTick: Int) {
                                 verticalArrangement = Arrangement.spacedBy(26.dp)
                             ) {
                                 gridItems(allApps, key = { it.packageName }) { app ->
-                                    Box(Modifier.padding(horizontal = if (skin.shell == Shell.REELO_CINEMA) 8.dp else 0.dp, vertical = if (skin.shell == Shell.REELO_CINEMA) 14.dp else 0.dp)) {
+                                    Box(
+                                        Modifier
+                                            .padding(horizontal = if (skin.shell == Shell.REELO_CINEMA) 8.dp else 0.dp, vertical = if (skin.shell == Shell.REELO_CINEMA) 14.dp else 0.dp)
+                                            .focusProperties { up = navAppsFocus }
+                                    ) {
                                     AppTile(
                                         app = app,
                                         st = settings,
