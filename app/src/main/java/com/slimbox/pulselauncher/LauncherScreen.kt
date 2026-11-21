@@ -722,7 +722,7 @@ fun LauncherScreen(homeTick: Int) {
                         onApps = { navigation.navigate(Screen.ALL_APPS) },
                         onSettings = { settingsOpen = true },
                         homeFocus = focusCoordinator.homeNavEntry,
-                        contentFocus = contentFocus
+                        contentFocus = if (activeScreen == Screen.HOME) contentFocus else appsFocus
                     )
                 }
 
