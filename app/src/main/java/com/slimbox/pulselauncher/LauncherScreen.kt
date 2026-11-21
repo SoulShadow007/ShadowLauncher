@@ -117,7 +117,8 @@ fun LauncherScreen(homeTick: Int) {
 
     // ---------------- состояние
     var settings by remember { mutableStateOf(LauncherSettings(prefs)) }
-    var activeScreen by remember { mutableStateOf(Screen.HOME) }
+    val navigation = remember { LauncherNavigationState() }
+    val activeScreen = navigation.current
     var settingsOpen by remember { mutableStateOf(false) }
     val lastInteraction = remember { LongArray(1) { System.currentTimeMillis() } }
     // Все долговременные цели D-pad принадлежат одному координатору.
@@ -315,7 +316,7 @@ fun LauncherScreen(homeTick: Int) {
     // ---------------- эффекты
     LaunchedEffect(homeTick) {
         if (homeTick > 0) {
-            activeScreen = Screen.HOME
+            navigation.returnHome()
             menuTargetApp = null
             showWeather = false
             showCityPicker = false
@@ -477,7 +478,7 @@ fun LauncherScreen(homeTick: Int) {
                 !showNameDialog && !showHomeHint && !showPicker && !showTokenDialog && updateUi is UpdateUi.Hidden
             val idleMs = System.currentTimeMillis() - lastInteraction[0]
             if (noDialogs && idleMs > settings.idle.minutes * 60_000L) {
-                activeScreen = Screen.ZEN
+                navigation.navigate(Screen.ZEN)
                 break
             }
         }
@@ -595,7 +596,7 @@ fun LauncherScreen(homeTick: Int) {
             previewSettingsTarget != null -> previewSettingsTarget = null
             menuTargetApp != null -> menuTargetApp = null
             settingsOpen -> settingsOpen = false
-            activeScreen != Screen.HOME -> activeScreen = Screen.HOME
+            activeScreen != Screen.HOME -> navigation.returnHome()
             else -> {
                 // BACK на HOME — no-op: сохраняем текущий фокус.
                 // Нельзя принудительно возвращаться к первой ячейке LazyRow:
@@ -640,14 +641,14 @@ fun LauncherScreen(homeTick: Int) {
                         true
                     } else false
                 }
-                .pointerInput(Unit) {
+                .pointerInput(activeScreen) {
                     // мышь — вспомогательное устройство: только сбрасывает заставку и счётчик бездействия
                     awaitPointerEventScope {
                         while (true) {
                             val event = awaitPointerEvent()
                             lastInteraction[0] = System.currentTimeMillis()
                             if (event.type == PointerEventType.Press && activeScreen == Screen.ZEN) {
-                                activeScreen = Screen.HOME
+                                navigation.returnHome()
                             }
                         }
                     }
@@ -686,7 +687,7 @@ fun LauncherScreen(homeTick: Int) {
                     targetW = pxW,
                     targetH = pxH,
                     loader = gifImageLoader
-                ) { activeScreen = Screen.HOME }
+                ) { navigation.returnHome() }
             } else {
                 @Composable
                 fun WeatherSlot(compact: Boolean) {
@@ -709,8 +710,8 @@ fun LauncherScreen(homeTick: Int) {
                         skin = skin,
                         accent = accent,
                         current = if (settingsOpen) Screen.SETTINGS else activeScreen,
-                        onHome = { activeScreen = Screen.HOME },
-                        onApps = { activeScreen = Screen.ALL_APPS },
+                        onHome = { navigation.returnHome() },
+                        onApps = { navigation.navigate(Screen.ALL_APPS) },
                         onSettings = { settingsOpen = true }
                     )
                 }
@@ -750,7 +751,7 @@ fun LauncherScreen(homeTick: Int) {
                                 },
                                 onPickCity = { showCityPicker = true },
                                 onRefreshWeather = { manualRefresh = true; weatherTick++ },
-                                onShowSaver = { settingsOpen = false; activeScreen = Screen.ZEN },
+                                onShowSaver = { settingsOpen = false; navigation.navigate(Screen.ZEN) },
                                 onCheckUpdate = { checkForUpdate() },
                                 onEditUpdateToken = { showTokenDialog = true },
                                 onSetHome = {
@@ -859,7 +860,7 @@ fun LauncherScreen(homeTick: Int) {
                                         }
                                     },
                                     onMenu = { menuFromHome = true; menuTargetApp = it },
-                                    openApps = { activeScreen = Screen.ALL_APPS },
+                                    openApps = { navigation.navigate(Screen.ALL_APPS) },
                                     statusRow = statusRow,
                                     timeStr = timeStr,
                                     dateStr = dateStr,
