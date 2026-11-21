@@ -29,6 +29,8 @@ import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -106,7 +109,14 @@ fun ColumnScope.HomeContent(c: HomeCtx) {
 }
 
 @Composable
-private fun Tile(c: HomeCtx, app: InstalledApp, index: Int) {
+private fun Tile(
+    c: HomeCtx,
+    app: InstalledApp,
+    index: Int,
+    focusRequester: FocusRequester? = null,
+    upFocusRequester: FocusRequester? = null,
+    downFocusRequester: FocusRequester? = null
+) {
     // Не задаём UP вручную: LazyRow/LazyHorizontalGrid виртуализируют элементы,
     // и FocusRequester первой карточки может указывать на уже удалённый узел.
     // focusRestorer на группе ниже восстанавливает последнюю доступную карточку.
@@ -116,7 +126,10 @@ private fun Tile(c: HomeCtx, app: InstalledApp, index: Int) {
         st = c.st,
         skin = c.skin,
         tileAccent = resolveAccent(c.st.accent, c.skin, app.dominantColor),
-        focusRequester = if (index == 0) c.contentFocus else null,
+        focusRequester = focusRequester,
+        upFocusRequester = upFocusRequester,
+        downFocusRequester = downFocusRequester,
+        autoBringIntoView = false,
         onFocused = { c.onFocused(app) },
         onClick = { c.onLaunch(app) },
         onLongClick = { c.onMenu(app) }
@@ -266,6 +279,8 @@ private fun LoadingBox(c: HomeCtx) {
 @Composable
 private fun ColumnScope.RowHome(c: HomeCtx) {
     val showRecentRow = c.st.showRecent && c.recents.isNotEmpty()
+    val recentState = rememberLazyListState()
+    val favoritesState = rememberLazyListState()
     val topSpacerWeight by animateFloatAsState(
         targetValue = if (showRecentRow) 0.55f else 0.38f,
         animationSpec = tween(260),
@@ -274,7 +289,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
     Spacer(Modifier.weight(topSpacerWeight))
 
     // В остальных оболочках оставляем компактную полку без растянутого баннера-постера.
-    PreviewShelf(c)
+    PreviewShelf(c, if (showRecentRow) c.focusCoordinator.recentEntry else c.contentFocus)
 
     if (showRecentRow) {
         Row(
@@ -284,15 +299,19 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
             Text("НЕДАВНО ЗАПУСКАЛИ", color = c.skin.faint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
         }
         LazyRow(
+            state = recentState,
             modifier = Modifier.fillMaxWidth().focusRestorer().focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(start = PAD, end = PAD, top = 6.dp, bottom = 4.dp)
         ) {
-            items(c.recents, key = { "recent-" + it.packageName }) { app ->
+            itemsIndexed(c.recents, key = { _, app -> "recent-" + app.packageName }) { index, app ->
                 MiniTile(
                     app = app,
                     skin = c.skin,
                     tileAccent = resolveAccent(c.st.accent, c.skin, app.dominantColor),
+                    focusRequester = if (index == recentState.firstVisibleItemIndex) c.focusCoordinator.recentEntry else null,
+                    upFocusRequester = if (c.previewItems.isNotEmpty()) c.focusCoordinator.previewEntry else c.focusCoordinator.homeNavEntry,
+                    downFocusRequester = c.contentFocus,
                     onFocused = { c.onFocused(app) },
                     onClick = { c.onLaunch(app) }
                 )
@@ -316,12 +335,22 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
         LoadingBox(c)
     } else {
         LazyRow(
+            state = favoritesState,
             modifier = Modifier.fillMaxWidth().focusRestorer().focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(18.dp),
             contentPadding = PaddingValues(start = PAD, end = PAD, top = 12.dp, bottom = 10.dp)
         ) {
             itemsIndexed(c.apps, key = { _, app -> app.packageName }) { index, app ->
-                Tile(c, app, index)
+                Tile(
+                    c, app, index,
+                    focusRequester = if (index == favoritesState.firstVisibleItemIndex) c.contentFocus else null,
+                    upFocusRequester = when {
+                        showRecentRow -> c.focusCoordinator.recentEntry
+                        c.previewItems.isNotEmpty() -> c.focusCoordinator.previewEntry
+                        else -> c.focusCoordinator.homeNavEntry
+                    },
+                    downFocusRequester = FocusRequester.Cancel
+                )
             }
         }
     }
@@ -374,7 +403,8 @@ private fun PreviewHero(c: HomeCtx) {
  * смена приложения/загрузка карточек не двигает соседние блоки главного экрана.
  */
 @Composable
-private fun PreviewShelf(c: HomeCtx) {
+private fun PreviewShelf(c: HomeCtx, downFocusRequester: FocusRequester) {
+    val previewState = rememberLazyListState()
     val app = c.focused ?: return
     if (c.previewMode == PreviewMode.OFF) return
 
@@ -427,6 +457,7 @@ private fun PreviewShelf(c: HomeCtx) {
             }
         } else {
             LazyRow(
+                state = previewState,
                 modifier = Modifier.fillMaxWidth().weight(1f).focusRestorer().focusGroup(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(start = PAD, end = PAD, top = 7.dp, bottom = 5.dp)
@@ -441,6 +472,11 @@ private fun PreviewShelf(c: HomeCtx) {
                     Column(
                         modifier = Modifier
                             .width(156.dp)
+                            .then(if (index == previewState.firstVisibleItemIndex) Modifier.focusRequester(c.focusCoordinator.previewEntry) else Modifier)
+                            .focusProperties {
+                                up = c.focusCoordinator.homeNavEntry
+                                down = downFocusRequester
+                            }
                             // focusRestorer на LazyRow сохраняет последнюю карточку полки.
                             .onFocusChanged { if (it.isFocused) c.onPreviewFocused(item) }
                             .clickable(
@@ -506,9 +542,10 @@ private fun PreviewShelf(c: HomeCtx) {
 @Composable
 private fun ColumnScope.GridHome(c: HomeCtx) {
     val tileH = tileDims(c.st, TileKind.WIDE).second
+    val gridState = rememberLazyGridState()
     Spacer(Modifier.height(12.dp))
     PreviewHero(c)
-    PreviewShelf(c)
+    PreviewShelf(c, c.contentFocus)
     Spacer(Modifier.weight(1f))
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = PAD),
@@ -523,13 +560,21 @@ private fun ColumnScope.GridHome(c: HomeCtx) {
     } else {
         LazyHorizontalGrid(
             rows = GridCells.Fixed(2),
+            state = gridState,
             modifier = Modifier.fillMaxWidth().height(tileH * 2 + 22.dp + 28.dp).focusRestorer().focusGroup(),
             contentPadding = PaddingValues(start = PAD, end = PAD, top = 14.dp, bottom = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(20.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             gridItemsIndexed(c.apps, key = { _, app -> app.packageName }) { index, app ->
-                Tile(c, app, index)
+                Tile(
+                    c, app, index,
+                    focusRequester = if (index == gridState.firstVisibleItemIndex) c.contentFocus else null,
+                    upFocusRequester = if (index % 2 == 0) {
+                        if (c.previewItems.isNotEmpty()) c.focusCoordinator.previewEntry else c.focusCoordinator.homeNavEntry
+                    } else null,
+                    downFocusRequester = if (index % 2 == 1) FocusRequester.Cancel else null
+                )
             }
         }
     }
