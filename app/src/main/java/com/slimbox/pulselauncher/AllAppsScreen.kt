@@ -11,7 +11,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -38,6 +39,7 @@ fun ColumnScope.AllAppsScreen(
     onLaunch: (InstalledApp) -> Unit,
     onOpenMenu: (InstalledApp) -> Unit
 ) {
+    val gridState = rememberLazyGridState()
     Spacer(Modifier.height(18.dp))
     Column(Modifier.fillMaxWidth().padding(horizontal = AppsScreenSide)) {
         Text(
@@ -56,6 +58,7 @@ fun ColumnScope.AllAppsScreen(
         }
     }
     LazyVerticalGrid(
+        state = gridState,
         columns = GridCells.FixedSize(
             if (skin.shell == Shell.REELO_CINEMA) tileDims(settings, TileKind.WIDE).first + 24.dp
             else tileDims(settings, skin.tileKind).first
@@ -66,7 +69,7 @@ fun ColumnScope.AllAppsScreen(
         horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(26.dp)
     ) {
-        items(apps, key = { it.packageName }) { app ->
+        itemsIndexed(apps, key = { _, app -> app.packageName }) { index, app ->
             Box(
                 Modifier.padding(
                     horizontal = if (skin.shell == Shell.REELO_CINEMA) 8.dp else 0.dp,
@@ -81,7 +84,8 @@ fun ColumnScope.AllAppsScreen(
                     sizeOverride = null,
                     tileAccent = resolveAccent(settings.accent, skin, app.dominantColor),
                     pinned = app.packageName in pinnedPackages,
-                    focusRequester = if (apps.firstOrNull()?.packageName == app.packageName) entryFocus else null,
+                    focusRequester = if (index == gridState.firstVisibleItemIndex) entryFocus else null,
+                    autoBringIntoView = false,
                     onFocused = {},
                     onClick = { onLaunch(app) },
                     onLongClick = { onOpenMenu(app) }
