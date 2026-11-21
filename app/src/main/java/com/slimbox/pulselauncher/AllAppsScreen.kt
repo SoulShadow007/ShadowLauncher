@@ -3,6 +3,7 @@ package com.slimbox.pulselauncher
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,7 +27,7 @@ import androidx.compose.ui.unit.sp
 private val AppsScreenSide = 44.dp
 
 @Composable
-fun AllAppsScreen(
+fun ColumnScope.AllAppsScreen(
     apps: List<InstalledApp>,
     settings: LauncherSettings,
     skin: Skin,
