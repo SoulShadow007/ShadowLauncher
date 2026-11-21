@@ -37,8 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
@@ -105,17 +104,10 @@ fun ColumnScope.HomeContent(c: HomeCtx) {
 
 @Composable
 private fun Tile(c: HomeCtx, app: InstalledApp, index: Int, verticalGrid: Boolean = false) {
-    // FocusRequester должен оставаться на одном и том же узле.
-    // Перенос одного requester между карточками при каждом onFocusChanged
-    // отсоединял текущую цель фокуса во время DPAD-переходов.
-    Box(Modifier.focusProperties {
-        // В горизонтальной полке каждая плитка находится в одном ряду,
-        // поэтому UP ведёт к рекомендациям. В двухрядной сетке нельзя
-        // перехватывать UP у нижнего ряда: он должен вести к плитке над ним.
-        if (c.previewItems.isNotEmpty() && (!verticalGrid || index == 0)) {
-            up = c.previewFocusRequester
-        }
-    }) {
+    // Не задаём UP вручную: LazyRow/LazyHorizontalGrid виртуализируют элементы,
+    // и FocusRequester первой карточки может указывать на уже удалённый узел.
+    // focusRestorer на группе ниже восстанавливает последнюю доступную карточку.
+    Box {
     AppTile(
         app = app,
         st = c.st,
@@ -289,7 +281,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
             Text("НЕДАВНО ЗАПУСКАЛИ", color = c.skin.faint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
         }
         LazyRow(
-            modifier = Modifier.fillMaxWidth().focusGroup(),
+            modifier = Modifier.fillMaxWidth().focusRestorer().focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(start = PAD, end = PAD, top = 6.dp, bottom = 4.dp)
         ) {
@@ -432,7 +424,7 @@ private fun PreviewShelf(c: HomeCtx) {
             }
         } else {
             LazyRow(
-                modifier = Modifier.fillMaxWidth().weight(1f).focusGroup(),
+                modifier = Modifier.fillMaxWidth().weight(1f).focusRestorer().focusGroup(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(start = PAD, end = PAD, top = 7.dp, bottom = 5.dp)
             ) {
@@ -446,10 +438,7 @@ private fun PreviewShelf(c: HomeCtx) {
                     Column(
                         modifier = Modifier
                             .width(156.dp)
-                            // Стабильная точка входа в полку: requester не мигрирует
-                            // между элементами при изменении selectedPreview.
-                            .then(if (index == 0) Modifier.focusRequester(c.previewFocusRequester) else Modifier)
-                            .focusProperties { down = c.contentFocus }
+                            // focusRestorer на LazyRow сохраняет последнюю карточку полки.
                             .onFocusChanged { if (it.isFocused) c.onPreviewFocused(item) }
                             .clickable(
                                 interactionSource = interactionSource,
@@ -531,7 +520,7 @@ private fun ColumnScope.GridHome(c: HomeCtx) {
     } else {
         LazyHorizontalGrid(
             rows = GridCells.Fixed(2),
-            modifier = Modifier.fillMaxWidth().height(tileH * 2 + 22.dp + 28.dp).focusGroup(),
+            modifier = Modifier.fillMaxWidth().height(tileH * 2 + 22.dp + 28.dp).focusRestorer().focusGroup(),
             contentPadding = PaddingValues(start = PAD, end = PAD, top = 14.dp, bottom = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(20.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
