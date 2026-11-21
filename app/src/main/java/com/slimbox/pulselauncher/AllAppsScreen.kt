@@ -61,7 +61,7 @@ fun ColumnScope.AllAppsScreen(
             else tileDims(settings, skin.tileKind).first
         ),
         modifier = Modifier.fillMaxWidth().weight(1f)
-            .focusRequester(entryFocus).focusRestorer().focusGroup(),
+            .focusRestorer().focusGroup(),
         contentPadding = PaddingValues(start = AppsScreenSide, end = AppsScreenSide, top = 36.dp, bottom = 124.dp),
         horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(26.dp)
@@ -81,7 +81,7 @@ fun ColumnScope.AllAppsScreen(
                     sizeOverride = null,
                     tileAccent = resolveAccent(settings.accent, skin, app.dominantColor),
                     pinned = app.packageName in pinnedPackages,
-                    focusRequester = null,
+                    focusRequester = if (apps.firstOrNull()?.packageName == app.packageName) entryFocus else null,
                     onFocused = {},
                     onClick = { onLaunch(app) },
                     onLongClick = { onOpenMenu(app) }
