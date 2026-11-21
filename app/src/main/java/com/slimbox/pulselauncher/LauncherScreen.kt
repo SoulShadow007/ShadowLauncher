@@ -880,53 +880,15 @@ fun LauncherScreen(homeTick: Int) {
                         }
 
                         Screen.ALL_APPS -> {
-                            Spacer(Modifier.height(18.dp))
-                            Column(Modifier.fillMaxWidth().padding(horizontal = SIDE)) {
-                                Text(
-                                    skin.title("Все приложения (${allApps.size})"),
-                                    color = skin.text,
-                                    fontSize = 24.sp,
-                                    fontFamily = skin.heading,
-                                    fontWeight = skin.headingWeight
-                                )
-                                if (settings.showHint) {
-                                    Text(
-                                        "Удерживайте ОК на приложении — меню. Галочка на плитке: приложение уже на главной",
-                                        color = skin.faint,
-                                        fontSize = 15.sp
-                                    )
-                                }
-                            }
-                            LazyVerticalGrid(
-                                // Ячейка равна ширине плитки, лишнее место делится по краям:
-                                // плитки стоят близко друг к другу и группа центрируется
-                                columns = GridCells.FixedSize(if (skin.shell == Shell.REELO_CINEMA) tileDims(settings, TileKind.WIDE).first + 24.dp else tileDims(settings, skin.tileKind).first),
-                                modifier = Modifier.fillMaxWidth().weight(1f).focusRequester(appsFocus).focusRestorer().focusGroup(),
-                                contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 36.dp, bottom = 124.dp),
-                                horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
-                                verticalArrangement = Arrangement.spacedBy(26.dp)
-                            ) {
-                                gridItems(allApps, key = { it.packageName }) { app ->
-                                    Box(Modifier.padding(horizontal = if (skin.shell == Shell.REELO_CINEMA) 8.dp else 0.dp, vertical = if (skin.shell == Shell.REELO_CINEMA) 14.dp else 0.dp)) {
-                                    AppTile(
-                                        app = app,
-                                        st = settings,
-                                        skin = skin,
-                                        kind = if (skin.shell == Shell.REELO_CINEMA) TileKind.WIDE else skin.tileKind,
-                                        sizeOverride = null,
-                                        tileAccent = resolveAccent(settings.accent, skin, app.dominantColor),
-                                        pinned = app.packageName in pinned,
-                                        focusRequester = null,
-                                        // focusedApp используется на главном экране, но не в сетке приложений.
-                                        // Не заставляем весь экран пересобираться при каждом шаге DPAD.
-                                        onFocused = {},
-
-                                        onClick = { launchApp(app) },
-                                        onLongClick = { menuFromHome = false; menuTargetApp = app },
-                                    )
-                                    }
-                                }
-                            }
+                            AllAppsScreen(
+                                apps = allApps,
+                                settings = settings,
+                                skin = skin,
+                                pinnedPackages = pinned.toSet(),
+                                entryFocus = appsFocus,
+                                onLaunch = { launchApp(it) },
+                                onOpenMenu = { app -> menuFromHome = false; menuTargetApp = app }
+                            )
                         }
 
                         Screen.SETTINGS -> { }
