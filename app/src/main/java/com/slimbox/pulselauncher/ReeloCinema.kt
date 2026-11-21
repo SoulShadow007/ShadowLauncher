@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -376,7 +377,7 @@ private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color, previewFoc
             }
         } else {
             LazyRow(
-                modifier = Modifier.fillMaxWidth().weight(1f).focusGroup(),
+                modifier = Modifier.fillMaxWidth().weight(1f).focusRequester(previewFocusRequester).focusRestorer().focusGroup(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(top = 5.dp, bottom = 6.dp, end = 16.dp)
             ) {
@@ -388,7 +389,7 @@ private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color, previewFoc
                     val shape = RoundedCornerShape(13.dp)
                     Column(
                         modifier = Modifier.width(204.dp)
-                            .then(if (item == visibleItems.firstOrNull()) Modifier.focusRequester(previewFocusRequester).focusProperties { up = sectionFocusRequester } else Modifier)
+                            .focusProperties { up = sectionFocusRequester }
                             .onFocusChanged { if (it.isFocused) c.onPreviewFocused(item) }
                             .clip(shape)
                             .border(if (focused) 3.dp else 1.dp,
