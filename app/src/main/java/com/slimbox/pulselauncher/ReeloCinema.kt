@@ -69,10 +69,10 @@ fun ReeloCinemaHome(c: HomeCtx) {
     val accent = Color(0xFFFF3B91)
     val heroItem = c.selectedPreview ?: c.previewItems.firstOrNull()
     val context = LocalContext.current
-    val previewFocusRequester = remember { FocusRequester() }
-    val headerAppsFocusRequester = remember { FocusRequester() }
-    val secondaryFocusRequester = remember { FocusRequester() }
-    val sectionFocusRequester = remember { FocusRequester() }
+    val previewFocusRequester = c.focusCoordinator.reeloShelf
+    val headerAppsFocusRequester = c.focusCoordinator.reeloHeaderApps
+    val secondaryFocusRequester = c.focusCoordinator.reeloSecondaryAction
+    val sectionFocusRequester = c.focusCoordinator.reeloSectionPicker
     val heroImageRequest = remember(heroItem?.posterUri) {
         heroItem?.posterUri?.takeIf { it.isNotBlank() }?.let {
             ImageRequest.Builder(context).data(it).size(Size.ORIGINAL).crossfade(false).build()
