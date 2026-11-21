@@ -712,7 +712,7 @@ fun LauncherScreen(homeTick: Int) {
                     )
                 }
 
-                // Vertical D-pad entry: the Home button returns to the preview shelf when available.
+                // Vertical D-pad entry: Home returns to preview, then recents, then favorites.
                 @Composable
                 fun NavSlot() {
                     NavBar(
