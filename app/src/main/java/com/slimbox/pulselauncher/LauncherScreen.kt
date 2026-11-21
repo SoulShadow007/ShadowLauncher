@@ -8,6 +8,7 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
+import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -58,6 +59,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -586,7 +588,11 @@ fun LauncherScreen(homeTick: Int) {
         }
     }
 
-    BackHandler(enabled = true) {
+    // Одна логика Back для системной кнопки и D-pad BACK на Android TV.
+    // На некоторых TV-прошивках KEYCODE_BACK сначала проходит как обычное key event,
+    // а не как системный onBackPressed; обрабатываем его на корневом узле, чтобы
+    // первый клик не терялся из-за дочерних focusable-компонентов.
+    val handleBack: () -> Unit = {
         when {
             showHomeHint -> showHomeHint = false
             showTokenDialog -> showTokenDialog = false
@@ -603,13 +609,16 @@ fun LauncherScreen(homeTick: Int) {
             settingsOpen -> settingsOpen = false
             activeScreen != Screen.HOME -> activeScreen = Screen.HOME
             else -> {
-                // На корневом экране Back не должен насильно переводить фокус
-                // на первую карточку: она может быть виртуализирована/вне экрана.
-                // Оставляем текущий D-pad focus на месте.
                 lastInteraction[0] = System.currentTimeMillis()
+                // BACK на главном экране не должен оставлять Compose без focused node.
+                scope.launch {
+                    delay(80)
+                    try { contentFocus.requestFocus() } catch (_: Exception) { }
+                }
             }
         }
     }
+    BackHandler(enabled = true, onBack = handleBack)
 
     val tmp = tempStr
     val weatherStatus = when {
@@ -635,7 +644,16 @@ fun LauncherScreen(homeTick: Int) {
             modifier = Modifier
                 .fillMaxSize()
                 .background(skin.bg)
-                .onPreviewKeyEvent { lastInteraction[0] = System.currentTimeMillis(); false }
+                .onPreviewKeyEvent { event ->
+                    lastInteraction[0] = System.currentTimeMillis()
+                    val isBack = event.nativeKeyEvent.keyCode == AndroidKeyEvent.KEYCODE_BACK
+                    if (isBack) {
+                        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                            handleBack()
+                        }
+                        true
+                    } else false
+                }
                 .pointerInput(Unit) {
                     // мышь — вспомогательное устройство: только сбрасывает заставку и счётчик бездействия
                     awaitPointerEventScope {
