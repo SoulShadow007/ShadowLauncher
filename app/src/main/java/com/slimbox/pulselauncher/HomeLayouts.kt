@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -115,7 +116,7 @@ private fun Tile(c: HomeCtx, app: InstalledApp, index: Int) {
         st = c.st,
         skin = c.skin,
         tileAccent = resolveAccent(c.st.accent, c.skin, app.dominantColor),
-        focusRequester = if (index == 0) c.contentFocus else null,
+        focusRequester = null,
         onFocused = { c.onFocused(app) },
         onClick = { c.onLaunch(app) },
         onLongClick = { c.onMenu(app) }
@@ -315,7 +316,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
         LoadingBox(c)
     } else {
         LazyRow(
-            modifier = Modifier.fillMaxWidth().focusRestorer().focusGroup(),
+            modifier = Modifier.fillMaxWidth().focusRequester(c.contentFocus).focusRestorer().focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(18.dp),
             contentPadding = PaddingValues(start = PAD, end = PAD, top = 12.dp, bottom = 10.dp)
         ) {
@@ -522,7 +523,7 @@ private fun ColumnScope.GridHome(c: HomeCtx) {
     } else {
         LazyHorizontalGrid(
             rows = GridCells.Fixed(2),
-            modifier = Modifier.fillMaxWidth().height(tileH * 2 + 22.dp + 28.dp).focusRestorer().focusGroup(),
+            modifier = Modifier.fillMaxWidth().height(tileH * 2 + 22.dp + 28.dp).focusRequester(c.contentFocus).focusRestorer().focusGroup(),
             contentPadding = PaddingValues(start = PAD, end = PAD, top = 14.dp, bottom = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(20.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
