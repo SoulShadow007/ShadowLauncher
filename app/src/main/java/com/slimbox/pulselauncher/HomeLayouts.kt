@@ -104,12 +104,17 @@ fun ColumnScope.HomeContent(c: HomeCtx) {
 }
 
 @Composable
-private fun Tile(c: HomeCtx, app: InstalledApp, index: Int) {
+private fun Tile(c: HomeCtx, app: InstalledApp, index: Int, verticalGrid: Boolean = false) {
     // FocusRequester должен оставаться на одном и том же узле.
     // Перенос одного requester между карточками при каждом onFocusChanged
     // отсоединял текущую цель фокуса во время DPAD-переходов.
     Box(Modifier.focusProperties {
-        if (c.previewItems.isNotEmpty()) up = c.previewFocusRequester
+        // В горизонтальной полке каждая плитка находится в одном ряду,
+        // поэтому UP ведёт к рекомендациям. В двухрядной сетке нельзя
+        // перехватывать UP у нижнего ряда: он должен вести к плитке над ним.
+        if (c.previewItems.isNotEmpty() && (!verticalGrid || index == 0)) {
+            up = c.previewFocusRequester
+        }
     }) {
     AppTile(
         app = app,
@@ -321,7 +326,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
             contentPadding = PaddingValues(start = PAD, end = PAD, top = 12.dp, bottom = 10.dp)
         ) {
             itemsIndexed(c.apps, key = { _, app -> app.packageName }) { index, app ->
-                Tile(c, app, index)
+                Tile(c, app, index, verticalGrid = true)
             }
         }
     }
