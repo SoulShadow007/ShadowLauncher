@@ -326,7 +326,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
             contentPadding = PaddingValues(start = PAD, end = PAD, top = 12.dp, bottom = 10.dp)
         ) {
             itemsIndexed(c.apps, key = { _, app -> app.packageName }) { index, app ->
-                Tile(c, app, index, verticalGrid = true)
+                Tile(c, app, index)
             }
         }
     }
@@ -537,7 +537,7 @@ private fun ColumnScope.GridHome(c: HomeCtx) {
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             gridItemsIndexed(c.apps, key = { _, app -> app.packageName }) { index, app ->
-                Tile(c, app, index)
+                Tile(c, app, index, verticalGrid = true)
             }
         }
     }
