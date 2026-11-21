@@ -12,6 +12,8 @@ import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -598,12 +600,10 @@ fun LauncherScreen(homeTick: Int) {
             settingsOpen -> settingsOpen = false
             activeScreen != Screen.HOME -> activeScreen = Screen.HOME
             else -> {
+                // BACK на HOME — no-op: сохраняем текущий фокус.
+                // Нельзя принудительно возвращаться к первой ячейке LazyRow:
+                // при прокрутке она виртуализирована и FocusRequester уже не имеет цели.
                 lastInteraction[0] = System.currentTimeMillis()
-                // BACK на главном экране не должен оставлять Compose без focused node.
-                scope.launch {
-                    delay(80)
-                    try { contentFocus.requestFocus() } catch (_: Exception) { }
-                }
             }
         }
     }
@@ -896,7 +896,7 @@ fun LauncherScreen(homeTick: Int) {
                                 // Ячейка равна ширине плитки, лишнее место делится по краям:
                                 // плитки стоят близко друг к другу и группа центрируется
                                 columns = GridCells.FixedSize(if (skin.shell == Shell.REELO_CINEMA) tileDims(settings, TileKind.WIDE).first + 24.dp else tileDims(settings, skin.tileKind).first),
-                                modifier = Modifier.fillMaxWidth().weight(1f).focusGroup(),
+                                modifier = Modifier.fillMaxWidth().weight(1f).focusRequester(appsFocus).focusRestorer().focusGroup(),
                                 contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 36.dp, bottom = 124.dp),
                                 horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
                                 verticalArrangement = Arrangement.spacedBy(26.dp)
@@ -911,7 +911,7 @@ fun LauncherScreen(homeTick: Int) {
                                         sizeOverride = null,
                                         tileAccent = resolveAccent(settings.accent, skin, app.dominantColor),
                                         pinned = app.packageName in pinned,
-                                        focusRequester = if (allApps.isNotEmpty() && app.packageName == allApps.first().packageName) appsFocus else null,
+                                        focusRequester = null,
                                         // focusedApp используется на главном экране, но не в сетке приложений.
                                         // Не заставляем весь экран пересобираться при каждом шаге DPAD.
                                         onFocused = {},
