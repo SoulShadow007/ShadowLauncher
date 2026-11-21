@@ -51,7 +51,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.key
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -121,12 +120,11 @@ fun LauncherScreen(homeTick: Int) {
     var activeScreen by remember { mutableStateOf(Screen.HOME) }
     var settingsOpen by remember { mutableStateOf(false) }
     val lastInteraction = remember { LongArray(1) { System.currentTimeMillis() } }
-    // Отдельные цели фокуса для разных экранов: один FocusRequester нельзя
-    // одновременно привязывать к главной кнопке/плитке и сетке всех приложений.
-    val contentFocus = remember { FocusRequester() }
-    val appsFocus = remember { FocusRequester() }
-    val previewFocus = remember { FocusRequester() }
-    val settingsFocus = remember { FocusRequester() }
+    // Все долговременные цели D-pad принадлежат одному координатору.
+    val focusCoordinator = remember { LauncherFocusCoordinator() }
+    val contentFocus = focusCoordinator.homeEntry
+    val appsFocus = focusCoordinator.appsEntry
+    val settingsFocus = focusCoordinator.settingsEntry
 
     var allApps by remember { mutableStateOf<List<InstalledApp>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
@@ -364,11 +362,8 @@ fun LauncherScreen(homeTick: Int) {
     // Запрашиваем стартовый фокус после следующего кадра, когда target уже в дереве.
     LaunchedEffect(activeScreen, resumed, settings.shell, pinnedApps.isEmpty(), allApps.isEmpty()) {
         if (!resumed) return@LaunchedEffect
-        withFrameNanos { }
-        when (activeScreen) {
-            Screen.HOME -> runCatching { contentFocus.requestFocus() }
-            Screen.ALL_APPS -> if (allApps.isNotEmpty()) runCatching { appsFocus.requestFocus() }
-            else -> Unit
+        runCatching {
+            focusCoordinator.requestInitialFocus(activeScreen, allApps.isNotEmpty())
         }
     }
 
@@ -723,8 +718,7 @@ fun LauncherScreen(homeTick: Int) {
                 @Composable
                 fun SettingsOverlay() {
                     LaunchedEffect(Unit) {
-                        delay(80)
-                        try { settingsFocus.requestFocus() } catch (_: Exception) { }
+                        runCatching { focusCoordinator.requestSettingsFocus() }
                     }
                     SettingsScreen(
                                 st = settings,
@@ -828,7 +822,7 @@ fun LauncherScreen(homeTick: Int) {
                                     apps = pinnedApps,
                                     focused = homePreviewApp,
                                     contentFocus = contentFocus,
-                                    previewFocusRequester = previewFocus,
+                                    focusCoordinator = focusCoordinator,
                                     isLoading = isLoading,
                                     recents = recentApps,
                                     previewItems = previewItems,
