@@ -105,7 +105,9 @@ fun ColumnScope.HomeContent(c: HomeCtx) {
 
 @Composable
 private fun Tile(c: HomeCtx, app: InstalledApp, index: Int) {
-    // Возвращаем фокус к последней выбранной плитке, а не всегда к первой.
+    // FocusRequester должен оставаться на одном и том же узле.
+    // Перенос одного requester между карточками при каждом onFocusChanged
+    // отсоединял текущую цель фокуса во время DPAD-переходов.
     Box(Modifier.focusProperties {
         if (c.previewItems.isNotEmpty()) up = c.previewFocusRequester
     }) {
@@ -114,7 +116,7 @@ private fun Tile(c: HomeCtx, app: InstalledApp, index: Int) {
         st = c.st,
         skin = c.skin,
         tileAccent = resolveAccent(c.st.accent, c.skin, app.dominantColor),
-        focusRequester = if (app.packageName == c.focused?.packageName) c.contentFocus else null,
+        focusRequester = if (index == 0) c.contentFocus else null,
         onFocused = { c.onFocused(app) },
         onClick = { c.onLaunch(app) },
         onLongClick = { c.onMenu(app) }
@@ -439,8 +441,9 @@ private fun PreviewShelf(c: HomeCtx) {
                     Column(
                         modifier = Modifier
                             .width(156.dp)
-                            // Возврат фокуса на последнюю выбранную карточку превью.
-                            .then(if (item == c.selectedPreview || (c.selectedPreview == null && index == 0)) Modifier.focusRequester(c.previewFocusRequester) else Modifier)
+                            // Стабильная точка входа в полку: requester не мигрирует
+                            // между элементами при изменении selectedPreview.
+                            .then(if (index == 0) Modifier.focusRequester(c.previewFocusRequester) else Modifier)
                             .focusProperties { down = c.contentFocus }
                             .onFocusChanged { if (it.isFocused) c.onPreviewFocused(item) }
                             .clickable(
