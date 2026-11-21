@@ -772,7 +772,7 @@ private fun NavButton(text: String, selected: Boolean, skin: Skin, accent: Color
 }
 
 @Composable
-fun NavBar(skin: Skin, accent: Color, current: Screen, onHome: () -> Unit, onApps: () -> Unit, onSettings: () -> Unit, homeFocus: FocusRequester? = null, contentFocus: FocusRequester? = null) {
+fun NavBar(skin: Skin, accent: Color, current: Screen, onHome: () -> Unit, onApps: () -> Unit, onSettings: () -> Unit, homeFocus: FocusRequester? = null, homeDownFocus: FocusRequester? = null, contentFocus: FocusRequester? = null) {
     val glass = skin.nav == NavStyle.GLASS
     val container = if (glass) {
         Modifier.clip(RoundedCornerShape(50)).background(skin.text.copy(alpha = 0.10f)).padding(4.dp)
@@ -784,7 +784,7 @@ fun NavBar(skin: Skin, accent: Color, current: Screen, onHome: () -> Unit, onApp
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (skin.nav == NavStyle.BLOCK || skin.nav == NavStyle.TICKET) 12.dp else 4.dp)
     ) {
-        NavButton("Главная", current == Screen.HOME, skin, accent, onHome, focusRequester = homeFocus, downFocusRequester = contentFocus)
+        NavButton("Главная", current == Screen.HOME, skin, accent, onHome, focusRequester = homeFocus, downFocusRequester = homeDownFocus ?: contentFocus)
         if (skin.nav == NavStyle.SPACED) Box(Modifier.width(1.dp).height(14.dp).background(skin.line))
         NavButton("Приложения", current == Screen.ALL_APPS, skin, accent, onApps, downFocusRequester = contentFocus)
         if (skin.nav == NavStyle.SPACED) Box(Modifier.width(1.dp).height(14.dp).background(skin.line))
