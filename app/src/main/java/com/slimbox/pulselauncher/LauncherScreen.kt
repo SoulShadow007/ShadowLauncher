@@ -723,7 +723,12 @@ fun LauncherScreen(homeTick: Int) {
                         onApps = { navigation.navigate(Screen.ALL_APPS) },
                         onSettings = { settingsOpen = true },
                         homeFocus = focusCoordinator.homeNavEntry,
-                        homeDownFocus = if (activeScreen == Screen.HOME && previewMode != PreviewMode.OFF && homePreviewApp != null && previewItems.isNotEmpty()) focusCoordinator.previewEntry else contentFocus,
+                        homeDownFocus = when {
+                            activeScreen != Screen.HOME -> appsFocus
+                            previewMode != PreviewMode.OFF && homePreviewApp != null && previewItems.isNotEmpty() -> focusCoordinator.previewEntry
+                            settings.showRecent && recentApps.isNotEmpty() -> focusCoordinator.recentEntry
+                            else -> contentFocus
+                        },
                         contentFocus = if (activeScreen == Screen.HOME) contentFocus else appsFocus
                     )
                 }
