@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+
 package com.slimbox.pulselauncher
 
 import androidx.compose.animation.core.animateFloatAsState
