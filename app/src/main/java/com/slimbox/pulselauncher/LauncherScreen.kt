@@ -582,28 +582,38 @@ fun LauncherScreen(homeTick: Int) {
     // а не как системный onBackPressed; обрабатываем его на корневом узле, чтобы
     // первый клик не терялся из-за дочерних focusable-компонентов.
     val handleBack: () -> Unit = {
-        when {
-            showHomeHint -> showHomeHint = false
-            showTokenDialog -> showTokenDialog = false
-            updateUi !is UpdateUi.Hidden -> {
-                updateJob?.cancel()
-                updateUi = UpdateUi.Hidden
-            }
-            showNameDialog -> showNameDialog = false
-            showPicker -> showPicker = false
-            showCityPicker -> showCityPicker = false
-            showWeather -> showWeather = false
-            previewSettingsTarget != null -> previewSettingsTarget = null
-            menuTargetApp != null -> menuTargetApp = null
-            settingsOpen -> settingsOpen = false
-            activeScreen != Screen.HOME -> navigation.returnHome()
-            else -> {
-                // BACK на HOME — no-op: сохраняем текущий фокус.
-                // Нельзя принудительно возвращаться к первой ячейке LazyRow:
-                // при прокрутке она виртуализирована и FocusRequester уже не имеет цели.
-                lastInteraction[0] = System.currentTimeMillis()
-            }
-        }
+        LauncherBackDispatcher.dispatch(
+            state = LauncherBackState(
+                homeHintVisible = showHomeHint,
+                tokenDialogVisible = showTokenDialog,
+                updateVisible = updateUi !is UpdateUi.Hidden,
+                nameDialogVisible = showNameDialog,
+                pickerVisible = showPicker,
+                cityPickerVisible = showCityPicker,
+                weatherVisible = showWeather,
+                previewSettingsVisible = previewSettingsTarget != null,
+                appMenuVisible = menuTargetApp != null,
+                settingsVisible = settingsOpen,
+                currentScreen = activeScreen
+            ),
+            actions = LauncherBackActions(
+                dismissHomeHint = { showHomeHint = false },
+                dismissTokenDialog = { showTokenDialog = false },
+                dismissUpdate = {
+                    updateJob?.cancel()
+                    updateUi = UpdateUi.Hidden
+                },
+                dismissNameDialog = { showNameDialog = false },
+                dismissPicker = { showPicker = false },
+                dismissCityPicker = { showCityPicker = false },
+                dismissWeather = { showWeather = false },
+                dismissPreviewSettings = { previewSettingsTarget = null },
+                dismissAppMenu = { menuTargetApp = null },
+                dismissSettings = { settingsOpen = false },
+                returnHome = { navigation.returnHome() },
+                preserveHomeFocus = { lastInteraction[0] = System.currentTimeMillis() }
+            )
+        )
     }
     BackHandler(enabled = true, onBack = handleBack)
 
