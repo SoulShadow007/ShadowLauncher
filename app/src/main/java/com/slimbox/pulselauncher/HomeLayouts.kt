@@ -117,9 +117,9 @@ private fun Tile(
     upFocusRequester: FocusRequester? = null,
     downFocusRequester: FocusRequester? = null
 ) {
-    // Не задаём UP вручную: LazyRow/LazyHorizontalGrid виртуализируют элементы,
-    // и FocusRequester первой карточки может указывать на уже удалённый узел.
-    // focusRestorer на группе ниже восстанавливает последнюю доступную карточку.
+    // Входной requester привязывается к первой видимой карточке, а не к index 0:
+    // после горизонтальной прокрутки первый элемент может быть удалён из Compose-дерева.
+    // UP/DOWN между полками задаются явно, внутри полки LEFT/RIGHT остаются штатными.
     Box {
     AppTile(
         app = app,
