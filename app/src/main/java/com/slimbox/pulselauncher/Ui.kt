@@ -624,7 +624,7 @@ fun ClockBlock(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun NavButton(text: String, selected: Boolean, skin: Skin, accent: Color, onClick: () -> Unit) {
+private fun NavButton(text: String, selected: Boolean, skin: Skin, accent: Color, onClick: () -> Unit, focusRequester: FocusRequester? = null, downFocusRequester: FocusRequester? = null) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
@@ -646,6 +646,8 @@ private fun NavButton(text: String, selected: Boolean, skin: Skin, accent: Color
         label = "NavGlassColor"
     )
     val click = Modifier
+        .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+        .then(if (downFocusRequester != null) Modifier.focusProperties { down = downFocusRequester } else Modifier)
         .graphicsLayer {
             val scale = 1f + activeProgress * 0.025f
             scaleX = scale
@@ -770,7 +772,7 @@ private fun NavButton(text: String, selected: Boolean, skin: Skin, accent: Color
 }
 
 @Composable
-fun NavBar(skin: Skin, accent: Color, current: Screen, onHome: () -> Unit, onApps: () -> Unit, onSettings: () -> Unit) {
+fun NavBar(skin: Skin, accent: Color, current: Screen, onHome: () -> Unit, onApps: () -> Unit, onSettings: () -> Unit, homeFocus: FocusRequester? = null, contentFocus: FocusRequester? = null) {
     val glass = skin.nav == NavStyle.GLASS
     val container = if (glass) {
         Modifier.clip(RoundedCornerShape(50)).background(skin.text.copy(alpha = 0.10f)).padding(4.dp)
@@ -782,11 +784,11 @@ fun NavBar(skin: Skin, accent: Color, current: Screen, onHome: () -> Unit, onApp
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (skin.nav == NavStyle.BLOCK || skin.nav == NavStyle.TICKET) 12.dp else 4.dp)
     ) {
-        NavButton("Главная", current == Screen.HOME, skin, accent, onHome)
+        NavButton("Главная", current == Screen.HOME, skin, accent, onHome, focusRequester = homeFocus, downFocusRequester = contentFocus)
         if (skin.nav == NavStyle.SPACED) Box(Modifier.width(1.dp).height(14.dp).background(skin.line))
-        NavButton("Приложения", current == Screen.ALL_APPS, skin, accent, onApps)
+        NavButton("Приложения", current == Screen.ALL_APPS, skin, accent, onApps, downFocusRequester = contentFocus)
         if (skin.nav == NavStyle.SPACED) Box(Modifier.width(1.dp).height(14.dp).background(skin.line))
-        NavButton("Настройки", current == Screen.SETTINGS, skin, accent, onSettings)
+        NavButton("Настройки", current == Screen.SETTINGS, skin, accent, onSettings, downFocusRequester = contentFocus)
     }
 }
 
@@ -863,7 +865,10 @@ fun AppTile(
     onFocused: () -> Unit,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    bringIntoViewOnFocus: Boolean = true
+    bringIntoViewOnFocus: Boolean = true,
+    autoBringIntoView: Boolean = true,
+    upFocusRequester: FocusRequester? = null,
+    downFocusRequester: FocusRequester? = null
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
@@ -950,7 +955,7 @@ fun AppTile(
     LaunchedEffect(isFocused) {
         if (isFocused) {
             onFocused()
-            if (bringIntoViewOnFocus && tileBox.width > 0) {
+            if (autoBringIntoView && bringIntoViewOnFocus && tileBox.width > 0) {
                 try {
                     // На горизонтальной полке оставляем дополнительный запас для масштаба и тени.
                     // LazyVerticalGrid самостоятельно прокручивает сфокусированную ячейку.
@@ -967,7 +972,7 @@ fun AppTile(
             .wrapContentWidth(Alignment.CenterHorizontally)
             .width(w)
             .then(
-                if (bringIntoViewOnFocus) Modifier
+                if (autoBringIntoView) Modifier
                     .bringIntoViewRequester(bringRequester)
                     .onSizeChanged { tileBox = it }
                 else Modifier
@@ -1022,6 +1027,10 @@ fun AppTile(
                     if (marquee && isActive) drawBulbs(tileAccent, (bulbT.value * 12f).toInt())
                 }
                 .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                .then(if (upFocusRequester != null || downFocusRequester != null) Modifier.focusProperties {
+                    if (upFocusRequester != null) up = upFocusRequester
+                    if (downFocusRequester != null) down = downFocusRequester
+                } else Modifier)
                 .hoverable(interactionSource)
                 .combinedClickable(
                     interactionSource = interactionSource,
