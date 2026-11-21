@@ -59,7 +59,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -648,7 +647,7 @@ fun LauncherScreen(homeTick: Int) {
                     lastInteraction[0] = System.currentTimeMillis()
                     val isBack = event.nativeKeyEvent.keyCode == AndroidKeyEvent.KEYCODE_BACK
                     if (isBack) {
-                        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                        if (event.nativeKeyEvent.action == AndroidKeyEvent.ACTION_DOWN && event.nativeKeyEvent.repeatCount == 0) {
                             handleBack()
                         }
                         true
