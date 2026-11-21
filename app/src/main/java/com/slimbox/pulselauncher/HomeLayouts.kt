@@ -300,7 +300,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
         }
         LazyRow(
             state = recentState,
-            modifier = Modifier.fillMaxWidth().focusRestorer().focusGroup(),
+            modifier = Modifier.fillMaxWidth().focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(start = PAD, end = PAD, top = 6.dp, bottom = 4.dp)
         ) {
@@ -336,7 +336,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
     } else {
         LazyRow(
             state = favoritesState,
-            modifier = Modifier.fillMaxWidth().focusRestorer().focusGroup(),
+            modifier = Modifier.fillMaxWidth().focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(18.dp),
             contentPadding = PaddingValues(start = PAD, end = PAD, top = 12.dp, bottom = 10.dp)
         ) {
@@ -458,7 +458,7 @@ private fun PreviewShelf(c: HomeCtx, downFocusRequester: FocusRequester) {
         } else {
             LazyRow(
                 state = previewState,
-                modifier = Modifier.fillMaxWidth().weight(1f).focusRestorer().focusGroup(),
+                modifier = Modifier.fillMaxWidth().weight(1f).focusGroup(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(start = PAD, end = PAD, top = 7.dp, bottom = 5.dp)
             ) {
