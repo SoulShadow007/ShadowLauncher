@@ -69,6 +69,7 @@ fun ReeloCinemaHome(c: HomeCtx) {
     val heroItem = c.selectedPreview ?: c.previewItems.firstOrNull()
     val context = LocalContext.current
     val previewFocusRequester = remember { FocusRequester() }
+    val headerAppsFocusRequester = remember { FocusRequester() }
     val secondaryFocusRequester = remember { FocusRequester() }
     val sectionFocusRequester = remember { FocusRequester() }
     val heroImageRequest = remember(heroItem?.posterUri) {
@@ -122,7 +123,7 @@ fun ReeloCinemaHome(c: HomeCtx) {
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Верхняя панель — сдержанная, чтобы не спорить с постером.
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(modifier = Modifier.fillMaxWidth().focusGroup(), verticalAlignment = Alignment.CenterVertically) {
                 Text("REELO", color = white, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 2.4.sp)
                 Spacer(Modifier.width(18.dp))
                 Box(Modifier.width(1.dp).height(22.dp).background(Color.White.copy(alpha = 0.28f)))
@@ -151,7 +152,12 @@ fun ReeloCinemaHome(c: HomeCtx) {
                     }
                 }
                 Spacer(Modifier.width(16.dp))
-                ReeloHeaderButton(label = "ПРИЛОЖЕНИЯ", onClick = c.openApps)
+                ReeloHeaderButton(
+                    label = "ПРИЛОЖЕНИЯ",
+                    focusRequester = headerAppsFocusRequester,
+                    downFocusRequester = c.contentFocus,
+                    onClick = c.openApps
+                )
                 Spacer(Modifier.width(22.dp))
                 if (c.st.weatherShow) {
                     c.weatherSlot()
@@ -201,6 +207,7 @@ fun ReeloCinemaHome(c: HomeCtx) {
                                 else if (c.reeloNativeInstalled) "ОТКРЫТЬ REELO  ›"
                                 else "ОТКРЫТЬ REELO.ONE  ›",
                             focusRequester = c.contentFocus,
+                            upFocusRequester = headerAppsFocusRequester,
                             onClick = if (heroItem != null) ({ c.onPreviewClick(heroItem) }) else c.onOpenReelo
                         )
                         ReeloSecondaryButton(
@@ -220,13 +227,14 @@ fun ReeloCinemaHome(c: HomeCtx) {
 }
 
 @Composable
-private fun ReeloLaunchButton(label: String, focusRequester: FocusRequester, onClick: () -> Unit) {
+private fun ReeloLaunchButton(label: String, focusRequester: FocusRequester, upFocusRequester: FocusRequester, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val shape = RoundedCornerShape(16.dp)
     Row(
         modifier = Modifier.width(300.dp).height(62.dp)
             .focusRequester(focusRequester)
+            .focusProperties { up = upFocusRequester }
             .clip(shape)
             .background(Brush.horizontalGradient(listOf(Color(0xFFFA238B), Color(0xFFB72CFF))))
             .border(if (focused) 3.dp else 1.dp, Color.White.copy(alpha = if (focused) 0.95f else 0.25f), shape)
@@ -240,11 +248,13 @@ private fun ReeloLaunchButton(label: String, focusRequester: FocusRequester, onC
 }
 
 @Composable
-private fun ReeloHeaderButton(label: String, onClick: () -> Unit) {
+private fun ReeloHeaderButton(label: String, focusRequester: FocusRequester, downFocusRequester: FocusRequester, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     Box(
-        Modifier.clip(RoundedCornerShape(11.dp))
+        Modifier.focusRequester(focusRequester)
+            .focusProperties { down = downFocusRequester }
+            .clip(RoundedCornerShape(11.dp))
             .background(if (focused) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.30f))
             .border(if (focused) 2.dp else 1.dp, Color.White.copy(alpha = if (focused) 0.85f else 0.25f), RoundedCornerShape(11.dp))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
