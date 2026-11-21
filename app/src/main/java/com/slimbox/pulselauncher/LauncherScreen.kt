@@ -87,8 +87,6 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-enum class Screen { HOME, ALL_APPS, SETTINGS, ZEN }
-
 private val DefaultAccent = Color(0xFFFF5B2E)
 private val SIDE = 44.dp
 
