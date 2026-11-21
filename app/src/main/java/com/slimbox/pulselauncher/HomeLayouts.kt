@@ -62,7 +62,7 @@ class HomeCtx(
     val apps: List<InstalledApp>,
     val focused: InstalledApp?,
     val contentFocus: FocusRequester,
-    val previewFocusRequester: FocusRequester,
+    val focusCoordinator: LauncherFocusCoordinator,
     val isLoading: Boolean,
     val recents: List<InstalledApp>,
     val previewItems: List<AppPreviewItem>,
