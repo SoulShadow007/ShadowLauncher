@@ -120,7 +120,10 @@ fun LauncherScreen(homeTick: Int) {
     var activeScreen by remember { mutableStateOf(Screen.HOME) }
     var settingsOpen by remember { mutableStateOf(false) }
     val lastInteraction = remember { LongArray(1) { System.currentTimeMillis() } }
+    // Отдельные цели фокуса для разных экранов: один FocusRequester нельзя
+    // одновременно привязывать к главной кнопке/плитке и сетке всех приложений.
     val contentFocus = remember { FocusRequester() }
+    val appsFocus = remember { FocusRequester() }
     val previewFocus = remember { FocusRequester() }
     val settingsFocus = remember { FocusRequester() }
 
@@ -355,13 +358,22 @@ fun LauncherScreen(homeTick: Int) {
         lastInteraction[0] = System.currentTimeMillis()
         focusedApp = null
     }
-    // Единственная точка восстановления D-pad-фокуса для главной и списка приложений.
-    // Важно реагировать не только на смену экрана, но и на возврат Activity из запущенного приложения
-    // (resumed) и смену оболочки: activeScreen при этом может вообще не меняться.
-    LaunchedEffect(activeScreen, isLoading, pinnedApps.isEmpty(), resumed, settings.shell) {
-        if (resumed && activeScreen != Screen.ZEN) {
-            delay(500)
-            try { contentFocus.requestFocus() } catch (_: Exception) { }
+    // Восстанавливаем фокус только на цели текущего экрана. Не переиспользуем
+    // contentFocus для сетки приложений: AnimatedContent на короткое время держит
+    // исходный и целевой экраны одновременно, поэтому общий requester неоднозначен.
+    // Задержка покрывает завершение перехода и первичную композицию lazy-контейнера.
+    LaunchedEffect(activeScreen, isLoading, pinnedApps.isEmpty(), allApps.size, resumed, settings.shell) {
+        if (!resumed) return@LaunchedEffect
+        when (activeScreen) {
+            Screen.HOME -> {
+                delay(500)
+                try { contentFocus.requestFocus() } catch (_: Exception) { }
+            }
+            Screen.ALL_APPS -> {
+                delay(500)
+                try { appsFocus.requestFocus() } catch (_: Exception) { }
+            }
+            else -> Unit
         }
     }
 
@@ -591,9 +603,10 @@ fun LauncherScreen(homeTick: Int) {
             settingsOpen -> settingsOpen = false
             activeScreen != Screen.HOME -> activeScreen = Screen.HOME
             else -> {
-                // Back на корневом экране не должен закрывать Activity и запускать лаунчер заново.
+                // На корневом экране Back не должен насильно переводить фокус
+                // на первую карточку: она может быть виртуализирована/вне экрана.
+                // Оставляем текущий D-pad focus на месте.
                 lastInteraction[0] = System.currentTimeMillis()
-                try { contentFocus.requestFocus() } catch (_: Exception) { }
             }
         }
     }
@@ -898,7 +911,7 @@ fun LauncherScreen(homeTick: Int) {
                                         sizeOverride = null,
                                         tileAccent = resolveAccent(settings.accent, skin, app.dominantColor),
                                         pinned = app.packageName in pinned,
-                                        focusRequester = if (allApps.isNotEmpty() && app.packageName == allApps.first().packageName) contentFocus else null,
+                                        focusRequester = if (allApps.isNotEmpty() && app.packageName == allApps.first().packageName) appsFocus else null,
                                         // focusedApp используется на главном экране, но не в сетке приложений.
                                         // Не заставляем весь экран пересобираться при каждом шаге DPAD.
                                         onFocused = {},
