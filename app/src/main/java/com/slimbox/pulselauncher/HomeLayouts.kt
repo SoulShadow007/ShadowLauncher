@@ -103,7 +103,7 @@ fun ColumnScope.HomeContent(c: HomeCtx) {
 }
 
 @Composable
-private fun Tile(c: HomeCtx, app: InstalledApp, index: Int, verticalGrid: Boolean = false) {
+private fun Tile(c: HomeCtx, app: InstalledApp, index: Int) {
     // Не задаём UP вручную: LazyRow/LazyHorizontalGrid виртуализируют элементы,
     // и FocusRequester первой карточки может указывать на уже удалённый узел.
     // focusRestorer на группе ниже восстанавливает последнюю доступную карточку.
@@ -526,7 +526,7 @@ private fun ColumnScope.GridHome(c: HomeCtx) {
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             gridItemsIndexed(c.apps, key = { _, app -> app.packageName }) { index, app ->
-                Tile(c, app, index, verticalGrid = true)
+                Tile(c, app, index)
             }
         }
     }
