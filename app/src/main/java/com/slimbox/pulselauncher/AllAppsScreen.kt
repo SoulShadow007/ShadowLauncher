@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.sp
 
 private val AppsScreenSide = 44.dp
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun ColumnScope.AllAppsScreen(
     apps: List<InstalledApp>,
