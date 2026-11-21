@@ -1,12 +1,12 @@
 package com.slimbox.pulselauncher
 
-/** Top-level destinations; presentation remains owned by their screen composables. */
-enum class Screen { HOME, ALL_APPS, SETTINGS, ZEN }
-
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+
+/** Top-level destinations; presentation remains owned by their screen composables. */
+enum class Screen { HOME, ALL_APPS, SETTINGS, ZEN }
 
 /**
  * Единственная точка изменения активного раздела приложения.
