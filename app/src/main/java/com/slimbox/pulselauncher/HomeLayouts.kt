@@ -313,7 +313,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
         LoadingBox(c)
     } else {
         LazyRow(
-            modifier = Modifier.fillMaxWidth().focusGroup(),
+            modifier = Modifier.fillMaxWidth().focusRestorer().focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(18.dp),
             contentPadding = PaddingValues(start = PAD, end = PAD, top = 12.dp, bottom = 10.dp)
         ) {
