@@ -13,6 +13,9 @@ import androidx.compose.ui.focus.FocusRequester
 @Stable
 class LauncherFocusCoordinator {
     val homeEntry = FocusRequester()
+    val homeNavEntry = FocusRequester()
+    val previewEntry = FocusRequester()
+    val recentEntry = FocusRequester()
     val appsEntry = FocusRequester()
     val settingsEntry = FocusRequester()
 
