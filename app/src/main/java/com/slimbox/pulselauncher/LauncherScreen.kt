@@ -10,12 +10,6 @@ import android.os.Build
 import android.widget.Toast
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.focusGroup
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -52,6 +46,8 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.key
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -359,21 +355,15 @@ fun LauncherScreen(homeTick: Int) {
         lastInteraction[0] = System.currentTimeMillis()
         focusedApp = null
     }
-    // Восстанавливаем фокус только на цели текущего экрана. Не переиспользуем
-    // contentFocus для сетки приложений: AnimatedContent на короткое время держит
-    // исходный и целевой экраны одновременно, поэтому общий requester неоднозначен.
-    // Задержка покрывает завершение перехода и первичную композицию lazy-контейнера.
-    LaunchedEffect(activeScreen, isLoading, pinnedApps.isEmpty(), allApps.size, resumed, settings.shell) {
+    // У активного экрана ровно одно дерево Compose: нет скрытой outgoing-сцены,
+    // которая могла бы перехватить D-pad или оставить фокус на уже удаляемом узле.
+    // Запрашиваем стартовый фокус после следующего кадра, когда target уже в дереве.
+    LaunchedEffect(activeScreen, resumed, settings.shell, pinnedApps.isEmpty(), allApps.isEmpty()) {
         if (!resumed) return@LaunchedEffect
+        withFrameNanos { }
         when (activeScreen) {
-            Screen.HOME -> {
-                delay(500)
-                try { contentFocus.requestFocus() } catch (_: Exception) { }
-            }
-            Screen.ALL_APPS -> {
-                delay(500)
-                try { appsFocus.requestFocus() } catch (_: Exception) { }
-            }
+            Screen.HOME -> runCatching { contentFocus.requestFocus() }
+            Screen.ALL_APPS -> if (allApps.isNotEmpty()) runCatching { appsFocus.requestFocus() }
             else -> Unit
         }
     }
@@ -799,17 +789,10 @@ fun LauncherScreen(homeTick: Int) {
 
                     // Раздел меняется плавно: старый гаснет, новый выезжает чуть снизу
                     Box(Modifier.weight(1f).fillMaxWidth()) {
-                    AnimatedContent(
-                        targetState = activeScreen,
-                        transitionSpec = {
-                            (fadeIn(tween(260, delayMillis = 100)) +
-                                slideInVertically(tween(260, delayMillis = 100)) { it / 16 }) togetherWith
-                                fadeOut(tween(120))
-                        },
-                        label = "ScreenSwitch"
-                    ) { screen ->
+                    key(activeScreen) {
+
                     Column(Modifier.fillMaxSize()) {
-                    when (screen) {
+                    when (activeScreen) {
                         Screen.HOME -> {
                             // строка показателей: ОЗУ, диск, температура, сеть (скорость и значок VPN), время работы
                             val statusRow: @Composable () -> Unit = {
