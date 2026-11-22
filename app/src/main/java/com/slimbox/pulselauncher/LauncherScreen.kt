@@ -240,6 +240,13 @@ fun LauncherScreen(homeTick: Int) {
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         showPicker = true
     }
+    val videoPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            showVideoPicker = true
+        } else {
+            Toast.makeText(context, "Доступ к видеофайлам не разрешён", Toast.LENGTH_SHORT).show()
+        }
+    }
     val tvListingsPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         tvListingsGranted = granted
         previewRefreshTick++
@@ -255,6 +262,17 @@ fun LauncherScreen(homeTick: Int) {
                 permLauncher.launch(mediaPermission())
             } catch (_: Exception) {
                 showPicker = true
+            }
+        }
+    }
+    fun openVideoPicker() {
+        if (hasVideoMediaPermission(context)) {
+            showVideoPicker = true
+        } else {
+            try {
+                videoPermLauncher.launch(videoMediaPermission())
+            } catch (_: Exception) {
+                Toast.makeText(context, "Не удалось запросить доступ к видеофайлам", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -756,7 +774,7 @@ fun LauncherScreen(homeTick: Int) {
                                 updateTokenSet = settings.updateToken.isNotBlank(),
                                 firstFocus = settingsFocus,
                                 onPickBackground = { openPicker() },
-                                onPickVideo = { showVideoPicker = true },
+                                onPickVideo = { openVideoPicker() },
                                 onClearBackground = {
                                     settings.update {
                                         bgFolder = ""
