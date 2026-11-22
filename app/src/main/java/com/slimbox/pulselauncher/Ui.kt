@@ -332,7 +332,7 @@ private fun VideoBackground(source: String) {
                     useController = false
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                     setShutterBackgroundColor(android.graphics.Color.BLACK)
-                    player = player
+                    this.player = player
                 }
             },
             update = { view ->
