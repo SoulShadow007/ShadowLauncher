@@ -435,7 +435,7 @@ fun WeatherWidget(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .width(if (reeloCompact) 104.dp else if (compact) 150.dp else 240.dp)
+            .width(if (reeloCompact) 82.dp else if (compact) 150.dp else 240.dp)
             .then(
                 if (reeloCompact) Modifier
                     .clip(RoundedCornerShape(50))
@@ -446,18 +446,18 @@ fun WeatherWidget(
             .onFocusChanged { if (it.isFocused) onFocused() }
             .hoverable(interactionSource)
             .combinedClickable(interactionSource = interactionSource, indication = null, onClick = onClick)
-            .padding(horizontal = if (reeloCompact) 3.dp else 14.dp, vertical = if (reeloCompact) 4.dp else 10.dp)
+            .padding(horizontal = if (reeloCompact) 2.dp else 14.dp, vertical = if (reeloCompact) 4.dp else 10.dp)
     ) {
         if (weather != null) {
             WeatherIcon(
                 kind = weatherKind(weather.code),
                 isDay = weather.isDay,
-                modifier = Modifier.size(if (reeloCompact) 30.dp else 52.dp),
+                modifier = Modifier.size(if (reeloCompact) 28.dp else 52.dp),
                 animated = animated,
                 speed = speed,
                 light = skin.isLight
             )
-            Spacer(Modifier.width(if (reeloCompact) 6.dp else 10.dp))
+            Spacer(Modifier.width(if (reeloCompact) 4.dp else 10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     fmtTemp(weather.temp, fahrenheit),

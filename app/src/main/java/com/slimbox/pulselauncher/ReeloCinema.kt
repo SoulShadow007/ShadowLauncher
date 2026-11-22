@@ -162,11 +162,8 @@ fun ReeloCinemaHome(c: HomeCtx) {
                     onClick = c.openApps
                 )
                 Spacer(Modifier.width(22.dp))
-                if (c.st.weatherShow) {
-                    c.weatherSlot()
-                    Spacer(Modifier.width(6.dp))
-                }
-                Column(horizontalAlignment = Alignment.End) {
+                if (c.st.weatherShow) c.weatherSlot()
+                Column(horizontalAlignment = Alignment.Start) {
                     Text(c.timeStr, color = white, fontSize = 25.sp, fontWeight = FontWeight.Light)
                     Text(c.dateStr, color = muted, fontSize = 10.sp, letterSpacing = 1.sp)
                 }
@@ -391,7 +388,7 @@ private fun ReeloContentShelf(c: HomeCtx, items: List<AppPreviewItem>, pink: Col
             LazyRow(
                 modifier = Modifier.fillMaxWidth().weight(1f).focusGroup().focusRestorer(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(top = 5.dp, bottom = 6.dp, end = 16.dp)
+                contentPadding = PaddingValues(start = 12.dp, top = 5.dp, bottom = 6.dp, end = 28.dp)
             ) {
                 itemsIndexed(visibleItems, key = { index, item -> "${previewItemStableKey(item)}#$index" }) { index, item ->
                     val interaction = remember(item.packageName, item.title) { MutableInteractionSource() }

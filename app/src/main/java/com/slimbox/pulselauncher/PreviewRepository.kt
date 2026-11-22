@@ -220,7 +220,9 @@ fun launchPreviewItem(context: Context, item: AppPreviewItem) {
     val target = try {
         item.intentUri?.takeIf { it.isNotBlank() }?.let {
             Intent.parseUri(it, Intent.URI_INTENT_SCHEME).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                // Provider intent may contain task-clearing flags. Preserve its target/data/extras,
+                // but prevent a recommendation from clearing the launcher task.
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
             }
         }
     } catch (_: Exception) {
@@ -228,7 +230,7 @@ fun launchPreviewItem(context: Context, item: AppPreviewItem) {
     }
 
     try {
-        if (target != null) {
+        if (target != null && target.resolveActivity(context.packageManager) != null) {
             context.startActivity(target)
         } else {
             val fallback = context.packageManager.getLaunchIntentForPackage(item.packageName)

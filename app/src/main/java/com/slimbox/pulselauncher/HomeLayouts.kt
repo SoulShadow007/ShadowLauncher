@@ -343,7 +343,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
             modifier = Modifier.fillMaxWidth()
                 .focusRestorer { c.contentFocus },
             horizontalArrangement = Arrangement.spacedBy(18.dp),
-            contentPadding = PaddingValues(start = PAD, end = PAD, top = 12.dp, bottom = 10.dp)
+            contentPadding = PaddingValues(start = PAD + 28.dp, end = PAD + 28.dp, top = 12.dp, bottom = 10.dp)
         ) {
             itemsIndexed(c.apps, key = { _, app -> app.packageName }) { index, app ->
                 Tile(
@@ -478,7 +478,7 @@ private fun PreviewShelf(c: HomeCtx, downFocusRequester: FocusRequester) {
                 modifier = Modifier.fillMaxWidth().weight(1f)
                     .focusRestorer { c.focusCoordinator.previewEntry },
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(start = PAD, end = PAD, top = 7.dp, bottom = 5.dp)
+                contentPadding = PaddingValues(start = PAD + 20.dp, end = PAD + 20.dp, top = 7.dp, bottom = 5.dp)
             ) {
                 itemsIndexed(
                     appPreviewItems,
@@ -591,7 +591,7 @@ private fun ColumnScope.GridHome(c: HomeCtx) {
             state = gridState,
             modifier = Modifier.fillMaxWidth().height(tileH * 2 + 22.dp + 28.dp)
                 .focusRestorer { c.contentFocus },
-            contentPadding = PaddingValues(start = PAD, end = PAD, top = 14.dp, bottom = 14.dp),
+            contentPadding = PaddingValues(start = PAD + 28.dp, end = PAD + 28.dp, top = 14.dp, bottom = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(20.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
