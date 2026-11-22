@@ -311,7 +311,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
                     skin = c.skin,
                     tileAccent = resolveAccent(c.st.accent, c.skin, app.dominantColor),
                     focusRequester = if (index == recentState.firstVisibleItemIndex) c.focusCoordinator.recentEntry else null,
-                    upFocusRequester = c.focusCoordinator.homeNavEntry,
+                    upFocusRequester = if (c.showPreviewShelf && c.previewItems.isNotEmpty()) c.focusCoordinator.previewEntry else c.focusCoordinator.homeNavEntry,
                     downFocusRequester = c.contentFocus,
                     onFocused = { c.onFocused(app, HomeFocusZone.RECENTS) },
                     onClick = { c.onLaunch(app) }
