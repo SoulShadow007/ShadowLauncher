@@ -409,7 +409,7 @@ private fun PreviewShelf(c: HomeCtx, downFocusRequester: FocusRequester) {
     if (c.previewMode == PreviewMode.OFF) return
 
     Column(
-        Modifier.fillMaxWidth().height(156.dp).padding(top = 8.dp)
+        Modifier.fillMaxWidth().height(180.dp).padding(top = 8.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().height(34.dp).padding(horizontal = PAD),
