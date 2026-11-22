@@ -29,6 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -304,6 +305,11 @@ private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color, previewFoc
     var menuExpanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val sections = remember(c.previewItems) { c.previewItems.map { it.section }.filter { it.isNotBlank() }.distinct() }
+    LaunchedEffect(sections) {
+        if (selectedSection != "Все предложения" && selectedSection !in sections) {
+            selectedSection = "Все предложения"
+        }
+    }
     val visibleItems = remember(c.previewItems, selectedSection) {
         if (selectedSection == "Все предложения") c.previewItems else c.previewItems.filter { it.section == selectedSection }
     }
