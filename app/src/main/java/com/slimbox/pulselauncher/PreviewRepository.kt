@@ -163,7 +163,7 @@ suspend fun loadAppPreviews(
                         description = if (descriptionIndex >= 0) c.getString(descriptionIndex) else null,
                         posterUri = if (posterIndex >= 0) c.getString(posterIndex) else null,
                         intentUri = if (intentIndex >= 0) c.getString(intentIndex) else null,
-                        section = if (watchNext) section else channelNames[c.getLong(channelIndex).takeIf { channelIndex >= 0 } ?: -1L] ?: section,
+                        section = if (watchNext) section else (if (channelIndex >= 0) channelNames[c.getLong(channelIndex)] else null) ?: section,
                         lastEngagement = if (engagementIndex >= 0) c.getLong(engagementIndex) else 0L,
                         playbackPosition = if (positionIndex >= 0) c.getLong(positionIndex) else 0L,
                         duration = if (durationIndex >= 0) c.getLong(durationIndex) else 0L
