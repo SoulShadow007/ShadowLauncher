@@ -148,13 +148,7 @@ fun LauncherScreen(homeTick: Int) {
     // Свои фоновые картинки
     var bgSources by remember { mutableStateOf<List<String>>(emptyList()) }
     var showPicker by remember { mutableStateOf(false) }
-    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
-            settings.update { videoUri = uri.toString(); bgFolder = ""; gifUri = ""; bgMode = BgMode.CUSTOM }
-            Toast.makeText(context, "Видео установлено как фон", Toast.LENGTH_SHORT).show()
-        }
-    }
+    var showVideoPicker by remember { mutableStateOf(false) }
 
     var timeStr by remember { mutableStateOf("--:--") }
     var dateStr by remember { mutableStateOf("") }
@@ -762,7 +756,7 @@ fun LauncherScreen(homeTick: Int) {
                                 updateTokenSet = settings.updateToken.isNotBlank(),
                                 firstFocus = settingsFocus,
                                 onPickBackground = { openPicker() },
-                                onPickVideo = { videoPicker.launch(arrayOf("video/*")) },
+                                onPickVideo = { showVideoPicker = true },
                                 onClearBackground = {
                                     settings.update {
                                         bgFolder = ""
@@ -1012,6 +1006,26 @@ fun LauncherScreen(homeTick: Int) {
                         showCityPicker = false
                     },
                     onDismiss = { showCityPicker = false }
+                )
+            }
+
+            if (showVideoPicker) {
+                FilePickerDialog(
+                    accent = accent,
+                    roots = remember { storageRoots(context) },
+                    onPickFile = { file ->
+                        settings.update {
+                            videoUri = Uri.fromFile(file).toString()
+                            bgFolder = ""
+                            gifUri = ""
+                            bgMode = BgMode.CUSTOM
+                        }
+                        showVideoPicker = false
+                        Toast.makeText(context, "Видео установлено как фон", Toast.LENGTH_SHORT).show()
+                    },
+                    onPickFolder = { },
+                    onDismiss = { showVideoPicker = false },
+                    videoOnly = true
                 )
             }
 
