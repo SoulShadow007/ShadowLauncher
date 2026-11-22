@@ -2,9 +2,10 @@ package com.slimbox.pulselauncher
 
 import android.content.Intent
 import android.os.Bundle
-import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.getValue
@@ -14,9 +15,12 @@ import androidx.compose.runtime.setValue
 class MainActivity : ComponentActivity() {
 
     private fun hideSystemNavigation() {
-        window.decorView.systemUiVisibility =
-            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        // The legacy SYSTEM_UI_FLAG_HIDE_NAVIGATION leaves the gesture/navigation
+        // strip visible on some Android 11+ TV firmware. Use the insets controller.
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.navigationBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
     }
 
     // Увеличивается при каждом нажатии Home, пока лаунчер уже запущен (singleTask)

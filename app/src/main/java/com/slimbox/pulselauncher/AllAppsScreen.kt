@@ -15,9 +15,12 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusRequester
@@ -39,7 +42,10 @@ fun ColumnScope.AllAppsScreen(
     onOpenMenu: (InstalledApp) -> Unit
 ) {
     val gridState = rememberLazyGridState()
-    Spacer(Modifier.height(18.dp))
+    // Keep the entry target on the first visible card only while the grid is unfocused.
+    // Rebinding it during D-pad scrolling can move the requester under the focused node.
+    val gridHasFocus = remember { mutableStateOf(false) }
+    Spacer(Modifier.height(14.dp))
     Column(Modifier.fillMaxWidth().padding(horizontal = AppsScreenSide)) {
         Text(
             skin.title("Все приложения (${apps.size})"),
@@ -63,10 +69,11 @@ fun ColumnScope.AllAppsScreen(
             else tileDims(settings, skin.tileKind).first
         ),
         modifier = Modifier.fillMaxWidth().weight(1f)
+            .onFocusChanged { gridHasFocus.value = it.hasFocus }
             .focusGroup(),
-        contentPadding = PaddingValues(start = AppsScreenSide, end = AppsScreenSide, top = 32.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = AppsScreenSide, end = AppsScreenSide, top = 24.dp, bottom = 32.dp),
         horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
-        verticalArrangement = Arrangement.spacedBy(22.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         itemsIndexed(apps, key = { _, app -> app.packageName }) { index, app ->
             Box(
@@ -83,7 +90,7 @@ fun ColumnScope.AllAppsScreen(
                     sizeOverride = null,
                     tileAccent = resolveAccent(settings.accent, skin, app.dominantColor),
                     pinned = app.packageName in pinnedPackages,
-                    focusRequester = if (index == gridState.firstVisibleItemIndex) entryFocus else null,
+                    focusRequester = if (!gridHasFocus.value && index == gridState.firstVisibleItemIndex) entryFocus else null,
                     autoBringIntoView = false,
                     onFocused = {},
                     onClick = { onLaunch(app) },

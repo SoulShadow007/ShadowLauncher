@@ -37,7 +37,11 @@ data class AppPreviewItem(
     val section: String,
     val lastEngagement: Long,
     val playbackPosition: Long,
-    val duration: Long
+    val duration: Long,
+    val weight: Int = 0,
+    val contentType: Int = 0,
+    val thumbnailUri: String? = null,
+    val contentId: String? = null
 )
 
 private const val TV_LISTINGS_PERMISSION = "android.permission.READ_TV_LISTINGS"
@@ -54,7 +58,11 @@ private val PREVIEW_PROJECTION = arrayOf(
     "intent_uri",
     "last_engagement_time_utc_millis",
     "last_playback_position_millis",
-    "duration_millis"
+    "duration_millis",
+    "weight",
+    "type",
+    "thumbnail_uri",
+    "content_id"
 )
 
 fun hasTvListingsPermission(context: Context): Boolean =
@@ -95,17 +103,15 @@ suspend fun loadAppPreviews(
     try {
         resolver.query(
             Uri.parse("content://android.media.tv/channel"),
-            arrayOf("_id", "package_name", "display_name"),
+            arrayOf("_id", "display_name"),
             null,
             null,
             null
         )?.use { channels ->
             val idIndex = channels.getColumnIndex("_id")
-            val ownerIndex = channels.getColumnIndex("package_name")
             val nameIndex = channels.getColumnIndex("display_name")
-            if (idIndex >= 0 && ownerIndex >= 0 && nameIndex >= 0) {
+            if (idIndex >= 0 && nameIndex >= 0) {
                 while (channels.moveToNext()) {
-                    if (channels.getString(ownerIndex) != packageName) continue
                     val name = channels.getString(nameIndex)?.trim().orEmpty()
                     if (name.isNotBlank()) channelNames[channels.getLong(idIndex)] = name
                 }
@@ -115,7 +121,7 @@ suspend fun loadAppPreviews(
         // На нестандартном TV Provider сохраняем совместимость с общим разделом.
     }
 
-    fun readTable(uri: Uri, section: String, watchNext: Boolean) {
+    fun readTable(uri: Uri, section: String, watchNext: Boolean, ownerFilter: String?) {
         val cursor = try {
             // Не передаём selection: на некоторых TV Provider это вызывает SecurityException
             // для сторонних лаунчеров. Фильтруем package_name уже в памяти.
@@ -153,7 +159,9 @@ suspend fun loadAppPreviews(
 
             while (c.moveToNext() && result.size < 80) {
                 val owner = c.getString(packageIndex) ?: continue
-                if (owner != packageName) continue
+                // Watch Next is system-wide: it aggregates unfinished/queued programs
+                // from every app, not only the app currently selected on the launcher.
+                if (ownerFilter != null && owner != ownerFilter) continue
                 val title = c.getString(titleIndex)?.trim().orEmpty()
                 if (title.isBlank()) continue
                 result.add(
@@ -166,7 +174,11 @@ suspend fun loadAppPreviews(
                         section = if (watchNext) section else (if (channelIndex >= 0) channelNames[c.getLong(channelIndex)] else null) ?: section,
                         lastEngagement = if (engagementIndex >= 0) c.getLong(engagementIndex) else 0L,
                         playbackPosition = if (positionIndex >= 0) c.getLong(positionIndex) else 0L,
-                        duration = if (durationIndex >= 0) c.getLong(durationIndex) else 0L
+                        duration = if (durationIndex >= 0) c.getLong(durationIndex) else 0L,
+                        weight = c.getColumnIndex("weight").takeIf { it >= 0 }?.let { c.getInt(it) } ?: 0,
+                        contentType = c.getColumnIndex("type").takeIf { it >= 0 }?.let { c.getInt(it) } ?: 0,
+                        thumbnailUri = c.getColumnIndex("thumbnail_uri").takeIf { it >= 0 }?.let { c.getString(it) },
+                        contentId = c.getColumnIndex("content_id").takeIf { it >= 0 }?.let { c.getString(it) }
                     )
                 )
             }
@@ -174,18 +186,19 @@ suspend fun loadAppPreviews(
     }
 
     if (mode == PreviewMode.AUTO || mode == PreviewMode.WATCH_NEXT) {
-        readTable(Uri.parse("content://android.media.tv/watch_next_program"), "Продолжить просмотр", true)
+        readTable(Uri.parse("content://android.media.tv/watch_next_program"), "Продолжить просмотр", true, null)
     }
     if (mode == PreviewMode.AUTO || mode == PreviewMode.RECOMMENDATIONS) {
-        readTable(Uri.parse("content://android.media.tv/preview_program"), "Рекомендации", false)
+        readTable(Uri.parse("content://android.media.tv/preview_program"), "Рекомендации", false, packageName)
     }
 
-    result.distinctBy { "${it.title.lowercase()}|${it.posterUri.orEmpty()}" }
+    result.distinctBy { "${it.packageName}|${it.contentId ?: it.title.lowercase()}|${it.posterUri.orEmpty()}" }
         .sortedWith(
-            compareByDescending<AppPreviewItem> { it.lastEngagement }
-                .thenBy { it.section != "Продолжить просмотр" }
+            compareByDescending<AppPreviewItem> { it.section == "Продолжить просмотр" }
+                .thenByDescending { it.weight }
+                .thenByDescending { it.lastEngagement }
         )
-        .take(8)
+        .take(24)
 }
 
 fun launchPreviewItem(context: Context, item: AppPreviewItem) {

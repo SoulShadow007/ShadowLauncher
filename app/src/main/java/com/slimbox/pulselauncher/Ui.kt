@@ -1734,6 +1734,24 @@ enum class SettingsCategory(val title: String) {
 }
 
 /** Карточка-превью оболочки: рисуется её же цветами и шрифтом. */
+private fun settingsCategoryGlyph(category: SettingsCategory): String = when (category) {
+    SettingsCategory.THEME -> "◈"
+    SettingsCategory.TILES -> "▦"
+    SettingsCategory.WEATHER -> "☀"
+    SettingsCategory.INTERFACE -> "⌘"
+    SettingsCategory.METRICS -> "◉"
+    SettingsCategory.SYSTEM -> "⚙"
+}
+
+private fun settingsCategoryShortTitle(category: SettingsCategory): String = when (category) {
+    SettingsCategory.THEME -> "ТЕМА"
+    SettingsCategory.TILES -> "ПЛИТКИ"
+    SettingsCategory.WEATHER -> "ПОГОДА"
+    SettingsCategory.INTERFACE -> "ЭКРАН"
+    SettingsCategory.METRICS -> "ДАННЫЕ"
+    SettingsCategory.SYSTEM -> "СИСТЕМА"
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ShellPreview(shell: Shell, selected: Boolean, accent: Color, onClick: () -> Unit) {
@@ -1846,13 +1864,13 @@ fun SettingRow(
             .skinSurface(skin, isActive, accent, cornerDp = minOf(skin.corner, 12))
             .hoverable(interactionSource)
             .combinedClickable(interactionSource = interactionSource, indication = null, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = skin.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(title, color = skin.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             if (hint != null) {
-                Text(hint, color = skin.faint, fontSize = 10.sp)
+                Text(hint, color = skin.faint, fontSize = 9.sp)
             }
         }
         Spacer(Modifier.width(12.dp))
@@ -1864,7 +1882,7 @@ fun SettingRow(
                 .clip(pillShape)
                 .background(pillBg)
                 .border(1.dp, if (on == true) accent else skin.line, pillShape)
-                .padding(horizontal = 14.dp, vertical = 6.dp)
+                .padding(horizontal = 11.dp, vertical = 5.dp)
         ) {
             Text(value, color = pillFg, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
@@ -1925,35 +1943,50 @@ fun SettingsScreen(
     Box(modifier = modifier.fillMaxSize().focusGroup().focusProperties { exit = { FocusRequester.Cancel } }, contentAlignment = Alignment.Center) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.48f)))
         Row(
-            modifier = Modifier.width(900.dp).fillMaxHeight(0.88f).padding(12.dp).focusGroup()
-                .clip(RoundedCornerShape(24.dp))
+            modifier = Modifier.width(780.dp).fillMaxHeight(0.84f).padding(10.dp).focusGroup()
+                .clip(RoundedCornerShape(22.dp))
                 .background(LocalSkin.current.surface.copy(alpha = 0.98f))
-                .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(24.dp))
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(22.dp))
+                .padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+        // Compact icon rail: categories remain one D-pad step away without a wide text sidebar.
         Column(
-            Modifier.width(176.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            Modifier.width(76.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             SettingsCategory.entries.forEachIndexed { i, c ->
-                SkinButton(
-                    c.title,
-                    accent,
-                    selected = c == cat,
-                    focusRequester = if (i == 0) firstFocus else null,
-                    onFocused = { cat = c; confirmReset = false }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    cat = c
-                    confirmReset = false
+                    SkinButton(
+                        settingsCategoryGlyph(c),
+                        accent,
+                        selected = c == cat,
+                        focusRequester = if (i == 0) firstFocus else null,
+                        onFocused = { cat = c; confirmReset = false }
+                    ) {
+                        cat = c
+                        confirmReset = false
+                    }
+                    Text(
+                        settingsCategoryShortTitle(c),
+                        color = if (c == cat) accent else LocalSkin.current.faint,
+                        fontSize = 9.sp,
+                        fontWeight = if (c == cat) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1
+                    )
                 }
             }
         }
         Column(
             modifier = Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 4.dp, horizontal = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     cat.title.uppercase(),
                     color = accent,

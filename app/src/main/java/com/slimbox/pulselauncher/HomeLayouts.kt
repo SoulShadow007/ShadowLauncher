@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -282,6 +283,8 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
     val showRecentRow = c.st.showRecent && c.recents.isNotEmpty()
     val recentState = rememberLazyListState()
     val favoritesState = rememberLazyListState()
+    val recentHasFocus = remember { mutableStateOf(false) }
+    val favoritesHaveFocus = remember { mutableStateOf(false) }
     val topSpacerWeight by animateFloatAsState(
         targetValue = if (showRecentRow) 0.55f else 0.38f,
         animationSpec = tween(260),
@@ -301,7 +304,9 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
         }
         LazyRow(
             state = recentState,
-            modifier = Modifier.fillMaxWidth().focusGroup(),
+            modifier = Modifier.fillMaxWidth()
+                .onFocusChanged { recentHasFocus.value = it.hasFocus }
+                .focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(start = PAD, end = PAD, top = 6.dp, bottom = 4.dp)
         ) {
@@ -310,7 +315,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
                     app = app,
                     skin = c.skin,
                     tileAccent = resolveAccent(c.st.accent, c.skin, app.dominantColor),
-                    focusRequester = if (index == recentState.firstVisibleItemIndex) c.focusCoordinator.recentEntry else null,
+                    focusRequester = if (!recentHasFocus.value && index == recentState.firstVisibleItemIndex) c.focusCoordinator.recentEntry else null,
                     upFocusRequester = if (c.showPreviewShelf && c.previewItems.isNotEmpty()) c.focusCoordinator.previewEntry else c.focusCoordinator.homeNavEntry,
                     downFocusRequester = c.contentFocus,
                     onFocused = { c.onFocused(app, HomeFocusZone.RECENTS) },
@@ -337,14 +342,16 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
     } else {
         LazyRow(
             state = favoritesState,
-            modifier = Modifier.fillMaxWidth().focusGroup(),
+            modifier = Modifier.fillMaxWidth()
+                .onFocusChanged { favoritesHaveFocus.value = it.hasFocus }
+                .focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(18.dp),
             contentPadding = PaddingValues(start = PAD, end = PAD, top = 12.dp, bottom = 10.dp)
         ) {
             itemsIndexed(c.apps, key = { _, app -> app.packageName }) { index, app ->
                 Tile(
                     c, app, index,
-                    focusRequester = if (index == favoritesState.firstVisibleItemIndex) c.contentFocus else null,
+                    focusRequester = if (!favoritesHaveFocus.value && index == favoritesState.firstVisibleItemIndex) c.contentFocus else null,
                     upFocusRequester = when {
                         showRecentRow -> c.focusCoordinator.recentEntry
                         c.showPreviewShelf && c.previewItems.isNotEmpty() -> c.focusCoordinator.previewEntry
@@ -408,6 +415,7 @@ private fun PreviewHero(c: HomeCtx) {
 private fun PreviewShelf(c: HomeCtx, downFocusRequester: FocusRequester) {
     if (!c.showPreviewShelf) return
     val previewState = rememberLazyListState()
+    val previewHasFocus = remember { mutableStateOf(false) }
     val app = c.focused ?: return
     if (c.previewMode == PreviewMode.OFF) return
 
@@ -461,7 +469,9 @@ private fun PreviewShelf(c: HomeCtx, downFocusRequester: FocusRequester) {
         } else {
             LazyRow(
                 state = previewState,
-                modifier = Modifier.fillMaxWidth().weight(1f).focusGroup(),
+                modifier = Modifier.fillMaxWidth().weight(1f)
+                    .onFocusChanged { previewHasFocus.value = it.hasFocus }
+                    .focusGroup(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(start = PAD, end = PAD, top = 7.dp, bottom = 5.dp)
             ) {
@@ -475,7 +485,7 @@ private fun PreviewShelf(c: HomeCtx, downFocusRequester: FocusRequester) {
                     Column(
                         modifier = Modifier
                             .width(156.dp)
-                            .then(if (index == previewState.firstVisibleItemIndex) Modifier.focusRequester(c.focusCoordinator.previewEntry) else Modifier)
+                            .then(if (!previewHasFocus.value && index == previewState.firstVisibleItemIndex) Modifier.focusRequester(c.focusCoordinator.previewEntry) else Modifier)
                             .focusProperties {
                                 up = c.focusCoordinator.homeNavEntry
                                 down = downFocusRequester
@@ -533,6 +543,16 @@ private fun PreviewShelf(c: HomeCtx, downFocusRequester: FocusRequester) {
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                        if (item.section == "Продолжить просмотр" && item.duration > 0L) {
+                            val progress = (item.playbackPosition.toFloat() / item.duration.toFloat()).coerceIn(0f, 1f)
+                            Box(
+                                Modifier.fillMaxWidth().padding(top = 4.dp).height(3.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(c.skin.line)
+                            ) {
+                                Box(Modifier.fillMaxWidth(progress).height(3.dp).background(c.accent))
+                            }
+                        }
                     }
                 }
             }
@@ -546,6 +566,7 @@ private fun PreviewShelf(c: HomeCtx, downFocusRequester: FocusRequester) {
 private fun ColumnScope.GridHome(c: HomeCtx) {
     val tileH = tileDims(c.st, TileKind.WIDE).second
     val gridState = rememberLazyGridState()
+    val gridHasFocus = remember { mutableStateOf(false) }
     Spacer(Modifier.height(12.dp))
     PreviewHero(c)
     PreviewShelf(c, c.contentFocus)
@@ -564,7 +585,9 @@ private fun ColumnScope.GridHome(c: HomeCtx) {
         LazyHorizontalGrid(
             rows = GridCells.Fixed(2),
             state = gridState,
-            modifier = Modifier.fillMaxWidth().height(tileH * 2 + 22.dp + 28.dp).focusRestorer().focusGroup(),
+            modifier = Modifier.fillMaxWidth().height(tileH * 2 + 22.dp + 28.dp)
+                .onFocusChanged { gridHasFocus.value = it.hasFocus }
+                .focusRestorer().focusGroup(),
             contentPadding = PaddingValues(start = PAD, end = PAD, top = 14.dp, bottom = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(20.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -572,7 +595,7 @@ private fun ColumnScope.GridHome(c: HomeCtx) {
             gridItemsIndexed(c.apps, key = { _, app -> app.packageName }) { index, app ->
                 Tile(
                     c, app, index,
-                    focusRequester = if (index == gridState.firstVisibleItemIndex) c.contentFocus else null,
+                    focusRequester = if (!gridHasFocus.value && index == gridState.firstVisibleItemIndex) c.contentFocus else null,
                     upFocusRequester = if (index % 2 == 0) {
                         if (c.showPreviewShelf && c.previewItems.isNotEmpty()) c.focusCoordinator.previewEntry else c.focusCoordinator.homeNavEntry
                     } else null,
