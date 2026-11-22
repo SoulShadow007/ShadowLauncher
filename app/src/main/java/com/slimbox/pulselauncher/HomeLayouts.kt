@@ -71,6 +71,7 @@ class HomeCtx(
     val recents: List<InstalledApp>,
     val previewItems: List<AppPreviewItem>,
     val selectedPreview: AppPreviewItem?,
+    val isPreviewFocused: Boolean,
     val showPreviewShelf: Boolean,
     val onPreviewFocused: (AppPreviewItem?) -> Unit,
     val previewMode: PreviewMode,
@@ -414,6 +415,13 @@ private fun PreviewShelf(c: HomeCtx, downFocusRequester: FocusRequester) {
     val app = c.focused ?: return
     val appPreviewItems = remember(c.previewItems, app.packageName) {
         c.previewItems.filter { it.packageName == app.packageName }
+    }
+    // Если выбранный режим не содержит карточек этого приложения, не оставляем
+    // D-pad на узле LazyRow, который сейчас будет удалён из дерева.
+    LaunchedEffect(app.packageName, c.previewMode, appPreviewItems.isEmpty(), c.isPreviewFocused) {
+        if ((c.previewMode == PreviewMode.OFF || appPreviewItems.isEmpty()) && c.isPreviewFocused) {
+            runCatching { c.contentFocus.requestFocus() }
+        }
     }
     if (c.previewMode == PreviewMode.OFF) return
 

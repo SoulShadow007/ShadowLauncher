@@ -445,7 +445,8 @@ fun LauncherScreen(homeTick: Int) {
         // Быстрое перемещение фокуса не должно запускать цепочку запросов к TV Provider.
         // Загружаем карточки только после короткой паузы на выбранном приложении.
         delay(250)
-        previewItems = emptyList()
+        // Сохраняем предыдущую полку на время запроса: её сфокусированный узел
+        // не должен исчезать до получения нового результата.
         previewLoading = true
         previewMessage = ""
         try {
@@ -914,6 +915,7 @@ fun LauncherScreen(homeTick: Int) {
                                     recents = recentApps,
                                     previewItems = previewItems,
                                     selectedPreview = selectedPreview,
+                                    isPreviewFocused = homeFocusZone == HomeFocusZone.PREVIEW_CARD,
                                     showPreviewShelf = showPreviewShelf,
                                     onPreviewFocused = {
                                         selectedPreview = it
