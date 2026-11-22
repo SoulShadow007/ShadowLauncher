@@ -708,6 +708,11 @@ fun LauncherScreen(homeTick: Int) {
                         animated = settings.animations && settings.weatherAnimated,
                         speed = animSpeed,
                         compact = compact,
+                        downFocusRequester = when {
+                            activeScreen != Screen.HOME -> appsFocus
+                            previewMode != PreviewMode.OFF && homePreviewApp != null && previewItems.isNotEmpty() -> focusCoordinator.previewEntry
+                            else -> contentFocus
+                        },
                         onClick = { if (weather != null) showWeather = true else showCityPicker = true }
                     )
                 }
