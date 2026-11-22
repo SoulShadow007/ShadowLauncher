@@ -603,6 +603,12 @@ fun mediaPermission(): String =
 fun hasMediaPermission(context: Context): Boolean =
     ContextCompat.checkSelfPermission(context, mediaPermission()) == PackageManager.PERMISSION_GRANTED
 
+fun videoMediaPermission(): String =
+    if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_EXTERNAL_STORAGE
+
+fun hasVideoMediaPermission(context: Context): Boolean =
+    ContextCompat.checkSelfPermission(context, videoMediaPermission()) == PackageManager.PERMISSION_GRANTED
+
 // ---------------- недавние
 
 fun loadRecents(prefs: SharedPreferences): List<String> =
