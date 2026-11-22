@@ -47,6 +47,7 @@ private const val PREVIEW_PREF_PREFIX = "app_preview_mode_"
 // Для нестандартных провайдеров ниже предусмотрен безопасный fallback на полный cursor.
 private val PREVIEW_PROJECTION = arrayOf(
     "package_name",
+    "channel_id",
     "title",
     "description",
     "poster_art_uri",
@@ -86,6 +87,34 @@ suspend fun loadAppPreviews(
     val resolver = context.contentResolver
     val result = ArrayList<AppPreviewItem>(16)
 
+    // PreviewProgram хранит channel_id. Название канала — это реальное имя
+    // раздела приложения (например, «Рекомендации», «Популярное» и т.п.).
+    // Раньше всем preview_program назначался один общий раздел «Рекомендации»,
+    // поэтому меню разделов Reelo показывало только одну категорию.
+    val channelNames = HashMap<Long, String>()
+    try {
+        resolver.query(
+            Uri.parse("content://android.media.tv/channel"),
+            arrayOf("_id", "package_name", "display_name"),
+            null,
+            null,
+            null
+        )?.use { channels ->
+            val idIndex = channels.getColumnIndex("_id")
+            val ownerIndex = channels.getColumnIndex("package_name")
+            val nameIndex = channels.getColumnIndex("display_name")
+            if (idIndex >= 0 && ownerIndex >= 0 && nameIndex >= 0) {
+                while (channels.moveToNext()) {
+                    if (channels.getString(ownerIndex) != packageName) continue
+                    val name = channels.getString(nameIndex)?.trim().orEmpty()
+                    if (name.isNotBlank()) channelNames[channels.getLong(idIndex)] = name
+                }
+            }
+        }
+    } catch (_: Exception) {
+        // На нестандартном TV Provider сохраняем совместимость с общим разделом.
+    }
+
     fun readTable(uri: Uri, section: String, watchNext: Boolean) {
         val cursor = try {
             // Не передаём selection: на некоторых TV Provider это вызывает SecurityException
@@ -112,6 +141,7 @@ suspend fun loadAppPreviews(
 
         cursor.use { c ->
             val packageIndex = c.getColumnIndex("package_name")
+            val channelIndex = c.getColumnIndex("channel_id")
             val titleIndex = c.getColumnIndex("title")
             val descriptionIndex = c.getColumnIndex("description")
             val posterIndex = c.getColumnIndex("poster_art_uri")
@@ -133,7 +163,7 @@ suspend fun loadAppPreviews(
                         description = if (descriptionIndex >= 0) c.getString(descriptionIndex) else null,
                         posterUri = if (posterIndex >= 0) c.getString(posterIndex) else null,
                         intentUri = if (intentIndex >= 0) c.getString(intentIndex) else null,
-                        section = section,
+                        section = if (watchNext) section else channelNames[c.getLong(channelIndex).takeIf { channelIndex >= 0 } ?: -1L] ?: section,
                         lastEngagement = if (engagementIndex >= 0) c.getLong(engagementIndex) else 0L,
                         playbackPosition = if (positionIndex >= 0) c.getLong(positionIndex) else 0L,
                         duration = if (durationIndex >= 0) c.getLong(durationIndex) else 0L
