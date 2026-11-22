@@ -893,6 +893,7 @@ fun AppTile(
     onLongClick: () -> Unit,
     bringIntoViewOnFocus: Boolean = true,
     autoBringIntoView: Boolean = true,
+    bringIntoViewMargin: Dp = 48.dp,
     upFocusRequester: FocusRequester? = null,
     downFocusRequester: FocusRequester? = null
 ) {
@@ -973,7 +974,7 @@ fun AppTile(
     // при прежней высоте: плитки становились вытянутыми, баннеры обрезались. wrapContentWidth это снимает.
     val bringRequester = remember { BringIntoViewRequester() }
     var tileBox by remember { mutableStateOf(IntSize.Zero) }
-    val marginPx = with(LocalDensity.current) { 48.dp.toPx() }
+    val marginPx = with(LocalDensity.current) { bringIntoViewMargin.toPx() }
 
     // Пульт: при фокусе докручиваем список так, чтобы вокруг плитки оставался запас
     // (увеличение, тень и подпись не упирались в край экрана и не обрезались)

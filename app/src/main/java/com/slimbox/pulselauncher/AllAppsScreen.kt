@@ -94,6 +94,9 @@ fun ColumnScope.AllAppsScreen(
                     pinned = app.packageName in pinnedPackages,
                     focusRequester = if (index == 0) entryFocus else null,
                     autoBringIntoView = true,
+                    // В сетке достаточно небольшого запаса: большой 48dp запрос
+                    // не помещается в нижний contentPadding и может обрезать последнюю строку.
+                    bringIntoViewMargin = 16.dp,
                     onFocused = {},
                     onClick = { onLaunch(app) },
                     onLongClick = { onOpenMenu(app) }
