@@ -46,6 +46,21 @@ data class AppPreviewItem(
 
 private const val TV_LISTINGS_PERMISSION = "android.permission.READ_TV_LISTINGS"
 private const val PREVIEW_PREF_PREFIX = "app_preview_mode_"
+private const val PREVIEW_SELECTION_PREFIX = "app_preview_selection_"
+
+fun previewItemStableKey(item: AppPreviewItem): String {
+    val identity = item.contentId?.takeIf { it.isNotBlank() }
+        ?: item.intentUri?.takeIf { it.isNotBlank() }
+        ?: "${item.section}|${item.title.trim().lowercase(Locale.ROOT)}"
+    return "${item.packageName}|$identity"
+}
+
+fun loadSelectedPreviewKey(prefs: SharedPreferences, packageName: String): String? =
+    prefs.getString(PREVIEW_SELECTION_PREFIX + packageName, null)
+
+fun saveSelectedPreview(prefs: SharedPreferences, item: AppPreviewItem) {
+    prefs.edit().putString(PREVIEW_SELECTION_PREFIX + item.packageName, previewItemStableKey(item)).apply()
+}
 
 // Запрашиваем только используемые поля, чтобы не читать лишние данные из TV Provider.
 // Для нестандартных провайдеров ниже предусмотрен безопасный fallback на полный cursor.

@@ -409,11 +409,13 @@ fun LauncherScreen(homeTick: Int) {
 
     // Для каждого выбранного приложения сохраняется собственный режим превью.
     LaunchedEffect(homePreviewApp?.packageName, settings.shell) {
-        selectedPreview = null
+        val packageName = homePreviewApp?.packageName
+        // Не сбрасываем выбор при смене оболочки, если активное приложение осталось тем же.
+        if (selectedPreview?.packageName != packageName) selectedPreview = null
         previewMode = if (settings.shell == Shell.REELO_CINEMA) {
             PreviewMode.AUTO
         } else {
-            homePreviewApp?.let { loadPreviewMode(prefs, it.packageName) } ?: PreviewMode.AUTO
+            packageName?.let { loadPreviewMode(prefs, it) } ?: PreviewMode.AUTO
         }
     }
 
@@ -445,8 +447,16 @@ fun LauncherScreen(homeTick: Int) {
         previewLoading = true
         previewMessage = ""
         try {
-            val items = loadAppPreviews(context, homePreviewApp.packageName, previewMode)
+            val targetPackage = homePreviewApp.packageName
+            val items = loadAppPreviews(context, targetPackage, previewMode)
             previewItems = items
+            val savedSelection = loadSelectedPreviewKey(prefs, targetPackage)
+            selectedPreview = items.firstOrNull { previewItemStableKey(it) == savedSelection }
+                ?: selectedPreview?.takeIf { selected ->
+                    selected.packageName == targetPackage &&
+                        items.any { previewItemStableKey(it) == previewItemStableKey(selected) }
+                }
+                ?: items.firstOrNull()
             if (settings.shell == Shell.REELO_CINEMA && items.isNotEmpty()) {
                 val posters = resolveCinemetaPosters(items, prefs)
                 if (posters.isNotEmpty()) {
@@ -454,7 +464,8 @@ fun LauncherScreen(homeTick: Int) {
                         posters[item.title]?.let { item.copy(posterUri = it) } ?: item
                     }
                     selectedPreview?.let { selected ->
-                        selectedPreview = previewItems.firstOrNull { it.title == selected.title }
+                        val selectedKey = previewItemStableKey(selected)
+                        selectedPreview = previewItems.firstOrNull { previewItemStableKey(it) == selectedKey }
                     }
                 }
             }
@@ -894,7 +905,11 @@ fun LauncherScreen(homeTick: Int) {
                                     previewItems = previewItems,
                                     selectedPreview = selectedPreview,
                                     showPreviewShelf = showPreviewShelf,
-                                    onPreviewFocused = { selectedPreview = it; homeFocusZone = HomeFocusZone.PREVIEW_CARD },
+                                    onPreviewFocused = {
+                                        selectedPreview = it
+                                        if (it != null) saveSelectedPreview(prefs, it)
+                                        homeFocusZone = HomeFocusZone.PREVIEW_CARD
+                                    },
                                     previewMode = previewMode,
                                     previewLoading = previewLoading,
                                     previewMessage = previewMessage,

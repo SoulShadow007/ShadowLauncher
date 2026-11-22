@@ -1,6 +1,10 @@
 package com.slimbox.pulselauncher
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -28,7 +32,7 @@ import androidx.compose.ui.unit.sp
 
 private val AppsScreenSide = 44.dp
 
-@OptIn(ExperimentalFoundationApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun ColumnScope.AllAppsScreen(
     apps: List<InstalledApp>,
@@ -64,8 +68,12 @@ fun ColumnScope.AllAppsScreen(
             else tileDims(settings, skin.tileKind).first
         ),
         modifier = Modifier.fillMaxWidth().weight(1f)
-            .focusRestorer { entryFocus },
-        contentPadding = PaddingValues(start = AppsScreenSide, end = AppsScreenSide, top = 12.dp, bottom = 20.dp),
+            // Учитываем область системной навигации даже в immersive-режиме:
+            // некоторые TV-прошивки рисуют её поверх контента.
+            .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
+            .focusRestorer(),
+        // 32 dp — безопасный нижний отступ для ТВ + место для фокусной обводки.
+        contentPadding = PaddingValues(start = AppsScreenSide, end = AppsScreenSide, top = 12.dp, bottom = 32.dp),
         horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -85,7 +93,7 @@ fun ColumnScope.AllAppsScreen(
                     tileAccent = resolveAccent(settings.accent, skin, app.dominantColor),
                     pinned = app.packageName in pinnedPackages,
                     focusRequester = if (index == 0) entryFocus else null,
-                    autoBringIntoView = false,
+                    autoBringIntoView = true,
                     onFocused = {},
                     onClick = { onLaunch(app) },
                     onLongClick = { onOpenMenu(app) }
