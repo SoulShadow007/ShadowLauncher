@@ -130,6 +130,7 @@ fun LauncherScreen(homeTick: Int) {
     var resumed by remember { mutableStateOf(true) }
     var reloadTick by remember { mutableIntStateOf(0) }
     var focusedApp by remember { mutableStateOf<InstalledApp?>(null) }
+    var homeFocusZone by remember { mutableStateOf(HomeFocusZone.NAVIGATION) }
     var menuTargetApp by remember { mutableStateOf<InstalledApp?>(null) }
     var menuFromHome by remember { mutableStateOf(false) }
     var previewSettingsTarget by remember { mutableStateOf<InstalledApp?>(null) }
@@ -200,6 +201,8 @@ fun LauncherScreen(homeTick: Int) {
     val pinnedApps = remember(pinned, allApps) { pinned.mapNotNull { p -> allApps.find { it.packageName == p } } }
     val recentApps = remember(recents, allApps) { recents.mapNotNull { p -> allApps.find { it.packageName == p } } }
     val reeloNativeApp = remember(allApps) { allApps.firstOrNull { it.packageName == REELO_NATIVE_PACKAGE } }
+    val showPreviewShelf = settings.shell == Shell.REELO_CINEMA ||
+        homeFocusZone == HomeFocusZone.APP_TILE || homeFocusZone == HomeFocusZone.PREVIEW_CARD
     val homePreviewApp = if (settings.shell == Shell.REELO_CINEMA) {
         reeloNativeApp
     } else {
@@ -367,6 +370,7 @@ fun LauncherScreen(homeTick: Int) {
         isHome = isDefaultHome(context)
         lastInteraction[0] = System.currentTimeMillis()
         focusedApp = null
+        homeFocusZone = HomeFocusZone.NAVIGATION
     }
     // У активного экрана ровно одно дерево Compose: нет скрытой outgoing-сцены,
     // которая могла бы перехватить D-pad или оставить фокус на уже удаляемом узле.
@@ -722,9 +726,10 @@ fun LauncherScreen(homeTick: Int) {
                         compact = compact,
                         downFocusRequester = when {
                             activeScreen != Screen.HOME -> appsFocus
-                            previewMode != PreviewMode.OFF && homePreviewApp != null && previewItems.isNotEmpty() -> focusCoordinator.previewEntry
+                            settings.showRecent && recentApps.isNotEmpty() -> focusCoordinator.recentEntry
                             else -> contentFocus
                         },
+                        onFocused = { homeFocusZone = HomeFocusZone.OTHER },
                         onClick = { if (weather != null) showWeather = true else showCityPicker = true }
                     )
                 }
@@ -742,11 +747,12 @@ fun LauncherScreen(homeTick: Int) {
                         homeFocus = focusCoordinator.homeNavEntry,
                         homeDownFocus = when {
                             activeScreen != Screen.HOME -> appsFocus
-                            previewMode != PreviewMode.OFF && homePreviewApp != null && previewItems.isNotEmpty() -> focusCoordinator.previewEntry
+                            showPreviewShelf && previewMode != PreviewMode.OFF && homePreviewApp != null && previewItems.isNotEmpty() -> focusCoordinator.previewEntry
                             settings.showRecent && recentApps.isNotEmpty() -> focusCoordinator.recentEntry
                             else -> contentFocus
                         },
-                        contentFocus = if (activeScreen == Screen.HOME) contentFocus else appsFocus
+                        contentFocus = if (activeScreen == Screen.HOME) contentFocus else appsFocus,
+                        onNavigationFocused = { homeFocusZone = HomeFocusZone.NAVIGATION }
                     )
                 }
 
@@ -862,13 +868,15 @@ fun LauncherScreen(homeTick: Int) {
                                     recents = recentApps,
                                     previewItems = previewItems,
                                     selectedPreview = selectedPreview,
-                                    onPreviewFocused = { selectedPreview = it },
+                                    showPreviewShelf = showPreviewShelf,
+                                    onPreviewFocused = { selectedPreview = it; homeFocusZone = HomeFocusZone.PREVIEW_CARD },
                                     previewMode = previewMode,
                                     previewLoading = previewLoading,
                                     previewMessage = previewMessage,
                                     onPreviewClick = { launchPreviewItem(context, it) },
-                                    onFocused = { app ->
+                                    onFocused = { app, zone ->
                                         focusedApp = app
+                                        homeFocusZone = zone
                                         if (settings.focusSound) audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK)
                                     },
                                     onLaunch = { launchApp(it) },

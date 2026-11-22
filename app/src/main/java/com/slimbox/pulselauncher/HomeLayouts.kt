@@ -70,12 +70,13 @@ class HomeCtx(
     val recents: List<InstalledApp>,
     val previewItems: List<AppPreviewItem>,
     val selectedPreview: AppPreviewItem?,
+    val showPreviewShelf: Boolean,
     val onPreviewFocused: (AppPreviewItem?) -> Unit,
     val previewMode: PreviewMode,
     val previewLoading: Boolean,
     val previewMessage: String,
     val onPreviewClick: (AppPreviewItem) -> Unit,
-    val onFocused: (InstalledApp) -> Unit,
+    val onFocused: (InstalledApp, HomeFocusZone) -> Unit,
     val onLaunch: (InstalledApp) -> Unit,
     val reeloNativeInstalled: Boolean,
     val tvListingsGranted: Boolean,
@@ -130,7 +131,7 @@ private fun Tile(
         upFocusRequester = upFocusRequester,
         downFocusRequester = downFocusRequester,
         autoBringIntoView = false,
-        onFocused = { c.onFocused(app) },
+        onFocused = { c.onFocused(app, HomeFocusZone.FAVORITES) },
         onClick = { c.onLaunch(app) },
         onLongClick = { c.onMenu(app) }
     )
@@ -312,7 +313,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
                     focusRequester = if (index == recentState.firstVisibleItemIndex) c.focusCoordinator.recentEntry else null,
                     upFocusRequester = if (c.previewItems.isNotEmpty()) c.focusCoordinator.previewEntry else c.focusCoordinator.homeNavEntry,
                     downFocusRequester = c.contentFocus,
-                    onFocused = { c.onFocused(app) },
+                    onFocused = { c.onFocused(app, HomeFocusZone.RECENTS) },
                     onClick = { c.onLaunch(app) }
                 )
             }
@@ -361,6 +362,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
 /** Затемнённый фон выбранной карточки — без воспроизведения видео и без тяжёлых эффектов. */
 @Composable
 private fun PreviewHero(c: HomeCtx) {
+    if (!c.showPreviewShelf) return
     val item = c.selectedPreview ?: return
     val poster = item.posterUri?.takeIf { it.isNotBlank() } ?: return
     Box(
@@ -404,6 +406,7 @@ private fun PreviewHero(c: HomeCtx) {
  */
 @Composable
 private fun PreviewShelf(c: HomeCtx, downFocusRequester: FocusRequester) {
+    if (!c.showPreviewShelf) return
     val previewState = rememberLazyListState()
     val app = c.focused ?: return
     if (c.previewMode == PreviewMode.OFF) return

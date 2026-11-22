@@ -624,7 +624,7 @@ fun ClockBlock(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun NavButton(text: String, selected: Boolean, skin: Skin, accent: Color, onClick: () -> Unit, focusRequester: FocusRequester? = null, downFocusRequester: FocusRequester? = null) {
+private fun NavButton(text: String, selected: Boolean, skin: Skin, accent: Color, onClick: () -> Unit, focusRequester: FocusRequester? = null, downFocusRequester: FocusRequester? = null, onFocused: () -> Unit = {}) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
@@ -648,6 +648,7 @@ private fun NavButton(text: String, selected: Boolean, skin: Skin, accent: Color
     val click = Modifier
         .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
         .then(if (downFocusRequester != null) Modifier.focusProperties { down = downFocusRequester } else Modifier)
+        .onFocusChanged { if (it.isFocused) onFocused() }
         .graphicsLayer {
             val scale = 1f + activeProgress * 0.025f
             scaleX = scale
@@ -772,7 +773,7 @@ private fun NavButton(text: String, selected: Boolean, skin: Skin, accent: Color
 }
 
 @Composable
-fun NavBar(skin: Skin, accent: Color, current: Screen, onHome: () -> Unit, onApps: () -> Unit, onSettings: () -> Unit, homeFocus: FocusRequester? = null, homeDownFocus: FocusRequester? = null, contentFocus: FocusRequester? = null) {
+fun NavBar(skin: Skin, accent: Color, current: Screen, onHome: () -> Unit, onApps: () -> Unit, onSettings: () -> Unit, homeFocus: FocusRequester? = null, homeDownFocus: FocusRequester? = null, contentFocus: FocusRequester? = null, onNavigationFocused: () -> Unit = {}) {
     val glass = skin.nav == NavStyle.GLASS
     val container = if (glass) {
         Modifier.clip(RoundedCornerShape(50)).background(skin.text.copy(alpha = 0.10f)).padding(4.dp)
@@ -784,11 +785,11 @@ fun NavBar(skin: Skin, accent: Color, current: Screen, onHome: () -> Unit, onApp
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (skin.nav == NavStyle.BLOCK || skin.nav == NavStyle.TICKET) 12.dp else 4.dp)
     ) {
-        NavButton("Главная", current == Screen.HOME, skin, accent, onHome, focusRequester = homeFocus, downFocusRequester = homeDownFocus ?: contentFocus)
+        NavButton("Главная", current == Screen.HOME, skin, accent, onHome, focusRequester = homeFocus, downFocusRequester = homeDownFocus ?: contentFocus, onFocused = onNavigationFocused)
         if (skin.nav == NavStyle.SPACED) Box(Modifier.width(1.dp).height(14.dp).background(skin.line))
-        NavButton("Приложения", current == Screen.ALL_APPS, skin, accent, onApps, downFocusRequester = contentFocus)
+        NavButton("Приложения", current == Screen.ALL_APPS, skin, accent, onApps, downFocusRequester = contentFocus, onFocused = onNavigationFocused)
         if (skin.nav == NavStyle.SPACED) Box(Modifier.width(1.dp).height(14.dp).background(skin.line))
-        NavButton("Настройки", current == Screen.SETTINGS, skin, accent, onSettings, downFocusRequester = contentFocus)
+        NavButton("Настройки", current == Screen.SETTINGS, skin, accent, onSettings, downFocusRequester = contentFocus, onFocused = onNavigationFocused)
     }
 }
 

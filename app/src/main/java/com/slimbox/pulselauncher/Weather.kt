@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -421,6 +422,7 @@ fun WeatherWidget(
     speed: Float,
     compact: Boolean = false,
     downFocusRequester: FocusRequester? = null,
+    onFocused: () -> Unit = {},
     onClick: () -> Unit
 ) {
     val skin = LocalSkin.current
@@ -441,6 +443,7 @@ fun WeatherWidget(
                 else Modifier.skinSurface(skin, isActive, accent, cornerDp = minOf(skin.corner, 14))
             )
             .then(if (downFocusRequester != null) Modifier.focusProperties { down = downFocusRequester } else Modifier)
+            .onFocusChanged { if (it.isFocused) onFocused() }
             .hoverable(interactionSource)
             .combinedClickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .padding(horizontal = if (reeloCompact) 3.dp else 14.dp, vertical = if (reeloCompact) 4.dp else 10.dp)
