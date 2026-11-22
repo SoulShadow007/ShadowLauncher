@@ -1,7 +1,13 @@
 package com.slimbox.pulselauncher
 
 import android.net.Uri
-import android.widget.VideoView
+import android.util.Log
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
 import android.view.KeyEvent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -286,35 +292,53 @@ fun ThemeBackground(
     }
 }
 
-// Локальный видеофон: проигрываем без звука и зацикливаем; плеер живёт только пока фон на экране.
+// Локальный видеофон на Media3: аппаратное декодирование, бесшумный loop и освобождение ресурсов.
 @Composable
 private fun VideoBackground(source: String) {
-    val uri = remember(source) { Uri.parse(source) }
-    var playerView by remember(source) { mutableStateOf<VideoView?>(null) }
-    AndroidView(
-        modifier = Modifier.fillMaxSize(),
-        factory = { context ->
-            VideoView(context).also { view ->
-                playerView = view
-                view.tag = source
-                view.setVideoURI(uri)
-                view.setOnPreparedListener { player ->
-                    player.isLooping = true
-                    player.setVolume(0f, 0f)
-                    player.start()
-                }
-                view.setOnErrorListener { _, _, _ -> true }
-            }
-        },
-        update = { view ->
-            if (view.tag != source) {
-                view.tag = source
-                view.setVideoURI(uri)
+    val context = LocalContext.current
+    var playbackFailed by remember(source) { mutableStateOf(false) }
+    val player = remember(source) {
+        ExoPlayer.Builder(context.applicationContext).build().apply {
+            repeatMode = Player.REPEAT_MODE_ONE
+            volume = 0f
+            setMediaItem(MediaItem.fromUri(Uri.parse(source)))
+            playWhenReady = true
+            prepare()
+        }
+    }
+
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                playbackFailed = true
+                Log.e("SlimBoxVideo", "Video background failed: $source", error)
             }
         }
-    )
-    DisposableEffect(playerView) {
-        onDispose { playerView?.stopPlayback() }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
+            player.release()
+        }
+    }
+
+    if (playbackFailed) {
+        // Не оставляем зависший PlayerView с чёрным кадром и освобождаем декодер.
+        Box(Modifier.fillMaxSize().background(Color.Black))
+    } else {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { viewContext ->
+                PlayerView(viewContext).apply {
+                    useController = false
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    setShutterBackgroundColor(android.graphics.Color.BLACK)
+                    player = player
+                }
+            },
+            update = { view ->
+                if (view.player !== player) view.player = player
+            }
+        )
     }
 }
 
