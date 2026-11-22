@@ -853,9 +853,6 @@ fun LauncherScreen(homeTick: Int) {
                                         focusedApp = app
                                         if (settings.focusSound) audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK)
                                     },
-                                    onUnfocused = { app ->
-                                        if (focusedApp?.packageName == app.packageName) focusedApp = null
-                                    },
                                     onLaunch = { launchApp(it) },
                                     reeloNativeInstalled = allApps.any { it.packageName == REELO_NATIVE_PACKAGE },
                                     tvListingsGranted = tvListingsGranted,
