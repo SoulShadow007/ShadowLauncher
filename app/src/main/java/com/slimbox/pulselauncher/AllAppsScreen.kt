@@ -21,7 +21,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,10 +63,10 @@ fun ColumnScope.AllAppsScreen(
             else tileDims(settings, skin.tileKind).first
         ),
         modifier = Modifier.fillMaxWidth().weight(1f)
-            .focusRestorer().focusGroup(),
-        contentPadding = PaddingValues(start = AppsScreenSide, end = AppsScreenSide, top = 36.dp, bottom = 124.dp),
+            .focusGroup(),
+        contentPadding = PaddingValues(start = AppsScreenSide, end = AppsScreenSide, top = 28.dp, bottom = 48.dp),
         horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
-        verticalArrangement = Arrangement.spacedBy(26.dp)
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         itemsIndexed(apps, key = { _, app -> app.packageName }) { index, app ->
             Box(
