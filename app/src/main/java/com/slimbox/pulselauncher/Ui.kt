@@ -628,7 +628,7 @@ private fun NavButton(text: String, selected: Boolean, skin: Skin, accent: Color
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
-    val isActive = isFocused || isHovered
+    val isActive = isFocused
     val onAcc = onColorFor(accent)
     val activeProgress by animateFloatAsState(
         targetValue = if (selected || isActive) 1f else 0f,
@@ -879,10 +879,10 @@ fun AppTile(
     val longFired = remember { BooleanArray(1) }
 
     val boost = when (skin.focus) {
-        FocusStyle.RING -> 1.08f
-        FocusStyle.SHADOW_LIFT -> 1.06f
-        FocusStyle.GLOW -> 1.06f
-        FocusStyle.MARQUEE -> 1.05f
+        FocusStyle.RING -> 1.035f
+        FocusStyle.SHADOW_LIFT -> 1.025f
+        FocusStyle.GLOW -> 1.025f
+        FocusStyle.MARQUEE -> 1.02f
         else -> 1f
     }
     // Плавный ease вместо пружины: без «подпрыгивания»
@@ -896,7 +896,7 @@ fun AppTile(
     // у «Графита» и «Кинозала» невыбранные плитки чуть притушены — выбранная как будто в луче света
     val dimOthers = underline || marquee
     val dimOverlay by animateFloatAsState(
-        targetValue = if (dimOthers && !isActive) 0.40f else 0f,
+        targetValue = if (dimOthers && !isActive) 0.18f else 0f,
         animationSpec = tween(300),
         label = "TileDim"
     )
