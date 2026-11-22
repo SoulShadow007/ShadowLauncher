@@ -972,7 +972,10 @@ fun LauncherScreen(homeTick: Int) {
                     },
                     onSelect = { mode ->
                         savePreviewMode(prefs, app.packageName, mode)
-                        if (homePreviewApp?.packageName == app.packageName) previewMode = mode
+                        if (homePreviewApp?.packageName == app.packageName) {
+                            previewMode = mode
+                            selectedPreview = null
+                        }
                         previewSettingsTarget = null
                         previewRefreshTick++
                         if (mode != PreviewMode.OFF && Build.VERSION.SDK_INT >= 26 && !tvListingsGranted) {
