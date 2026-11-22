@@ -863,7 +863,6 @@ fun AppTile(
     pinned: Boolean = false,
     focusRequester: FocusRequester? = null,
     onFocused: () -> Unit,
-    onUnfocused: () -> Unit = {},
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     bringIntoViewOnFocus: Boolean = true,
@@ -876,7 +875,6 @@ fun AppTile(
     val isHovered by interactionSource.collectIsHoveredAsState()
     // Пульт — основной ввод: визуальное состояние и превью привязаны только к D-pad focus.
     val isActive = isFocused
-    var hadFocus by remember { mutableStateOf(false) }
     val longFired = remember { BooleanArray(1) }
 
     val boost = when (skin.focus) {
@@ -955,7 +953,6 @@ fun AppTile(
     // (увеличение, тень и подпись не упирались в край экрана и не обрезались)
     LaunchedEffect(isFocused) {
         if (isFocused) {
-            hadFocus = true
             onFocused()
             if (autoBringIntoView && bringIntoViewOnFocus && tileBox.width > 0) {
                 try {
@@ -966,9 +963,6 @@ fun AppTile(
                     )
                 } catch (_: Exception) { }
             }
-        } else if (hadFocus) {
-            hadFocus = false
-            onUnfocused()
         }
     }
 
