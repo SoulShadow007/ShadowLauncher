@@ -1590,12 +1590,12 @@ fun UpdateDialog(
  * Выбор фона пультом: накопители → папки → картинки.
  * Системный файловый менеджер на приставках часто не управляется пультом, поэтому свой.
  */
-@Composable
 private fun isVideoBackgroundFile(file: File): Boolean {
     val ext = file.extension.lowercase(Locale.ROOT)
     return ext in setOf("mp4", "mkv", "webm", "mov", "m4v", "3gp", "ts")
 }
 
+@Composable
 fun FilePickerDialog(
     accent: Color,
     roots: List<Pair<String, File>>,
