@@ -131,7 +131,7 @@ private fun Tile(
         upFocusRequester = upFocusRequester,
         downFocusRequester = downFocusRequester,
         autoBringIntoView = false,
-        onFocused = { c.onFocused(app, HomeFocusZone.FAVORITES) },
+        onFocused = { c.onFocused(app, HomeFocusZone.APP_TILE) },
         onClick = { c.onLaunch(app) },
         onLongClick = { c.onMenu(app) }
     )
@@ -311,7 +311,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
                     skin = c.skin,
                     tileAccent = resolveAccent(c.st.accent, c.skin, app.dominantColor),
                     focusRequester = if (index == recentState.firstVisibleItemIndex) c.focusCoordinator.recentEntry else null,
-                    upFocusRequester = if (c.previewItems.isNotEmpty()) c.focusCoordinator.previewEntry else c.focusCoordinator.homeNavEntry,
+                    upFocusRequester = c.focusCoordinator.homeNavEntry,
                     downFocusRequester = c.contentFocus,
                     onFocused = { c.onFocused(app, HomeFocusZone.RECENTS) },
                     onClick = { c.onLaunch(app) }
@@ -347,7 +347,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
                     focusRequester = if (index == favoritesState.firstVisibleItemIndex) c.contentFocus else null,
                     upFocusRequester = when {
                         showRecentRow -> c.focusCoordinator.recentEntry
-                        c.previewItems.isNotEmpty() -> c.focusCoordinator.previewEntry
+                        c.showPreviewShelf && c.previewItems.isNotEmpty() -> c.focusCoordinator.previewEntry
                         else -> c.focusCoordinator.homeNavEntry
                     },
                     downFocusRequester = FocusRequester.Cancel
@@ -574,7 +574,7 @@ private fun ColumnScope.GridHome(c: HomeCtx) {
                     c, app, index,
                     focusRequester = if (index == gridState.firstVisibleItemIndex) c.contentFocus else null,
                     upFocusRequester = if (index % 2 == 0) {
-                        if (c.previewItems.isNotEmpty()) c.focusCoordinator.previewEntry else c.focusCoordinator.homeNavEntry
+                        if (c.showPreviewShelf && c.previewItems.isNotEmpty()) c.focusCoordinator.previewEntry else c.focusCoordinator.homeNavEntry
                     } else null,
                     downFocusRequester = if (index % 2 == 1) FocusRequester.Cancel else null
                 )
