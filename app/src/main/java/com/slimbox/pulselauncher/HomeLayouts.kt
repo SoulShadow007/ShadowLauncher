@@ -303,7 +303,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
         LazyRow(
             state = recentState,
             modifier = Modifier.fillMaxWidth()
-                .focusRestorer(c.focusCoordinator.recentEntry),
+                .focusRestorer { c.focusCoordinator.recentEntry },
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(start = PAD, end = PAD, top = 6.dp, bottom = 4.dp)
         ) {
@@ -340,7 +340,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
         LazyRow(
             state = favoritesState,
             modifier = Modifier.fillMaxWidth()
-                .focusRestorer(c.contentFocus),
+                .focusRestorer { c.contentFocus },
             horizontalArrangement = Arrangement.spacedBy(18.dp),
             contentPadding = PaddingValues(start = PAD, end = PAD, top = 12.dp, bottom = 10.dp)
         ) {
@@ -468,7 +468,7 @@ private fun PreviewShelf(c: HomeCtx, downFocusRequester: FocusRequester) {
             LazyRow(
                 state = previewState,
                 modifier = Modifier.fillMaxWidth().weight(1f)
-                    .focusRestorer(c.focusCoordinator.previewEntry),
+                    .focusRestorer { c.focusCoordinator.previewEntry },
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(start = PAD, end = PAD, top = 7.dp, bottom = 5.dp)
             ) {
@@ -582,7 +582,7 @@ private fun ColumnScope.GridHome(c: HomeCtx) {
             rows = GridCells.Fixed(2),
             state = gridState,
             modifier = Modifier.fillMaxWidth().height(tileH * 2 + 22.dp + 28.dp)
-                .focusRestorer(c.contentFocus),
+                .focusRestorer { c.contentFocus },
             contentPadding = PaddingValues(start = PAD, end = PAD, top = 14.dp, bottom = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(20.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)

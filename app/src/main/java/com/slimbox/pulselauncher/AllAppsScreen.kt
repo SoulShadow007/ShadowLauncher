@@ -64,7 +64,7 @@ fun ColumnScope.AllAppsScreen(
             else tileDims(settings, skin.tileKind).first
         ),
         modifier = Modifier.fillMaxWidth().weight(1f)
-            .focusRestorer(entryFocus),
+            .focusRestorer { entryFocus },
         contentPadding = PaddingValues(start = AppsScreenSide, end = AppsScreenSide, top = 12.dp, bottom = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(12.dp)

@@ -834,7 +834,7 @@ fun LauncherScreen(homeTick: Int) {
                 Column(
                     modifier = Modifier.fillMaxSize()
                         .focusProperties { canFocus = !settingsOpen }
-                        .then(if (activeScreen == Screen.HOME || settings.shell == Shell.REELO_CINEMA) Modifier else Modifier)
+                        .then(if (activeScreen == Screen.HOME && settings.shell != Shell.REELO_CINEMA) Modifier.padding(top = 18.dp) else Modifier)
                 ) {
                     // ---- верхняя панель: часы Reelo встроены в полноэкранную сцену
                     if (settings.shell != Shell.REELO_CINEMA) TopHeader(

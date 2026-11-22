@@ -388,7 +388,7 @@ private fun ReeloContentShelf(c: HomeCtx, items: List<AppPreviewItem>, pink: Col
             }
         } else {
             LazyRow(
-                modifier = Modifier.fillMaxWidth().weight(1f).focusRestorer(previewFocusRequester),
+                modifier = Modifier.fillMaxWidth().weight(1f).focusRestorer { previewFocusRequester },
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(top = 5.dp, bottom = 6.dp, end = 16.dp)
             ) {
