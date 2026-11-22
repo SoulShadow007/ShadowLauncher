@@ -53,7 +53,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import coil.size.Size
 import androidx.compose.ui.platform.LocalContext
 
 const val REELO_NATIVE_PACKAGE = "ru.reelo.androidtv.compose"
@@ -78,7 +77,7 @@ fun ReeloCinemaHome(c: HomeCtx) {
     val sectionFocusRequester = c.focusCoordinator.reeloSectionPicker
     val heroImageRequest = remember(heroItem?.posterUri) {
         heroItem?.posterUri?.takeIf { it.isNotBlank() }?.let {
-            ImageRequest.Builder(context).data(it).size(Size.ORIGINAL).crossfade(false).build()
+            ImageRequest.Builder(context).data(it).size(1280, 720).crossfade(false).build()
         }
     }
 
@@ -391,7 +390,7 @@ private fun ReeloContentShelf(c: HomeCtx, items: List<AppPreviewItem>, pink: Col
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(top = 5.dp, bottom = 6.dp, end = 16.dp)
             ) {
-                itemsIndexed(visibleItems, key = { _, item -> previewItemStableKey(item) }) { _, item ->
+                itemsIndexed(visibleItems, key = { index, item -> "${previewItemStableKey(item)}#$index" }) { _, item ->
                     val interaction = remember(item.packageName, item.title) { MutableInteractionSource() }
                     val focused by interaction.collectIsFocusedAsState()
                     val shape = RoundedCornerShape(13.dp)

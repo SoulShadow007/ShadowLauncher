@@ -165,6 +165,7 @@ fun LauncherScreen(homeTick: Int) {
     var previewLoading by remember { mutableStateOf(false) }
     var previewMessage by remember { mutableStateOf("") }
     var previewRefreshTick by remember { mutableIntStateOf(0) }
+    var previewLoadGeneration by remember { mutableIntStateOf(0) }
     var tvListingsGranted by remember { mutableStateOf(hasTvListingsPermission(context)) }
     var recents by remember { mutableStateOf(loadRecents(prefs)) }
 
@@ -422,6 +423,7 @@ fun LauncherScreen(homeTick: Int) {
     // Превью обновляется только при смене выбранного приложения или возврате на главный экран.
     // Запросы к TV Provider выполняются в IO и отменяются при быстром перемещении по плиткам.
     LaunchedEffect(homePreviewApp?.packageName, previewMode, tvListingsGranted, activeScreen, resumed, previewRefreshTick) {
+        val requestId = ++previewLoadGeneration
         if (activeScreen != Screen.HOME || !resumed || homePreviewApp == null || previewMode == PreviewMode.OFF) {
             previewItems = emptyList()
             previewLoading = false
@@ -458,14 +460,21 @@ fun LauncherScreen(homeTick: Int) {
                 }
                 ?: items.firstOrNull()
             if (settings.shell == Shell.REELO_CINEMA && items.isNotEmpty()) {
-                val posters = resolveCinemetaPosters(items, prefs)
-                if (posters.isNotEmpty()) {
-                    previewItems = items.map { item ->
-                        posters[item.title]?.let { item.copy(posterUri = it) } ?: item
-                    }
-                    selectedPreview?.let { selected ->
-                        val selectedKey = previewItemStableKey(selected)
-                        selectedPreview = previewItems.firstOrNull { previewItemStableKey(it) == selectedKey }
+                // Не ищем постер в сети, если TV Provider уже отдал собственный.
+                // Сетевой поиск — только для карточек без изображения и максимум для восьми.
+                val missingPosters = items.filter { it.posterUri.isNullOrBlank() }.take(8)
+                if (missingPosters.isNotEmpty()) {
+                    val posters = resolveCinemetaPosters(missingPosters, prefs)
+                    if (posters.isNotEmpty()) {
+                        previewItems = items.map { item ->
+                            if (item.posterUri.isNullOrBlank()) {
+                                posters[item.title]?.let { item.copy(posterUri = it) } ?: item
+                            } else item
+                        }
+                        selectedPreview?.let { selected ->
+                            val selectedKey = previewItemStableKey(selected)
+                            selectedPreview = previewItems.firstOrNull { previewItemStableKey(it) == selectedKey }
+                        }
                     }
                 }
             }
@@ -475,7 +484,8 @@ fun LauncherScreen(homeTick: Int) {
         } catch (_: Exception) {
             previewMessage = "Не удалось получить рекомендации приложения"
         } finally {
-            previewLoading = false
+            // Отменённый старый запрос не должен выключать индикатор нового запроса.
+            if (requestId == previewLoadGeneration) previewLoading = false
         }
     }
 
