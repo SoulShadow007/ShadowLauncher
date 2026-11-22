@@ -201,7 +201,7 @@ fun Modifier.skinSurface(
 
         FocusStyle.RING -> this
             .then(
-                if (active) Modifier.shadow(22.dp, shape, ambientColor = accent, spotColor = accent) else Modifier
+                if (active) Modifier.shadow(6.dp, shape, ambientColor = accent.copy(alpha = 0.42f), spotColor = accent.copy(alpha = 0.32f)) else Modifier
             )
             .clip(shape)
             .background(skin.surface)
@@ -210,7 +210,7 @@ fun Modifier.skinSurface(
 
         FocusStyle.SHADOW_LIFT -> this
             .shadow(
-                if (active) 36.dp else 6.dp,
+                if (active) 8.dp else 3.dp,
                 shape,
                 ambientColor = Color.Black,
                 spotColor = Color.Black
@@ -228,7 +228,7 @@ fun Modifier.skinSurface(
 
         FocusStyle.MARQUEE -> this
             .then(
-                if (active) Modifier.shadow(20.dp, shape, ambientColor = accent, spotColor = accent) else Modifier
+                if (active) Modifier.shadow(6.dp, shape, ambientColor = accent.copy(alpha = 0.38f), spotColor = accent.copy(alpha = 0.28f)) else Modifier
             )
             .clip(shape)
             .background(skin.surface)
@@ -237,7 +237,7 @@ fun Modifier.skinSurface(
 
         FocusStyle.GLOW -> this
             .then(
-                if (active) Modifier.shadow(26.dp, shape, ambientColor = accent, spotColor = accent) else Modifier
+                if (active) Modifier.shadow(7.dp, shape, ambientColor = accent.copy(alpha = 0.42f), spotColor = accent.copy(alpha = 0.30f)) else Modifier
             )
             .clip(shape)
             .background(skin.surface)
