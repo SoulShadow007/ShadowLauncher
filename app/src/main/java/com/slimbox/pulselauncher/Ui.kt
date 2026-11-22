@@ -1734,13 +1734,78 @@ enum class SettingsCategory(val title: String) {
 }
 
 /** Карточка-превью оболочки: рисуется её же цветами и шрифтом. */
-private fun settingsCategoryGlyph(category: SettingsCategory): String = when (category) {
-    SettingsCategory.THEME -> "◈"
-    SettingsCategory.TILES -> "▦"
-    SettingsCategory.WEATHER -> "☀"
-    SettingsCategory.INTERFACE -> "⌘"
-    SettingsCategory.METRICS -> "◉"
-    SettingsCategory.SYSTEM -> "⚙"
+@Composable
+private fun SettingsCategoryIcon(category: SettingsCategory, tint: Color) {
+    Canvas(Modifier.size(27.dp)) {
+        val w = size.width
+        val h = size.height
+        val stroke = Stroke(width = 2.1.dp.toPx())
+        val cx = w * 0.5f
+        val cy = h * 0.5f
+        when (category) {
+            SettingsCategory.THEME -> {
+                drawCircle(tint, radius = w * 0.34f, center = Offset(cx, cy), style = stroke)
+                drawCircle(tint, radius = w * 0.065f, center = Offset(w * 0.34f, h * 0.40f))
+                drawCircle(tint, radius = w * 0.065f, center = Offset(w * 0.58f, h * 0.29f))
+                drawCircle(tint, radius = w * 0.065f, center = Offset(w * 0.68f, h * 0.56f))
+            }
+            SettingsCategory.TILES -> {
+                val cell = w * 0.29f
+                val gap = w * 0.10f
+                for (row in 0..1) for (col in 0..1) {
+                    drawRoundRect(
+                        tint,
+                        topLeft = Offset(w * 0.16f + col * (cell + gap), h * 0.16f + row * (cell + gap)),
+                        size = Size(cell, cell),
+                        cornerRadius = CornerRadius(w * 0.06f),
+                        style = stroke
+                    )
+                }
+            }
+            SettingsCategory.WEATHER -> {
+                drawCircle(tint, radius = w * 0.20f, center = Offset(cx, cy), style = stroke)
+                for (i in 0 until 8) {
+                    val angle = i * (Math.PI / 4.0)
+                    val inner = w * 0.31f
+                    val outer = w * 0.43f
+                    drawLine(
+                        tint,
+                        Offset(cx + kotlin.math.cos(angle).toFloat() * inner, cy + kotlin.math.sin(angle).toFloat() * inner),
+                        Offset(cx + kotlin.math.cos(angle).toFloat() * outer, cy + kotlin.math.sin(angle).toFloat() * outer),
+                        strokeWidth = stroke.width,
+                        cap = StrokeCap.Round
+                    )
+                }
+            }
+            SettingsCategory.INTERFACE -> {
+                for (i in 0..2) {
+                    val y = h * (0.25f + i * 0.25f)
+                    drawLine(tint.copy(alpha = 0.72f), Offset(w * 0.13f, y), Offset(w * 0.87f, y), stroke.width, cap = StrokeCap.Round)
+                    val knobX = when (i) { 0 -> 0.36f; 1 -> 0.68f; else -> 0.48f }
+                    drawCircle(tint, radius = w * 0.085f, center = Offset(w * knobX, y))
+                }
+            }
+            SettingsCategory.METRICS -> {
+                drawCircle(tint, radius = w * 0.37f, center = Offset(cx, cy), style = stroke)
+                drawLine(tint, Offset(cx, cy), Offset(w * 0.69f, h * 0.30f), stroke.width * 1.25f, cap = StrokeCap.Round)
+                drawCircle(tint, radius = w * 0.055f, center = Offset(cx, cy))
+            }
+            SettingsCategory.SYSTEM -> {
+                drawCircle(tint, radius = w * 0.22f, center = Offset(cx, cy), style = stroke)
+                drawCircle(tint, radius = w * 0.075f, center = Offset(cx, cy))
+                for (i in 0 until 8) {
+                    val angle = i * (Math.PI / 4.0)
+                    drawLine(
+                        tint,
+                        Offset(cx + kotlin.math.cos(angle).toFloat() * w * 0.29f, cy + kotlin.math.sin(angle).toFloat() * w * 0.29f),
+                        Offset(cx + kotlin.math.cos(angle).toFloat() * w * 0.43f, cy + kotlin.math.sin(angle).toFloat() * w * 0.43f),
+                        strokeWidth = stroke.width,
+                        cap = StrokeCap.Round
+                    )
+                }
+            }
+        }
+    }
 }
 
 private fun settingsCategoryShortTitle(category: SettingsCategory): String = when (category) {
@@ -1957,28 +2022,40 @@ fun SettingsScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             SettingsCategory.entries.forEachIndexed { i, c ->
+                val interaction = remember(c) { MutableInteractionSource() }
+                val focused by interaction.collectIsFocusedAsState()
+                val skin = LocalSkin.current
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    SkinButton(
-                        settingsCategoryGlyph(c),
-                        accent,
-                        selected = c == cat,
-                        focusRequester = if (i == 0) firstFocus else null,
-                        onFocused = { cat = c; confirmReset = false }
+                    Box(
+                        modifier = Modifier.size(54.dp)
+                            .skinSurface(skin, focused, accent, cornerDp = 13)
+                            .then(if (i == 0) Modifier.focusRequester(firstFocus) else Modifier)
+                            .hoverable(interaction)
+                            .clickable(interactionSource = interaction, indication = null) {
+                                cat = c
+                                confirmReset = false
+                            },
+                        contentAlignment = Alignment.Center
                     ) {
-                        cat = c
-                        confirmReset = false
+                        SettingsCategoryIcon(c, if (focused) onColorFor(accent) else if (c == cat) accent else skin.text)
                     }
                     Text(
                         settingsCategoryShortTitle(c),
-                        color = if (c == cat) accent else LocalSkin.current.faint,
-                        fontSize = 9.sp,
-                        fontWeight = if (c == cat) FontWeight.Bold else FontWeight.Medium,
+                        color = if (c == cat || focused) accent else skin.faint,
+                        fontSize = 8.sp,
+                        fontWeight = if (c == cat || focused) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1
                     )
+                }
+                LaunchedEffect(focused) {
+                    if (focused) {
+                        cat = c
+                        confirmReset = false
+                    }
                 }
             }
         }

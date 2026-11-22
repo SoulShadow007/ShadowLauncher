@@ -68,7 +68,10 @@ fun ReeloCinemaHome(c: HomeCtx) {
     val white = Color(0xFFF7F6FA)
     val muted = Color(0xFFB8B7C1)
     val accent = Color(0xFFFF3B91)
-    val heroItem = c.selectedPreview ?: c.previewItems.firstOrNull()
+    val reeloItems = remember(c.previewItems) {
+        c.previewItems.filter { it.packageName == REELO_NATIVE_PACKAGE }
+    }
+    val heroItem = c.selectedPreview?.takeIf { it.packageName == REELO_NATIVE_PACKAGE } ?: reeloItems.firstOrNull()
     val context = LocalContext.current
     val previewFocusRequester = c.focusCoordinator.reeloShelf
     val headerAppsFocusRequester = c.focusCoordinator.reeloHeaderApps
@@ -210,33 +213,35 @@ fun ReeloCinemaHome(c: HomeCtx) {
                                 else "ОТКРЫТЬ REELO.ONE  ›",
                             focusRequester = c.contentFocus,
                             upFocusRequester = headerAppsFocusRequester,
+                            downFocusRequester = secondaryFocusRequester,
                             onClick = if (heroItem != null) ({ c.onPreviewClick(heroItem) }) else c.onOpenReelo
                         )
                         ReeloSecondaryButton(
                             label = if (c.reeloNativeInstalled) "ОТКРЫТЬ ПРИЛОЖЕНИЕ" else "ОТКРЫТЬ REELO.ONE",
                             focusRequester = secondaryFocusRequester,
                             previewFocusRequester = previewFocusRequester,
+                            upFocusRequester = c.contentFocus,
                             onClick = c.onOpenReelo
                         )
                     }
                 }
             }
 
-            ReeloContentShelf(c, accent, Color(0xFF9C5CFF), previewFocusRequester, secondaryFocusRequester, sectionFocusRequester)
+            ReeloContentShelf(c, reeloItems, accent, Color(0xFF9C5CFF), previewFocusRequester, secondaryFocusRequester, sectionFocusRequester)
             c.statusRow()
         }
     }
 }
 
 @Composable
-private fun ReeloLaunchButton(label: String, focusRequester: FocusRequester, upFocusRequester: FocusRequester, onClick: () -> Unit) {
+private fun ReeloLaunchButton(label: String, focusRequester: FocusRequester, upFocusRequester: FocusRequester, downFocusRequester: FocusRequester, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val shape = RoundedCornerShape(16.dp)
     Row(
         modifier = Modifier.width(300.dp).height(62.dp)
             .focusRequester(focusRequester)
-            .focusProperties { up = upFocusRequester }
+            .focusProperties { up = upFocusRequester; down = downFocusRequester }
             .clip(shape)
             .background(Brush.horizontalGradient(listOf(Color(0xFFFA238B), Color(0xFFB72CFF))))
             .border(if (focused) 3.dp else 1.dp, Color.White.copy(alpha = if (focused) 0.95f else 0.25f), shape)
@@ -280,14 +285,14 @@ private fun ReeloSettingsButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun ReeloSecondaryButton(label: String, focusRequester: FocusRequester, previewFocusRequester: FocusRequester, onClick: () -> Unit) {
+private fun ReeloSecondaryButton(label: String, focusRequester: FocusRequester, previewFocusRequester: FocusRequester, upFocusRequester: FocusRequester, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val shape = RoundedCornerShape(16.dp)
     Row(
         Modifier.height(62.dp)
             .focusRequester(focusRequester)
-            .focusProperties { down = previewFocusRequester }
+            .focusProperties { up = upFocusRequester; down = previewFocusRequester }
             .clip(shape)
             .background(if (focused) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.34f))
             .border(if (focused) 3.dp else 1.dp, Color.White.copy(alpha = if (focused) 0.95f else 0.42f), shape)
@@ -300,18 +305,18 @@ private fun ReeloSecondaryButton(label: String, focusRequester: FocusRequester, 
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
-private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color, previewFocusRequester: FocusRequester, secondaryFocusRequester: FocusRequester, sectionFocusRequester: FocusRequester) {
+private fun ReeloContentShelf(c: HomeCtx, items: List<AppPreviewItem>, pink: Color, purple: Color, previewFocusRequester: FocusRequester, secondaryFocusRequester: FocusRequester, sectionFocusRequester: FocusRequester) {
     var selectedSection by remember { mutableStateOf("Все предложения") }
     var menuExpanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    val sections = remember(c.previewItems) { c.previewItems.map { it.section }.filter { it.isNotBlank() }.distinct() }
+    val sections = remember(items) { items.map { it.section }.filter { it.isNotBlank() }.distinct() }
     LaunchedEffect(sections) {
         if (selectedSection != "Все предложения" && selectedSection !in sections) {
             selectedSection = "Все предложения"
         }
     }
-    val visibleItems = remember(c.previewItems, selectedSection) {
-        if (selectedSection == "Все предложения") c.previewItems else c.previewItems.filter { it.section == selectedSection }
+    val visibleItems = remember(items, selectedSection) {
+        if (selectedSection == "Все предложения") items else items.filter { it.section == selectedSection }
     }
     Column(Modifier.fillMaxWidth().height(198.dp)) {
         Row(
@@ -341,9 +346,9 @@ private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color, previewFoc
                     Text("РАЗДЕЛЫ  ▾", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
                 }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                    DropdownMenuItem(text = { Text("Все предложения") }, onClick = { selectedSection = "Все предложения"; c.onPreviewFocused(c.previewItems.firstOrNull()); menuExpanded = false })
+                    DropdownMenuItem(text = { Text("Все предложения") }, onClick = { selectedSection = "Все предложения"; c.onPreviewFocused(items.firstOrNull()); menuExpanded = false })
                     sections.forEach { section ->
-                        DropdownMenuItem(text = { Text(section) }, onClick = { selectedSection = section; c.onPreviewFocused(c.previewItems.firstOrNull { it.section == section }); menuExpanded = false })
+                        DropdownMenuItem(text = { Text(section) }, onClick = { selectedSection = section; c.onPreviewFocused(items.firstOrNull { it.section == section }); menuExpanded = false })
                     }
                 }
             }
@@ -383,7 +388,7 @@ private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color, previewFoc
             }
         } else {
             LazyRow(
-                modifier = Modifier.fillMaxWidth().weight(1f).focusRestorer().focusGroup(),
+                modifier = Modifier.fillMaxWidth().weight(1f).focusRestorer(previewFocusRequester),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(top = 5.dp, bottom = 6.dp, end = 16.dp)
             ) {
@@ -396,7 +401,7 @@ private fun ReeloContentShelf(c: HomeCtx, pink: Color, purple: Color, previewFoc
                     Column(
                         modifier = Modifier.width(204.dp)
                             .then(if (item == visibleItems.firstOrNull()) Modifier.focusRequester(previewFocusRequester) else Modifier)
-                            .focusProperties { up = sectionFocusRequester }
+                            .focusProperties { up = sectionFocusRequester; down = FocusRequester.Cancel }
                             .onFocusChanged { if (it.isFocused) c.onPreviewFocused(item) }
                             .clip(shape)
                             .border(if (focused) 3.dp else 1.dp,
