@@ -64,15 +64,15 @@ fun ColumnScope.AllAppsScreen(
         ),
         modifier = Modifier.fillMaxWidth().weight(1f)
             .focusGroup(),
-        contentPadding = PaddingValues(start = AppsScreenSide, end = AppsScreenSide, top = 28.dp, bottom = 48.dp),
+        contentPadding = PaddingValues(start = AppsScreenSide, end = AppsScreenSide, top = 32.dp, bottom = 104.dp),
         horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        verticalArrangement = Arrangement.spacedBy(22.dp)
     ) {
         itemsIndexed(apps, key = { _, app -> app.packageName }) { index, app ->
             Box(
                 Modifier.padding(
                     horizontal = if (skin.shell == Shell.REELO_CINEMA) 8.dp else 0.dp,
-                    vertical = if (skin.shell == Shell.REELO_CINEMA) 14.dp else 0.dp
+                    vertical = if (skin.shell == Shell.REELO_CINEMA) 18.dp else 0.dp
                 )
             ) {
                 AppTile(
