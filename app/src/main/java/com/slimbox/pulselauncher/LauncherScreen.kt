@@ -2,6 +2,7 @@
 
 package com.slimbox.pulselauncher
 
+import android.content.ContentUris
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -9,6 +10,7 @@ import android.content.IntentFilter
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
+import android.provider.MediaStore
 import android.widget.Toast
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.compose.BackHandler
@@ -89,6 +91,29 @@ import java.util.Locale
 
 private val DefaultAccent = Color(0xFFFF5B2E)
 private val SIDE = 44.dp
+
+private fun resolveVideoMediaUri(context: Context, file: File): Uri? {
+    return try {
+        val collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        val projection = arrayOf(MediaStore.Video.Media._ID)
+        val selection = "${MediaStore.Video.Media.DATA} = ?"
+        context.contentResolver.query(
+            collection,
+            projection,
+            selection,
+            arrayOf(file.absolutePath),
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                ContentUris.withAppendedId(collection, cursor.getLong(0))
+            } else {
+                null
+            }
+        }
+    } catch (_: Exception) {
+        null
+    }
+}
 
 private fun greetingFor(hour: Int, name: String): String {
     val base = when {
@@ -1040,14 +1065,19 @@ fun LauncherScreen(homeTick: Int) {
                     accent = accent,
                     roots = remember { storageRoots(context) },
                     onPickFile = { file ->
-                        settings.update {
-                            videoUri = Uri.fromFile(file).toString()
-                            bgFolder = ""
-                            gifUri = ""
-                            bgMode = BgMode.CUSTOM
+                        val mediaUri = resolveVideoMediaUri(context, file)
+                        if (mediaUri == null) {
+                            Toast.makeText(context, "Видео не найдено в медиатеке Android. Переместите файл в папку Movies и обновите медиатеку.", Toast.LENGTH_LONG).show()
+                        } else {
+                            settings.update {
+                                videoUri = mediaUri.toString()
+                                bgFolder = ""
+                                gifUri = ""
+                                bgMode = BgMode.CUSTOM
+                            }
+                            showVideoPicker = false
+                            Toast.makeText(context, "Видео установлено как фон", Toast.LENGTH_SHORT).show()
                         }
-                        showVideoPicker = false
-                        Toast.makeText(context, "Видео установлено как фон", Toast.LENGTH_SHORT).show()
                     },
                     onPickFolder = { },
                     onDismiss = { showVideoPicker = false },
