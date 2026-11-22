@@ -76,7 +76,6 @@ class HomeCtx(
     val previewMessage: String,
     val onPreviewClick: (AppPreviewItem) -> Unit,
     val onFocused: (InstalledApp) -> Unit,
-    val onUnfocused: (InstalledApp) -> Unit,
     val onLaunch: (InstalledApp) -> Unit,
     val reeloNativeInstalled: Boolean,
     val tvListingsGranted: Boolean,
@@ -132,7 +131,6 @@ private fun Tile(
         downFocusRequester = downFocusRequester,
         autoBringIntoView = false,
         onFocused = { c.onFocused(app) },
-        onUnfocused = { c.onUnfocused(app) },
         onClick = { c.onLaunch(app) },
         onLongClick = { c.onMenu(app) }
     )
@@ -315,7 +313,6 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
                     upFocusRequester = if (c.previewItems.isNotEmpty()) c.focusCoordinator.previewEntry else c.focusCoordinator.homeNavEntry,
                     downFocusRequester = c.contentFocus,
                     onFocused = { c.onFocused(app) },
-                    onUnfocused = { c.onUnfocused(app) },
                     onClick = { c.onLaunch(app) }
                 )
             }
