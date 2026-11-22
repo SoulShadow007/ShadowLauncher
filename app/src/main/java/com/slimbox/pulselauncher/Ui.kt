@@ -1592,12 +1592,18 @@ fun UpdateDialog(
  * Системный файловый менеджер на приставках часто не управляется пультом, поэтому свой.
  */
 @Composable
+private fun isVideoBackgroundFile(file: File): Boolean {
+    val ext = file.extension.lowercase(Locale.ROOT)
+    return ext in setOf("mp4", "mkv", "webm", "mov", "m4v", "3gp", "ts")
+}
+
 fun FilePickerDialog(
     accent: Color,
     roots: List<Pair<String, File>>,
     onPickFile: (File) -> Unit,
     onPickFolder: (File) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    videoOnly: Boolean = false
 ) {
     val skin = LocalSkin.current
     var dir by remember { mutableStateOf<File?>(null) }   // null — список накопителей
@@ -1614,7 +1620,7 @@ fun FilePickerDialog(
             val res = withContext(Dispatchers.IO) {
                 try {
                     d.listFiles()
-                        ?.filter { !it.name.startsWith(".") && (it.isDirectory || isImageFile(it)) }
+                        ?.filter { !it.name.startsWith(".") && (it.isDirectory || if (videoOnly) isVideoBackgroundFile(it) else isImageFile(it)) }
                         ?.sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase(Locale.ROOT) }))
                 } catch (_: Exception) {
                     null
@@ -1625,7 +1631,7 @@ fun FilePickerDialog(
                 status = "Нет доступа к папке"
             } else {
                 entries = res
-                status = if (res.isEmpty()) "Здесь нет папок и картинок" else ""
+                status = if (res.isEmpty()) if (videoOnly) "В этой папке нет видеофайлов" else "Здесь нет папок и картинок" else ""
             }
         }
         // фокус на первую строку списка — пульт сразу работает
@@ -1641,7 +1647,7 @@ fun FilePickerDialog(
                 .padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("Выбор фона", color = skin.text, fontSize = 20.sp, fontFamily = skin.heading, fontWeight = skin.headingWeight)
+            Text(if (videoOnly) "Выбор видеофона" else "Выбор фона", color = skin.text, fontSize = 20.sp, fontFamily = skin.heading, fontWeight = skin.headingWeight)
             Text(
                 dir?.absolutePath ?: "Выберите накопитель",
                 color = skin.faint,
@@ -1652,7 +1658,9 @@ fun FilePickerDialog(
             val d = dir
             if (d != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.weight(1f)) { SkinButton("Эта папка — слайдшоу", accent) { onPickFolder(d) } }
+                    if (!videoOnly) {
+                        Box(Modifier.weight(1f)) { SkinButton("Эта папка — слайдшоу", accent) { onPickFolder(d) } }
+                    }
                     Box(Modifier.weight(1f)) {
                         SkinButton("Вверх", accent) {
                             val parent = d.parentFile
