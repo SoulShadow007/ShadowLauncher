@@ -569,8 +569,6 @@ private fun PreviewShelf(c: HomeCtx, downFocusRequester: FocusRequester): FocusR
             }
         }
     }
-}
-
     return entryFocusRequester
 }
 
