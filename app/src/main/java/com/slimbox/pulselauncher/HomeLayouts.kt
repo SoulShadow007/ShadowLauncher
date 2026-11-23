@@ -416,13 +416,6 @@ private fun PreviewShelf(c: HomeCtx, downFocusRequester: FocusRequester) {
     val appPreviewItems = remember(c.previewItems, app.packageName) {
         c.previewItems.filter { it.packageName == app.packageName }
     }
-    // Если выбранный режим не содержит карточек этого приложения, не оставляем
-    // D-pad на узле LazyRow, который сейчас будет удалён из дерева.
-    LaunchedEffect(app.packageName, c.previewMode, appPreviewItems.isEmpty(), c.isPreviewFocused) {
-        if ((c.previewMode == PreviewMode.OFF || appPreviewItems.isEmpty()) && c.isPreviewFocused) {
-            runCatching { c.contentFocus.requestFocus() }
-        }
-    }
     if (c.previewMode == PreviewMode.OFF) return
 
     Column(
@@ -476,7 +469,8 @@ private fun PreviewShelf(c: HomeCtx, downFocusRequester: FocusRequester) {
             LazyRow(
                 state = previewState,
                 modifier = Modifier.fillMaxWidth().weight(1f)
-                    .focusRestorer { c.focusCoordinator.previewEntry },
+                    .focusGroup()
+                    .focusRestorer(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(start = PAD + 20.dp, end = PAD + 20.dp, top = 7.dp, bottom = 5.dp)
             ) {

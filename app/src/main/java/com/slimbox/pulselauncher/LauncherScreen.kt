@@ -166,6 +166,7 @@ fun LauncherScreen(homeTick: Int) {
     var previewMessage by remember { mutableStateOf("") }
     var previewRefreshTick by remember { mutableIntStateOf(0) }
     var previewLoadGeneration by remember { mutableIntStateOf(0) }
+    var restoreHomeFocusAfterPreviewChange by remember { mutableStateOf(false) }
     var tvListingsGranted by remember { mutableStateOf(hasTvListingsPermission(context)) }
     var recents by remember { mutableStateOf(loadRecents(prefs)) }
 
@@ -418,6 +419,16 @@ fun LauncherScreen(homeTick: Int) {
         } else {
             packageName?.let { loadPreviewMode(prefs, it) } ?: PreviewMode.AUTO
         }
+    }
+
+    // После смены режима фокус возвращаем на стабильную плитку главного экрана.
+    // Это происходит после закрытия модального окна и композиции нового состояния полки.
+    LaunchedEffect(restoreHomeFocusAfterPreviewChange, previewSettingsTarget, activeScreen, settingsOpen) {
+        if (!restoreHomeFocusAfterPreviewChange || previewSettingsTarget != null) return@LaunchedEffect
+        if (activeScreen == Screen.HOME && !settingsOpen) {
+            runCatching { focusCoordinator.requestInitialFocus(Screen.HOME, allApps.isNotEmpty()) }
+        }
+        restoreHomeFocusAfterPreviewChange = false
     }
 
     // Превью обновляется только при смене выбранного приложения или возврате на главный экран.
@@ -1045,6 +1056,10 @@ fun LauncherScreen(homeTick: Int) {
                     onSelect = { mode ->
                         savePreviewMode(prefs, app.packageName, mode)
                         if (homePreviewApp?.packageName == app.packageName) {
+                            // Сначала выводим фокус из карточки/модального окна на устойчивую
+                            // плитку. Список превью может полностью измениться или стать пустым.
+                            homeFocusZone = HomeFocusZone.APP_TILE
+                            restoreHomeFocusAfterPreviewChange = true
                             previewMode = mode
                             selectedPreview = null
                         }
