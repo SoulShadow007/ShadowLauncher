@@ -34,7 +34,7 @@
         android:icon="@drawable/ic_banner"
         android:label="ShadowDeck"
         android:supportsRtl="true"
-        android:theme="@style/Theme.SlimBoxPulseLauncher">
+        android:theme="@style/Theme.ShadowDeck">
 
         <activity
             android:name=".MainActivity"
