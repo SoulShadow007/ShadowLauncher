@@ -314,7 +314,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
                     skin = c.skin,
                     tileAccent = resolveAccent(c.st.accent, c.skin, app.dominantColor),
                     focusRequester = if (index == recentState.firstVisibleItemIndex) c.focusCoordinator.recentEntry else null,
-                    upFocusRequester = if (c.showPreviewShelf && c.previewItems.isNotEmpty()) c.focusCoordinator.previewEntry else c.focusCoordinator.homeNavEntry,
+                    upFocusRequester = if (c.showPreviewShelf && c.previewItems.isNotEmpty()) FocusRequester.Default else c.focusCoordinator.homeNavEntry,
                     downFocusRequester = c.contentFocus,
                     onFocused = { c.onFocused(app, HomeFocusZone.RECENTS) },
                     onClick = { c.onLaunch(app) }
@@ -351,7 +351,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
                     focusRequester = if (index == favoritesState.firstVisibleItemIndex) c.contentFocus else null,
                     upFocusRequester = when {
                         showRecentRow -> c.focusCoordinator.recentEntry
-                        c.showPreviewShelf && c.previewItems.isNotEmpty() -> c.focusCoordinator.previewEntry
+                        c.showPreviewShelf && c.previewItems.isNotEmpty() -> FocusRequester.Default
                         else -> c.focusCoordinator.homeNavEntry
                     },
                     downFocusRequester = FocusRequester.Cancel
@@ -470,7 +470,7 @@ private fun PreviewShelf(c: HomeCtx, downFocusRequester: FocusRequester) {
                 state = previewState,
                 modifier = Modifier.fillMaxWidth().weight(1f)
                     .focusGroup()
-                    .focusRestorer { c.focusCoordinator.previewEntry },
+                    .focusRestorer { FocusRequester.Default },
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(start = PAD + 20.dp, end = PAD + 20.dp, top = 7.dp, bottom = 5.dp)
             ) {
@@ -484,7 +484,7 @@ private fun PreviewShelf(c: HomeCtx, downFocusRequester: FocusRequester) {
                     Column(
                         modifier = Modifier
                             .width(156.dp)
-                            .then(if (index == previewState.firstVisibleItemIndex) Modifier.focusRequester(c.focusCoordinator.previewEntry) else Modifier)
+                            
                             .focusProperties {
                                 up = c.focusCoordinator.homeNavEntry
                                 down = downFocusRequester
@@ -594,7 +594,7 @@ private fun ColumnScope.GridHome(c: HomeCtx) {
                     c, app, index,
                     focusRequester = if (index == gridState.firstVisibleItemIndex) c.contentFocus else null,
                     upFocusRequester = if (index % 2 == 0) {
-                        if (c.showPreviewShelf && c.previewItems.isNotEmpty()) c.focusCoordinator.previewEntry else c.focusCoordinator.homeNavEntry
+                        if (c.showPreviewShelf && c.previewItems.isNotEmpty()) FocusRequester.Default else c.focusCoordinator.homeNavEntry
                     } else null,
                     downFocusRequester = if (index % 2 == 1) FocusRequester.Cancel else null
                 )
