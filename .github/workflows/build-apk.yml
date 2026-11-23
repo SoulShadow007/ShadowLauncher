@@ -1,4 +1,4 @@
-name: Build SlimBox Pulse Launcher APK
+name: Build ShadowDeck APK
 
 on:
   push:
@@ -7,6 +7,7 @@ on:
       - ultimate-redesign
       - performance-optimization
       - reelo-cinema-native
+      - shadowdeck-rebuild
   workflow_dispatch:
 
 jobs:
@@ -30,7 +31,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Restore signing keystore
-        if: (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ultimate-redesign' || github.ref == 'refs/heads/performance-optimization' || github.ref == 'refs/heads/reelo-cinema-native')) || (github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ultimate-redesign' || github.ref == 'refs/heads/performance-optimization' || github.ref == 'refs/heads/reelo-cinema-native'))
+        if: (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ultimate-redesign' || github.ref == 'refs/heads/performance-optimization' || github.ref == 'refs/heads/reelo-cinema-native' || github.ref == 'refs/heads/shadowdeck-rebuild')) || (github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ultimate-redesign' || github.ref == 'refs/heads/performance-optimization' || github.ref == 'refs/heads/reelo-cinema-native' || github.ref == 'refs/heads/shadowdeck-rebuild'))
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
@@ -156,10 +157,10 @@ jobs:
             --title "v${VERSION} · тестовая сборка ${{ github.run_number }}" \
             --notes "$NOTES"
 
-      - name: Upload production-signed launcher APK
+      - name: Upload production-signed ShadowDeck APK
         uses: actions/upload-artifact@v7
         with:
-          name: SlimBox-Pulse-Production-Signed
+          name: ShadowDeck-Production-Signed
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
