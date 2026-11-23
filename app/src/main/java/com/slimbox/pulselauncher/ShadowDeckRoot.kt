@@ -4,7 +4,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,12 +36,19 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.nativeKeyEvent
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.os.SystemClock
 
 private enum class ShadowDeckDestination(val title: String) {
     HOME("Главная"),
@@ -255,7 +261,6 @@ private fun AppGrid(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DeckAppCard(
     app: InstalledApp,
@@ -264,39 +269,81 @@ private fun DeckAppCard(
     onLongClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
-    Column(
+    var centerDownAt by remember { mutableStateOf(0L) }
+    var longPressHandled by remember { mutableStateOf(false) }
+
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(132.dp)
+            .height(140.dp)
             .onFocusChanged { focused = it.isFocused }
             .background(
                 if (focused) DeckSurfaceFocused else DeckSurface,
                 RoundedCornerShape(16.dp)
             )
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick
-            )
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .focusable()
+            .onKeyEvent { event ->
+                if (event.key != Key.DirectionCenter && event.key != Key.Enter && event.key != Key.NumPadEnter) {
+                    false
+                } else {
+                    when (event.type) {
+                        KeyEventType.KeyDown -> {
+                            if (centerDownAt == 0L) {
+                                centerDownAt = SystemClock.elapsedRealtime()
+                                longPressHandled = false
+                            }
+                            val heldFor = SystemClock.elapsedRealtime() - centerDownAt
+                            if (!longPressHandled && heldFor >= 550L) {
+                                longPressHandled = true
+                                onLongClick()
+                            }
+                            true
+                        }
+                        KeyEventType.KeyUp -> {
+                            val heldFor = if (centerDownAt == 0L) 0L else SystemClock.elapsedRealtime() - centerDownAt
+                            if (!longPressHandled && heldFor >= 550L) {
+                                onLongClick()
+                            } else if (!longPressHandled) {
+                                onClick()
+                            }
+                            centerDownAt = 0L
+                            longPressHandled = false
+                            true
+                        }
+                        else -> false
+                    }
+                }
+            }
+            .padding(14.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Image(
-            bitmap = app.icon,
-            contentDescription = null,
-            modifier = Modifier.size(54.dp)
-        )
-        Spacer(Modifier.height(10.dp))
-        Text(
-            app.label,
-            color = DeckText,
-            fontSize = 14.sp,
-            fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Image(
+                bitmap = app.icon,
+                contentDescription = null,
+                modifier = Modifier.size(54.dp)
+            )
+            Spacer(Modifier.height(9.dp))
+            Text(
+                app.label,
+                color = DeckText,
+                fontSize = 14.sp,
+                fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         if (pinned) {
-            Text("★ В избранном", color = DeckAccent, fontSize = 11.sp)
+            Text(
+                "★",
+                color = DeckAccent,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 1.dp, end = 2.dp)
+            )
         }
     }
 }
