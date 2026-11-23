@@ -292,7 +292,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
     Spacer(Modifier.weight(topSpacerWeight))
 
     // В остальных оболочках оставляем компактную полку без растянутого баннера-постера.
-    PreviewShelf(c, if (showRecentRow) c.focusCoordinator.recentEntry else c.contentFocus)
+    val previewEntryFocusRequester = PreviewShelf(c, if (showRecentRow) c.focusCoordinator.recentEntry else c.contentFocus)
 
     if (showRecentRow) {
         Row(
@@ -314,7 +314,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
                     skin = c.skin,
                     tileAccent = resolveAccent(c.st.accent, c.skin, app.dominantColor),
                     focusRequester = if (index == recentState.firstVisibleItemIndex) c.focusCoordinator.recentEntry else null,
-                    upFocusRequester = if (c.showPreviewShelf && c.previewItems.isNotEmpty()) FocusRequester.Default else c.focusCoordinator.homeNavEntry,
+                    upFocusRequester = if (c.showPreviewShelf && c.previewItems.isNotEmpty()) previewEntryFocusRequester else c.focusCoordinator.homeNavEntry,
                     downFocusRequester = c.contentFocus,
                     onFocused = { c.onFocused(app, HomeFocusZone.RECENTS) },
                     onClick = { c.onLaunch(app) }
@@ -351,7 +351,7 @@ private fun ColumnScope.RowHome(c: HomeCtx) {
                     focusRequester = if (index == favoritesState.firstVisibleItemIndex) c.contentFocus else null,
                     upFocusRequester = when {
                         showRecentRow -> c.focusCoordinator.recentEntry
-                        c.showPreviewShelf && c.previewItems.isNotEmpty() -> FocusRequester.Default
+                        c.showPreviewShelf && c.previewItems.isNotEmpty() -> previewEntryFocusRequester
                         else -> c.focusCoordinator.homeNavEntry
                     },
                     downFocusRequester = FocusRequester.Cancel
@@ -409,14 +409,23 @@ private fun PreviewHero(c: HomeCtx) {
  * смена приложения/загрузка карточек не двигает соседние блоки главного экрана.
  */
 @Composable
-private fun PreviewShelf(c: HomeCtx, downFocusRequester: FocusRequester) {
-    if (!c.showPreviewShelf) return
+private fun PreviewShelf(c: HomeCtx, downFocusRequester: FocusRequester): FocusRequester {
+    if (!c.showPreviewShelf) return FocusRequester.Default
     val previewState = rememberLazyListState()
-    val app = c.focused ?: return
+    val app = c.focused ?: return FocusRequester.Default
     val appPreviewItems = remember(c.previewItems, app.packageName) {
         c.previewItems.filter { it.packageName == app.packageName }
     }
-    if (c.previewMode == PreviewMode.OFF) return
+    if (c.previewMode == PreviewMode.OFF) return FocusRequester.Default
+    val previewKeys = remember(app.packageName, appPreviewItems) {
+        appPreviewItems.mapIndexed { index, item -> "${item.packageName}-${item.title}-${item.posterUri ?: index}" }
+    }
+    // У каждой карточки собственный requester: он никогда не переезжает на другой LazyRow item.
+    val previewFocusRequesters = remember(app.packageName, previewKeys) {
+        previewKeys.map { FocusRequester() }
+    }
+    val entryFocusRequester = previewFocusRequesters.getOrNull(previewState.firstVisibleItemIndex)
+        ?: previewFocusRequesters.firstOrNull() ?: FocusRequester.Default
 
     Column(
         Modifier.fillMaxWidth().height(180.dp).padding(top = 8.dp)
@@ -470,7 +479,10 @@ private fun PreviewShelf(c: HomeCtx, downFocusRequester: FocusRequester) {
                 state = previewState,
                 modifier = Modifier.fillMaxWidth().weight(1f)
                     .focusGroup()
-                    .focusRestorer { FocusRequester.Default },
+                    .focusRestorer {
+                        previewFocusRequesters.getOrNull(previewState.firstVisibleItemIndex)
+                            ?: previewFocusRequesters.firstOrNull() ?: FocusRequester.Default
+                    },
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(start = PAD + 20.dp, end = PAD + 20.dp, top = 7.dp, bottom = 5.dp)
             ) {
@@ -484,7 +496,7 @@ private fun PreviewShelf(c: HomeCtx, downFocusRequester: FocusRequester) {
                     Column(
                         modifier = Modifier
                             .width(156.dp)
-                            
+                            .focusRequester(previewFocusRequesters[index])
                             .focusProperties {
                                 up = c.focusCoordinator.homeNavEntry
                                 down = downFocusRequester
@@ -559,6 +571,9 @@ private fun PreviewShelf(c: HomeCtx, downFocusRequester: FocusRequester) {
     }
 }
 
+    return entryFocusRequester
+}
+
 // ------------------------------------------------------------ компактная сетка приложений
 
 @Composable
@@ -567,7 +582,7 @@ private fun ColumnScope.GridHome(c: HomeCtx) {
     val gridState = rememberLazyGridState()
     Spacer(Modifier.height(12.dp))
     PreviewHero(c)
-    PreviewShelf(c, c.contentFocus)
+    val previewEntryFocusRequester = PreviewShelf(c, c.contentFocus)
     Spacer(Modifier.weight(1f))
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = PAD),
@@ -594,7 +609,7 @@ private fun ColumnScope.GridHome(c: HomeCtx) {
                     c, app, index,
                     focusRequester = if (index == gridState.firstVisibleItemIndex) c.contentFocus else null,
                     upFocusRequester = if (index % 2 == 0) {
-                        if (c.showPreviewShelf && c.previewItems.isNotEmpty()) FocusRequester.Default else c.focusCoordinator.homeNavEntry
+                        if (c.showPreviewShelf && c.previewItems.isNotEmpty()) previewEntryFocusRequester else c.focusCoordinator.homeNavEntry
                     } else null,
                     downFocusRequester = if (index % 2 == 1) FocusRequester.Cancel else null
                 )
