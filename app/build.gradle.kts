@@ -15,8 +15,8 @@ android {
         // добавляем суффикс, чтобы в настройках было видно установленный канал.
         val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
         versionCode = 1000 + buildNumber
-        val isDevBuild = System.getenv("GITHUB_REF_NAME") == "ultimate-redesign"
-        versionName = if (isDevBuild) "2.8.1-dev.$buildNumber" else "2.8.1"
+        val isDevBuild = System.getenv("GITHUB_REF_NAME") in setOf("ultimate-redesign", "shadowdeck-rebuild")
+        versionName = if (isDevBuild) "3.0.0-dev.$buildNumber" else "2.8.1"
     }
 
     // Release APKs must use the production key supplied by GitHub Actions secrets.
