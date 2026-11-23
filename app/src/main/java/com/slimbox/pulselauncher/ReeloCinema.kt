@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -313,6 +314,8 @@ private fun ReeloContentShelf(c: HomeCtx, items: List<AppPreviewItem>, pink: Col
     val visibleItems = remember(items, selectedSection) {
         if (selectedSection == "Все предложения") items else items.filter { it.section == selectedSection }
     }
+    val shelfState = rememberLazyListState()
+    LaunchedEffect(selectedSection, items.size) { shelfState.scrollToItem(0) }
     Column(Modifier.fillMaxWidth().height(198.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().height(42.dp),
@@ -386,7 +389,9 @@ private fun ReeloContentShelf(c: HomeCtx, items: List<AppPreviewItem>, pink: Col
             }
         } else {
             LazyRow(
-                modifier = Modifier.fillMaxWidth().weight(1f).focusGroup().focusRestorer(),
+                state = shelfState,
+                modifier = Modifier.fillMaxWidth().weight(1f).focusGroup()
+                    .focusRestorer { previewEntryFocusRequester },
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(start = 12.dp, top = 5.dp, bottom = 6.dp, end = 28.dp)
             ) {
@@ -396,7 +401,7 @@ private fun ReeloContentShelf(c: HomeCtx, items: List<AppPreviewItem>, pink: Col
                     val shape = RoundedCornerShape(13.dp)
                     Column(
                         modifier = Modifier.width(204.dp)
-                            .then(if (index == 0) Modifier.focusRequester(previewEntryFocusRequester) else Modifier)
+                            .then(if (index == shelfState.firstVisibleItemIndex) Modifier.focusRequester(previewEntryFocusRequester) else Modifier)
                             .focusProperties { up = sectionFocusRequester }
                             .onFocusChanged { if (it.isFocused) c.onPreviewFocused(item) }
                             .clip(shape)
