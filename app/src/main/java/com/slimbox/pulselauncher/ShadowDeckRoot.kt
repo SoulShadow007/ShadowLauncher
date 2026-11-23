@@ -63,12 +63,12 @@ private enum class ShadowDeckDestination(val title: String, val symbol: String) 
     SETTINGS("Настройки", "⚙")
 }
 
-private val DeckBackground = Color(0xFF080B12)
-private val DeckSurface = Color(0xFF141B28)
-private val DeckSurfaceAlt = Color(0xFF1A2434)
-private val DeckText = Color(0xFFF4F7FC)
-private val DeckMuted = Color(0xFF91A0B5)
-private val DeckAccent = Color(0xFF78B9FF)
+private val DeckBackground = Color(0xFF090B0F)
+private val DeckSurface = Color(0xFF171A20)
+private val DeckSurfaceAlt = Color(0xFF20252D)
+private val DeckText = Color(0xFFF3F0E8)
+private val DeckMuted = Color(0xFF9A9DA5)
+private val DeckAccent = Color(0xFFD6BD83)
 private val DeckLine = Color(0x24FFFFFF)
 
 /**
@@ -108,10 +108,10 @@ fun ShadowDeckRoot(homeTick: Int) {
 
     Row(
         modifier = Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF101A2A), DeckBackground, Color(0xFF07090E))))
+            .background(Brush.verticalGradient(listOf(Color(0xFF171A20), DeckBackground, Color(0xFF07080A))))
             .padding(start = 42.dp, end = 42.dp, top = 30.dp, bottom = 28.dp)
     ) {
-        Column(modifier = Modifier.width(214.dp).fillMaxSize()) {
+        Column(modifier = Modifier.width(190.dp).fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
@@ -126,7 +126,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                     Text("DECK", color = DeckAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
                 }
             }
-            Spacer(Modifier.height(52.dp))
+            Spacer(Modifier.height(44.dp))
             Text("МЕНЮ", color = DeckMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, modifier = Modifier.padding(start = 15.dp, bottom = 13.dp))
             ShadowDeckDestination.entries.forEachIndexed { index, item ->
                 DeckNavItem(
@@ -144,7 +144,7 @@ fun ShadowDeckRoot(homeTick: Int) {
             Text("ТВ-ОБОЛОЧКА", color = DeckMuted.copy(alpha = .55f), fontSize = 9.sp, letterSpacing = 1.2.sp, modifier = Modifier.padding(top = 4.dp))
         }
 
-        Column(modifier = Modifier.fillMaxSize().padding(start = 38.dp)) {
+        Column(modifier = Modifier.fillMaxSize().padding(start = 30.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 26.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -238,7 +238,7 @@ fun ShadowDeckRoot(homeTick: Int) {
 @Composable
 private fun StatusPill(label: String, dot: Color) {
     Row(
-        modifier = Modifier.clip(CircleShape).background(Color(0xFF172232)).border(1.dp, DeckLine, CircleShape)
+        modifier = Modifier.clip(CircleShape).background(Color(0xFF20242A)).border(1.dp, DeckLine, CircleShape)
             .padding(horizontal = 13.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -262,8 +262,8 @@ private fun DeckNavItem(
             .clip(RoundedCornerShape(14.dp))
             .background(
                 when {
-                    focused -> Color(0xFF263B55)
-                    selected -> Color(0xFF18283B)
+                    focused -> Color(0xFF30343A)
+                    selected -> Color(0xFF20252C)
                     else -> Color.Transparent
                 }
             )
@@ -284,18 +284,18 @@ private fun DeckNavItem(
 private fun FeaturedAppCard(app: InstalledApp, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Box(
-        modifier = Modifier.fillMaxWidth().height(218.dp)
+        modifier = Modifier.fillMaxWidth().height(190.dp)
             .onFocusChanged { focused = it.isFocused }
             .clip(RoundedCornerShape(24.dp))
-            .background(Brush.linearGradient(listOf(app.bannerBg.copy(alpha = .95f), Color(0xFF182438), Color(0xFF111925))))
+            .background(Brush.linearGradient(listOf(Color(0xFF34312B), Color(0xFF24262A), Color(0xFF15181D))))
             .then(if (focused) Modifier.border(2.dp, DeckAccent, RoundedCornerShape(24.dp)) else Modifier.border(1.dp, Color(0x30FFFFFF), RoundedCornerShape(24.dp)))
             .clickable(onClick = onClick).focusable()
     ) {
         if (app.banner != null) {
             Image(bitmap = app.banner, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = .42f)
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xFF0A101B), Color(0xBB0A101B), Color.Transparent))))
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xFF101216), Color(0xCC101216), Color.Transparent))))
         } else {
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xFF0A101B), app.dominantColor.copy(alpha = .28f), Color(0xFF111925)))))
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xFF101216), app.dominantColor.copy(alpha = .28f), Color(0xFF171A1F)))))
         }
         Row(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 24.dp), verticalAlignment = Alignment.CenterVertically) {
             Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(84.dp).clip(RoundedCornerShape(20.dp)))
@@ -321,7 +321,7 @@ private fun AppGrid(
     compact: Boolean = false
 ) {
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = if (compact) 148.dp else 164.dp),
+        columns = GridCells.Adaptive(minSize = if (compact) 142.dp else 154.dp),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 28.dp, end = 10.dp, top = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(13.dp),
@@ -350,7 +350,7 @@ private fun DeckAppCard(
     var focused by remember { mutableStateOf(false) }
     var centerDownAt by remember { mutableStateOf(0L) }
     var longPressHandled by remember { mutableStateOf(false) }
-    val cardHeight = if (compact) 120.dp else 145.dp
+    val cardHeight = if (compact) 112.dp else 132.dp
 
     Box(
         modifier = Modifier.fillMaxWidth().height(cardHeight)
@@ -358,7 +358,7 @@ private fun DeckAppCard(
             .onFocusChanged { focused = it.isFocused }
             .clip(RoundedCornerShape(17.dp))
             .background(
-                if (focused) Brush.linearGradient(listOf(Color(0xFF294766), Color(0xFF1B2A3D)))
+                if (focused) Brush.linearGradient(listOf(Color(0xFF34383D), Color(0xFF24282E)))
                 else Brush.linearGradient(listOf(DeckSurfaceAlt, DeckSurface))
             )
             .then(if (focused) Modifier.border(2.dp, DeckAccent, RoundedCornerShape(17.dp)) else Modifier.border(1.dp, DeckLine, RoundedCornerShape(17.dp)))
@@ -396,7 +396,7 @@ private fun DeckAppCard(
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(if (compact) 43.dp else 51.dp))
+            Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(if (compact) 40.dp else 46.dp))
             Spacer(Modifier.height(9.dp))
             Text(
                 app.label, color = DeckText, fontSize = if (compact) 12.sp else 13.sp,
@@ -405,7 +405,7 @@ private fun DeckAppCard(
             )
         }
         if (pinned) {
-            Box(Modifier.align(Alignment.TopEnd).clip(CircleShape).background(Color(0xFF243D58)).padding(horizontal = 7.dp, vertical = 3.dp)) {
+            Box(Modifier.align(Alignment.TopEnd).clip(CircleShape).background(Color(0xFF3A352A)).padding(horizontal = 7.dp, vertical = 3.dp)) {
                 Text("★", color = DeckAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
@@ -424,7 +424,7 @@ private fun SettingsOverview(appCount: Int, pinnedCount: Int, loading: Boolean) 
             SettingTile(title = "Избранное", value = pinnedCount.toString(), detail = "Закреплённые приложения", modifier = Modifier.weight(1f))
             SettingTile(title = "Интерфейс", value = "01", detail = "Визуальная система", modifier = Modifier.weight(1f))
         }
-        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF1A2B40), Color(0xFF151D2B)))).border(1.dp, DeckLine, RoundedCornerShape(20.dp)).padding(22.dp)) {
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF302D27), Color(0xFF1B1D21)))).border(1.dp, DeckLine, RoundedCornerShape(20.dp)).padding(22.dp)) {
             Column {
                 Text("СЛЕДУЮЩИЙ ЭТАП", color = DeckAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Text("Темы и персонализация", color = DeckText, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 7.dp))
@@ -457,7 +457,7 @@ private fun LoadingState() {
 private fun EmptyState(title: String, message: String) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(30.dp)) {
-            Box(Modifier.size(58.dp).clip(CircleShape).background(Color(0xFF1B2B40)), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(58.dp).clip(CircleShape).background(Color(0xFF292A2B)), contentAlignment = Alignment.Center) {
                 Text("✦", color = DeckAccent, fontSize = 28.sp)
             }
             Text(title, color = DeckText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 17.dp))
