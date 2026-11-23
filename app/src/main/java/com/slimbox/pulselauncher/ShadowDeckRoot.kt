@@ -3,6 +3,7 @@ package com.slimbox.pulselauncher
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -131,17 +132,43 @@ fun ShadowDeckRoot(homeTick: Int) {
                         loading -> LoadingState()
                         loadError -> EmptyState("Не удалось загрузить список приложений")
                         pinnedApps.isEmpty() -> EmptyState("Пока нет избранных приложений. Откройте раздел «Приложения».")
-                        else -> AppGrid(apps = pinnedApps, onLaunch = { launchPackage(context, it.packageName) })
+                        else -> AppGrid(
+                            apps = pinnedApps,
+                            pinnedPackages = pinnedPackages.toSet(),
+                            onLaunch = { launchPackage(context, it.packageName) },
+                            onTogglePin = { app ->
+                                val updated = pinnedPackages.filterNot { it == app.packageName }
+                                savePinned(prefs, updated)
+                                pinnedPackages = updated
+                            }
+                        )
                     }
                 }
                 ShadowDeckDestination.APPS -> {
                     Text("Приложения", color = DeckText, fontSize = 34.sp, fontWeight = FontWeight.SemiBold)
-                    Text(if (loading) "Сканируем установленные приложения…" else "${apps.size} приложений на устройстве", color = DeckMuted, fontSize = 16.sp, modifier = Modifier.padding(top = 8.dp, bottom = 24.dp))
+                    Text(
+                        if (loading) "Сканируем установленные приложения…" else "${apps.size} приложений на устройстве · удерживайте OK, чтобы добавить в избранное",
+                        color = DeckMuted, fontSize = 15.sp,
+                        modifier = Modifier.padding(top = 8.dp, bottom = 24.dp)
+                    )
                     when {
                         loading -> LoadingState()
                         loadError -> EmptyState("Не удалось получить список приложений")
                         apps.isEmpty() -> EmptyState("На устройстве не найдено приложений для запуска")
-                        else -> AppGrid(apps = apps, onLaunch = { launchPackage(context, it.packageName) })
+                        else -> AppGrid(
+                            apps = apps,
+                            pinnedPackages = pinnedPackages.toSet(),
+                            onLaunch = { launchPackage(context, it.packageName) },
+                            onTogglePin = { app ->
+                                val updated = if (app.packageName in pinnedPackages) {
+                                    pinnedPackages.filterNot { it == app.packageName }
+                                } else {
+                                    pinnedPackages + app.packageName
+                                }
+                                savePinned(prefs, updated)
+                                pinnedPackages = updated
+                            }
+                        )
                     }
                 }
                 ShadowDeckDestination.SETTINGS -> {
@@ -203,7 +230,12 @@ private fun DeckNavItem(
 }
 
 @Composable
-private fun AppGrid(apps: List<InstalledApp>, onLaunch: (InstalledApp) -> Unit) {
+private fun AppGrid(
+    apps: List<InstalledApp>,
+    pinnedPackages: Set<String>,
+    onLaunch: (InstalledApp) -> Unit,
+    onTogglePin: (InstalledApp) -> Unit
+) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 168.dp),
         modifier = Modifier.fillMaxSize(),
@@ -212,13 +244,23 @@ private fun AppGrid(apps: List<InstalledApp>, onLaunch: (InstalledApp) -> Unit) 
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         items(apps, key = { it.packageName }) { app ->
-            DeckAppCard(app = app, onClick = { onLaunch(app) })
+            DeckAppCard(
+                app = app,
+                pinned = app.packageName in pinnedPackages,
+                onClick = { onLaunch(app) },
+                onLongClick = { onTogglePin(app) }
+            )
         }
     }
 }
 
 @Composable
-private fun DeckAppCard(app: InstalledApp, onClick: () -> Unit) {
+private fun DeckAppCard(
+    app: InstalledApp,
+    pinned: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
     var focused by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
@@ -229,7 +271,10 @@ private fun DeckAppCard(app: InstalledApp, onClick: () -> Unit) {
                 if (focused) DeckSurfaceFocused else DeckSurface,
                 RoundedCornerShape(16.dp)
             )
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -248,6 +293,9 @@ private fun DeckAppCard(app: InstalledApp, onClick: () -> Unit) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+        if (pinned) {
+            Text("★ В избранном", color = DeckAccent, fontSize = 11.sp)
+        }
     }
 }
 
