@@ -32,7 +32,7 @@
         android:allowBackup="true"
         android:banner="@drawable/ic_banner"
         android:icon="@drawable/ic_banner"
-        android:label="SlimBox GedyHome RU"
+        android:label="ShadowDeck"
         android:supportsRtl="true"
         android:theme="@style/Theme.SlimBoxPulseLauncher">
 
