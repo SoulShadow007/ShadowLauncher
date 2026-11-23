@@ -315,6 +315,13 @@ private fun ReeloContentShelf(c: HomeCtx, items: List<AppPreviewItem>, pink: Col
         if (selectedSection == "Все предложения") items else items.filter { it.section == selectedSection }
     }
     val shelfState = rememberLazyListState()
+    val visibleKeys = remember(visibleItems) {
+        visibleItems.mapIndexed { index, item -> "${previewItemStableKey(item)}#$index" }
+    }
+    // Requester принадлежит конкретной карточке и не переносится между элементами списка.
+    val cardFocusRequesters = remember(visibleKeys) { visibleKeys.map { FocusRequester() } }
+    val entryFocusRequester = cardFocusRequesters.getOrNull(shelfState.firstVisibleItemIndex)
+        ?: cardFocusRequesters.firstOrNull() ?: FocusRequester.Default
     LaunchedEffect(selectedSection, items.size) { shelfState.scrollToItem(0) }
     Column(Modifier.fillMaxWidth().height(198.dp)) {
         Row(
@@ -335,7 +342,7 @@ private fun ReeloContentShelf(c: HomeCtx, items: List<AppPreviewItem>, pink: Col
                     Modifier.focusRequester(sectionFocusRequester)
                         .focusProperties {
                             up = secondaryFocusRequester
-                            down = if (items.isNotEmpty()) FocusRequester.Default else FocusRequester.Cancel
+                            down = if (items.isNotEmpty()) entryFocusRequester else FocusRequester.Cancel
                         }
                         .clip(RoundedCornerShape(10.dp))
                         .background(if (focused) Color(0xFFFA238B).copy(alpha = 0.25f) else Color.White.copy(alpha = 0.07f))
@@ -391,7 +398,10 @@ private fun ReeloContentShelf(c: HomeCtx, items: List<AppPreviewItem>, pink: Col
             LazyRow(
                 state = shelfState,
                 modifier = Modifier.fillMaxWidth().weight(1f).focusGroup()
-                    .focusRestorer { FocusRequester.Default },
+                    .focusRestorer {
+                        cardFocusRequesters.getOrNull(shelfState.firstVisibleItemIndex)
+                            ?: cardFocusRequesters.firstOrNull() ?: FocusRequester.Default
+                    },
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(start = 12.dp, top = 5.dp, bottom = 6.dp, end = 28.dp)
             ) {
@@ -401,7 +411,7 @@ private fun ReeloContentShelf(c: HomeCtx, items: List<AppPreviewItem>, pink: Col
                     val shape = RoundedCornerShape(13.dp)
                     Column(
                         modifier = Modifier.width(204.dp)
-                            
+                            .focusRequester(cardFocusRequesters[index])
                             .focusProperties { up = sectionFocusRequester }
                             .onFocusChanged { if (it.isFocused) c.onPreviewFocused(item) }
                             .clip(shape)
