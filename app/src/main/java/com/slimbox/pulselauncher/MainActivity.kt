@@ -20,7 +20,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             // Тёмная схема нужна полям ввода (выбор города): иначе текст тёмный на тёмном
             MaterialTheme(colorScheme = darkColorScheme()) {
-                LauncherScreen(homeTick = homeTick)
+                ShadowDeckRoot(homeTick = homeTick)
             }
         }
     }
