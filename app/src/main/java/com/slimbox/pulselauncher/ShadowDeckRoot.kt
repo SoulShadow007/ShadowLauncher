@@ -1,5 +1,6 @@
 package com.slimbox.pulselauncher
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -254,6 +255,7 @@ private fun AppGrid(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DeckAppCard(
     app: InstalledApp,
