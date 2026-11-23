@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "SlimBoxPulseLauncher"
+rootProject.name = "ShadowDeck"
 include(":app")
