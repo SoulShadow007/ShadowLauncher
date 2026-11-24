@@ -43,7 +43,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusGroup
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -308,7 +307,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                             loadError -> EmptyState("Не удалось загрузить приложения", "Попробуйте вернуться на главный экран.")
                             pinnedApps.isEmpty() -> EmptyState("Здесь пока пусто", "Откройте «Приложения» и удерживайте OK на нужной карточке.")
                             else -> LazyRow(
-                                modifier = Modifier.fillMaxWidth().height(188.dp).focusGroup(),
+                                modifier = Modifier.fillMaxWidth().height(188.dp),
                                 contentPadding = PaddingValues(start = 54.dp, end = 64.dp, top = 10.dp, bottom = 16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -641,7 +640,7 @@ private fun AppGrid(apps: List<InstalledApp>, pinnedPackages: Set<String>, showL
             Spacer(Modifier.weight(1f))
             Text("Удерживайте OK — избранное", color = skin.dim, fontSize = 10.sp)
         }
-        LazyRow(Modifier.fillMaxWidth().weight(1f).focusGroup(),
+        LazyRow(Modifier.fillMaxWidth().weight(1f),
             contentPadding = PaddingValues(start = 42.dp, end = 64.dp, top = 14.dp, bottom = 26.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             items(apps, key = { it.packageName }) { app ->
