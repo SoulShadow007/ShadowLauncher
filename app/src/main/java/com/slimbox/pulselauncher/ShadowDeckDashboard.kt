@@ -26,6 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -189,8 +191,10 @@ private fun WeatherDashboardCard(
 fun ShadowDeckSettingsDialog(
     skin: Skin,
     selectedShell: Shell,
+    selectedTileSize: TileSize,
     wallpaperLabel: String,
     onSelectShell: (Shell) -> Unit,
+    onSelectTileSize: (TileSize) -> Unit,
     onPickImage: () -> Unit,
     onPickVideo: () -> Unit,
     onClearWallpaper: () -> Unit,
@@ -239,6 +243,20 @@ fun ShadowDeckSettingsDialog(
                 }
             }
             Spacer(Modifier.height(12.dp))
+            Text("РАЗМЕР ПЛИТОК", color = Color(0xFF9CA3AD), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+            Spacer(Modifier.height(9.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                TileSize.entries.forEach { size ->
+                    SettingsAction(
+                        label = size.label,
+                        accent = skin.accent,
+                        onClick = { onSelectTileSize(size) },
+                        modifier = Modifier.weight(1f),
+                        selected = size == selectedTileSize
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
             Text("ОБОИ И ВИДЕОЗАСТАВКИ", color = Color(0xFF9CA3AD), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
             Text(wallpaperLabel, color = Color(0xFFF5F3EE), fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp, bottom = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -259,16 +277,21 @@ private fun SettingsAction(
     label: String,
     accent: Color,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    selected: Boolean = false
 ) {
+    var focused by remember { mutableStateOf(false) }
+    val active = focused || selected
     Box(
-        modifier.height(42.dp).clip(RoundedCornerShape(11.dp))
-            .background(accent.copy(alpha = .13f))
-            .border(1.dp, accent.copy(alpha = .5f), RoundedCornerShape(11.dp))
+        modifier.height(42.dp).onFocusChanged { focused = it.isFocused }
+            .clip(RoundedCornerShape(11.dp))
+            .background(accent.copy(alpha = if (active) .24f else .10f))
+            .border(if (focused) 2.dp else 1.dp, accent.copy(alpha = if (active) 1f else .42f), RoundedCornerShape(11.dp))
             .clickable(onClick = onClick)
+            .focusable()
             .padding(horizontal = 13.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = Color(0xFFF5F3EE), fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, color = Color(0xFFF5F3EE), fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
