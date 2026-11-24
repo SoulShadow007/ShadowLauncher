@@ -110,6 +110,9 @@ fun ShadowDeckRoot(homeTick: Int) {
     var showCityPicker by remember { mutableStateOf(false) }
     var showWeather by remember { mutableStateOf(prefs.getBoolean("shadowdeck_show_weather", true)) }
     var showSystemStats by remember { mutableStateOf(prefs.getBoolean("shadowdeck_show_system_stats", true)) }
+    var showDimOverlay by remember { mutableStateOf(prefs.getBoolean("shadowdeck_dim_overlay", true)) }
+    var showAppLabels by remember { mutableStateOf(prefs.getBoolean("shadowdeck_show_app_labels", true)) }
+    var showWeatherDialog by remember { mutableStateOf(false) }
     var city by remember { mutableStateOf(loadCity(prefs)) }
     var weather by remember { mutableStateOf(loadWeatherCache(prefs, city)) }
     var wallpaperUri by remember { mutableStateOf(prefs.getString("shadowdeck_wallpaper_uri", "") ?: "") }
@@ -161,6 +164,8 @@ fun ShadowDeckRoot(homeTick: Int) {
     }
     LaunchedEffect(showWeather) { prefs.edit().putBoolean("shadowdeck_show_weather", showWeather).apply() }
     LaunchedEffect(showSystemStats) { prefs.edit().putBoolean("shadowdeck_show_system_stats", showSystemStats).apply() }
+    LaunchedEffect(showDimOverlay) { prefs.edit().putBoolean("shadowdeck_dim_overlay", showDimOverlay).apply() }
+    LaunchedEffect(showAppLabels) { prefs.edit().putBoolean("shadowdeck_show_app_labels", showAppLabels).apply() }
     LaunchedEffect(city) {
         saveCity(prefs, city)
         while (true) {
@@ -211,7 +216,10 @@ fun ShadowDeckRoot(homeTick: Int) {
             AsyncImage(model = wallpaperUri, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-            listOf(skin.bg.copy(alpha = if (wallpaperUri.isNotBlank() || videoUri.isNotBlank()) .52f else .12f), skin.bg.copy(alpha = .88f))
+            listOf(
+                skin.bg.copy(alpha = if (showDimOverlay) { if (wallpaperUri.isNotBlank() || videoUri.isNotBlank()) .52f else .12f } else 0f),
+                skin.bg.copy(alpha = if (showDimOverlay) .88f else 0f)
+            )
         )))
         // Soft ambient light gives the wallpaper-like depth without loading remote artwork.
         Box(
@@ -232,7 +240,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                 Text(if (selectedShell == Shell.REELO_CINEMA) "REELO" else "SHADOWDECK", color = skin.text, fontSize = 17.sp, fontFamily = skin.heading, fontWeight = FontWeight.Bold, letterSpacing = if (selectedShell == Shell.REELO_CINEMA) 2.sp else 3.sp)
                 Spacer(Modifier.weight(1f))
                 if (showWeather) {
-                    ShadowDeckWeatherHeader(weather, city.name, skin) { showCityPicker = true }
+                    ShadowDeckWeatherHeader(weather, city.name, skin) { showWeatherDialog = true }
                     Spacer(Modifier.width(18.dp))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -246,54 +254,14 @@ fun ShadowDeckRoot(homeTick: Int) {
                         )
                     }
                 }
-                Spacer(Modifier.width(18.dp))
-                StatusPill(label = if (loading) "ЗАГРУЗКА" else "${apps.size} ПРИЛОЖЕНИЙ", dot = if (loading) skin.dim else Color(0xFF75C9AA))
-            }
+             }
 
             Spacer(Modifier.height(12.dp))
             Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
             when (destination) {
                 ShadowDeckDestination.HOME -> {
                     Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                        Box(
-                            modifier = Modifier.fillMaxWidth().weight(1f),
-                            contentAlignment = when (skin.shell) {
-                                Shell.DECO -> Alignment.Center
-                                Shell.OCEAN -> Alignment.Center
-                                Shell.PLAYSTATION -> Alignment.BottomStart
-                                Shell.CINEMA, Shell.REELO_CINEMA -> Alignment.BottomStart
-                                Shell.TVOS -> Alignment.CenterStart
-                                else -> Alignment.CenterStart
-                            }
-                        ) {
-                            when (skin.shell) {
-                                Shell.DECO -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("✦   ✦   ✦", color = skin.accent, fontSize = 18.sp, letterSpacing = 8.sp)
-                                    Text("Избранное", color = skin.text, fontSize = 42.sp, fontFamily = skin.heading, fontWeight = FontWeight.Normal, modifier = Modifier.padding(top = 8.dp))
-                                    Box(Modifier.padding(top = 16.dp).width(180.dp).height(1.dp).background(skin.accent.copy(alpha = .7f)))
-                                }
-                                Shell.OCEAN -> Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.size(116.dp).clip(CircleShape).background(skin.accent.copy(alpha = .10f)).border(1.dp, skin.accent.copy(alpha = .35f), CircleShape), contentAlignment = Alignment.Center) {
-                                        Text("◉", color = skin.accent, fontSize = 54.sp)
-                                    }
-                                    Text("Твоё пространство", color = skin.text, fontSize = 36.sp, fontWeight = FontWeight.Light, modifier = Modifier.padding(start = 24.dp))
-                                }
-                                Shell.PLAYSTATION -> Column(horizontalAlignment = Alignment.Start) {
-                                    Box(Modifier.width(74.dp).height(4.dp).background(skin.accent))
-                                    Text("Твоя игровая\nстанция", color = skin.text, fontSize = 42.sp, fontWeight = FontWeight.Light, lineHeight = 46.sp, modifier = Modifier.padding(top = 8.dp))
-                                }
-                                Shell.CINEMA, Shell.REELO_CINEMA -> Text(
-                                    if (skin.shell == Shell.REELO_CINEMA) "Продолжить просмотр" else "Вечер начинается здесь",
-                                    color = skin.text, fontSize = 38.sp, fontFamily = skin.heading, fontWeight = skin.headingWeight
-                                )
-                                Shell.TVOS -> Text("Смотреть.\nВыбирать.\nНаслаждаться.", color = skin.text, fontSize = 39.sp, fontWeight = FontWeight.Medium, lineHeight = 43.sp)
-                                else -> Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Всё под рукой.", color = skin.text, fontSize = 42.sp, fontWeight = FontWeight.Medium)
-                                    Spacer(Modifier.weight(1f))
-                                    Text("SD", color = skin.accent.copy(alpha = .13f), fontSize = 108.sp, fontWeight = FontWeight.Black)
-                                }
-                            }
-                        }
+                        Spacer(Modifier.fillMaxWidth().weight(1f))
                         Text(
                             if (skin.shell == Shell.REELO_CINEMA) "ПРОДОЛЖИТЬ" else "ИЗБРАННОЕ",
                             color = skin.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
@@ -310,7 +278,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                                 contentPadding = PaddingValues(start = 10.dp, end = 30.dp, top = 2.dp, bottom = 3.dp)
                             ) {
                                 items(pinnedApps, key = { it.packageName }) { app ->
-                                    DockAppCard(app = app, skin = skin, tileSize = selectedTileSize) {
+                                    DockAppCard(app = app, skin = skin, tileSize = selectedTileSize, showLabel = showAppLabels) {
                                         launchPackage(context, app.packageName)
                                     }
                                 }
@@ -361,6 +329,8 @@ fun ShadowDeckRoot(homeTick: Int) {
                 selectedTileSize = selectedTileSize,
                 showWeather = showWeather,
                 showSystemStats = showSystemStats,
+                showDimOverlay = showDimOverlay,
+                showAppLabels = showAppLabels,
                 wallpaperLabel = when {
                     videoUri.isNotBlank() -> "Видеофон выбран"
                     wallpaperUri.isNotBlank() -> "Обои выбраны"
@@ -370,6 +340,8 @@ fun ShadowDeckRoot(homeTick: Int) {
                 onSelectTileSize = { selectedTileSize = it },
                 onToggleWeather = { showWeather = it },
                 onToggleSystemStats = { showSystemStats = it },
+                onToggleDimOverlay = { showDimOverlay = it },
+                onToggleAppLabels = { showAppLabels = it },
                 onSetDefaultLauncher = { context.startActivity(Intent(android.provider.Settings.ACTION_HOME_SETTINGS)) },
                 onOpenWeatherSettings = { showCityPicker = true; showSettings = false },
                 onPickImage = { imagePicker.launch(arrayOf("image/*")) },
@@ -380,6 +352,25 @@ fun ShadowDeckRoot(homeTick: Int) {
                     prefs.edit().remove("shadowdeck_wallpaper_uri").remove("shadowdeck_video_uri").apply()
                 },
                 onDismiss = { showSettings = false }
+            )
+        }
+        if (showWeatherDialog && weather != null) {
+            WeatherDialog(
+                weather = weather!!,
+                accent = skin.accent,
+                fahrenheit = false,
+                animated = true,
+                speed = 1f,
+                onChangeCity = { showWeatherDialog = false; showCityPicker = true },
+                onRefresh = {
+                    kotlinx.coroutines.MainScope().launch {
+                        runCatching { WeatherRepo.fetch(city) }.onSuccess { fresh ->
+                            weather = fresh
+                            prefs.edit().putString("w_cache", fresh.toJson()).apply()
+                        }
+                    }
+                },
+                onDismiss = { showWeatherDialog = false }
             )
         }
         if (showCityPicker) {
@@ -406,12 +397,16 @@ private fun TopNavItem(
         modifier = modifier.clip(RoundedCornerShape(22.dp))
             .background(
                 when {
-                    focused -> skin.surface.copy(alpha = .92f)
-                    selected -> skin.accent.copy(alpha = .18f)
-                    else -> Color.Transparent
+                    focused -> skin.surface.copy(alpha = .96f)
+                    selected -> skin.accent.copy(alpha = .24f)
+                    else -> skin.surface.copy(alpha = .22f)
                 }
             )
-            .then(if (focused) Modifier.border(1.5.dp, skin.accent, RoundedCornerShape(22.dp)) else Modifier)
+            .border(
+                width = if (focused) 2.dp else if (selected) 1.6.dp else 1.dp,
+                color = when { focused -> skin.accent; selected -> skin.accent.copy(alpha = .88f); else -> skin.line.copy(alpha = .95f) },
+                shape = RoundedCornerShape(22.dp)
+            )
             .clickable(onClick = onClick)
             .focusable()
             .onFocusChanged { focused = it.isFocused }
@@ -427,7 +422,7 @@ private fun TopNavItem(
 }
 
 @Composable
-private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, onClick: () -> Unit) {
+private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showLabel: Boolean, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val dimensions = when (tileSize) {
         TileSize.S -> 148.dp to 76.dp
@@ -462,15 +457,17 @@ private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, onCli
                 )
             )
         )
-        Text(
-            app.label,
-            color = Color.White,
-            fontSize = if (tileSize == TileSize.L) 12.sp else 11.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)
-        )
+        if (showLabel) {
+            Text(
+                app.label,
+                color = Color.White,
+                fontSize = if (tileSize == TileSize.L) 12.sp else 11.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)
+            )
+        }
         if (focused) {
             Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(6.dp).clip(CircleShape).background(skin.accent))
         }
@@ -651,11 +648,7 @@ private fun DeckAppCard(
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }
-        if (pinned) {
-            Box(Modifier.align(Alignment.TopEnd).clip(CircleShape).background(Color(0xFF3A352A)).padding(horizontal = 7.dp, vertical = 3.dp)) {
-                Text("★", color = skin.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            }
-        }
+
         if (focused) {
             Text("OK · ОТКРЫТЬ", color = skin.accent, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp, modifier = Modifier.align(Alignment.BottomCenter))
         }
