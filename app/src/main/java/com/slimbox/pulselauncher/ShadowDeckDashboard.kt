@@ -211,8 +211,14 @@ fun ShadowDeckSettingsDialog(
     selectedShell: Shell,
     selectedTileSize: TileSize,
     wallpaperLabel: String,
+    showWeather: Boolean,
+    showSystemStats: Boolean,
     onSelectShell: (Shell) -> Unit,
     onSelectTileSize: (TileSize) -> Unit,
+    onToggleWeather: (Boolean) -> Unit,
+    onToggleSystemStats: (Boolean) -> Unit,
+    onSetDefaultLauncher: () -> Unit,
+    onOpenWeatherSettings: () -> Unit,
     onPickImage: () -> Unit,
     onPickVideo: () -> Unit,
     onClearWallpaper: () -> Unit,
@@ -266,6 +272,17 @@ fun ShadowDeckSettingsDialog(
                         selected = size == selectedTileSize
                     )
                 }
+            }
+            Spacer(Modifier.height(12.dp))
+            Text("ПОГОДА И ИНФОРМАЦИЯ", color = Color(0xFF9CA3AD), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                SettingsAction(if (showWeather) "ПОГОДА: ВКЛ" else "ПОГОДА: ВЫКЛ", skin.accent, { onToggleWeather(!showWeather) }, Modifier.weight(1f), selected = showWeather)
+                SettingsAction(if (showSystemStats) "СИСТЕМНЫЕ ПОКАЗАТЕЛИ: ВКЛ" else "СИСТЕМНЫЕ ПОКАЗАТЕЛИ: ВЫКЛ", skin.accent, { onToggleSystemStats(!showSystemStats) }, Modifier.weight(1f), selected = showSystemStats)
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                SettingsAction("ГОРОД И ПОГОДА", skin.accent, onOpenWeatherSettings, Modifier.weight(1f))
+                SettingsAction("ЛАУНЧЕР ПО УМОЛЧАНИЮ", skin.accent, onSetDefaultLauncher, Modifier.weight(1f))
             }
             Spacer(Modifier.height(12.dp))
             Text("ОБОИ И ВИДЕОЗАСТАВКИ", color = Color(0xFF9CA3AD), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
