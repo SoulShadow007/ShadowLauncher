@@ -161,6 +161,10 @@ fun ShadowDeckMediaPicker(
                             Box(Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF202630))) {
                                 if (kind == ShadowDeckMediaKind.VIDEO && videoFrame.value != null) {
                                     Image(bitmap = videoFrame.value!!.asImageBitmap(), contentDescription = entry.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                } else if (kind == ShadowDeckMediaKind.VIDEO) {
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        Text("ПРЕВЬЮ", color = Color(0xFF9CA3AD), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                    }
                                 } else {
                                     AsyncImage(model = entry.uri, contentDescription = entry.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                 }
@@ -230,6 +234,7 @@ private fun extractVideoFrame(context: Context, uri: Uri): Bitmap? {
     return try {
         retriever.setDataSource(context, uri)
         retriever.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            ?: retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
     } catch (_: Exception) { null } finally { runCatching { retriever.release() } }
 }
 private fun formatMediaDuration(durationMs: Long): String {

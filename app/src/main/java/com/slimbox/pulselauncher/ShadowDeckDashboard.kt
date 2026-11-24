@@ -115,29 +115,29 @@ fun ShadowDeckSystemStatusBar(context: Context, skin: Skin, modifier: Modifier =
             delay(2_000L)
         }
     }
-    Row(modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 3.dp).height(24.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+    Row(modifier.padding(start = 12.dp, end = 12.dp, top = 5.dp, bottom = 4.dp).height(26.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
         if (showThermals) {
             StatusValue("CPU", temp, skin)
             StatusValue("RAM", ram, skin)
         }
         if (showTraffic) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                NetworkTypeIcon(network.kind, skin.accent, Modifier.size(14.dp))
-                Spacer(Modifier.width(6.dp)); Text(network.kind, color = skin.text, fontSize = 10.sp, maxLines = 1)
+                Box(Modifier.size(5.dp).clip(CircleShape).background(skin.accent.copy(alpha = .85f)))
+                Spacer(Modifier.width(6.dp)); Text(network.kind, color = skin.dim, fontSize = 10.sp, maxLines = 1)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("↓", color = Color(0xFF75C9A7), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("↓", color = Color(0xFF75C9A7), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.width(4.dp)); Text(fmtMbps(downMbps), color = skin.text, fontSize = 10.sp, maxLines = 1)
                 Spacer(Modifier.width(8.dp))
-                Text("↑", color = Color(0xFF78BCEB), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("↑", color = Color(0xFF78BCEB), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.width(4.dp)); Text(fmtMbps(upMbps), color = skin.text, fontSize = 10.sp, maxLines = 1)
             }
         }
         if (showVpn) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(if (network.vpn) Color(0xFF56D6A5) else skin.faint))
-                Spacer(Modifier.width(5.dp)); Text(if (network.vpn) "VPN" else "Без VPN", color = skin.dim, fontSize = 9.sp)
+                Box(Modifier.size(5.dp).clip(CircleShape).background(if (network.vpn) Color(0xFF56D6A5) else skin.faint.copy(alpha = .65f)))
+                Spacer(Modifier.width(5.dp)); Text(if (network.vpn) "VPN" else "VPN выкл.", color = skin.dim, fontSize = 9.sp)
             }
         }
     }
@@ -294,18 +294,18 @@ fun ShadowDeckSettingsDialog(
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Row(
-            Modifier.width(720.dp).heightIn(max = 610.dp)
+            Modifier.width(800.dp).heightIn(max = 630.dp)
                 .clip(RoundedCornerShape(22.dp))
                 .background(Color(0xFF10141B))
                 .border(1.dp, Color(0x42FFFFFF), RoundedCornerShape(22.dp))
                 .padding(16.dp)
         ) {
-            Column(Modifier.width(44.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.width(42.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                 DeckSettingsSection.entries.forEach { item ->
                     val active = section == item
                     var focused by remember(item) { mutableStateOf(false) }
                     Box(
-                        Modifier.padding(bottom = 7.dp).size(36.dp)
+                        Modifier.padding(bottom = 6.dp).size(34.dp)
                             .onFocusChanged { focused = it.isFocused }
                             .clip(RoundedCornerShape(13.dp))
                             .background(if (active || focused) skin.accent.copy(alpha = if (focused) .28f else .17f) else Color.White.copy(alpha = .035f))
@@ -324,7 +324,7 @@ fun ShadowDeckSettingsDialog(
                     Text("×", color = Color(0xFFB8C0CB), fontSize = 24.sp)
                 }
             }
-            Box(Modifier.padding(horizontal = 12.dp).width(1.dp).height(560.dp).background(Color.White.copy(alpha = .10f)))
+            Box(Modifier.padding(horizontal = 10.dp).width(1.dp).height(580.dp).background(Color.White.copy(alpha = .10f)))
             Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(end = 5.dp)) {
                 Text(section.title.uppercase(), color = skin.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
                 Text(section.subtitle, color = Color(0xFFF5F3EE), fontSize = 19.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp, bottom = 13.dp))
@@ -408,25 +408,25 @@ fun ShadowDeckSettingsDialog(
 
 @Composable
 private fun SettingsGroupTitle(title: String) {
-    Text(title, color = Color(0xFF9CA3AD), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, modifier = Modifier.padding(bottom = 10.dp, top = 3.dp))
+    Text(title, color = Color(0xFF9CA3AD), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, modifier = Modifier.padding(bottom = 7.dp, top = 2.dp))
 }
 
 @Composable
 private fun SettingsToggleRow(title: String, description: String, enabled: Boolean, accent: Color, onToggle: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().padding(bottom = 10.dp)
+        Modifier.fillMaxWidth().padding(bottom = 6.dp)
             .onFocusChanged { focused = it.isFocused }
             .clip(RoundedCornerShape(12.dp))
             .background(Color.White.copy(alpha = if (focused) .035f else .018f))
             .border(if (focused) 2.dp else 1.dp, if (focused) accent else if (enabled) accent.copy(alpha = .48f) else Color.White.copy(alpha = .10f), RoundedCornerShape(12.dp))
             .clickable(onClick = onToggle).focusable()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 11.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = Color(0xFFF5F3EE), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Text(description, color = Color(0xFF929AA7), fontSize = 10.sp, modifier = Modifier.padding(top = 3.dp))
+            Text(title, color = Color(0xFFF5F3EE), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(description, color = Color(0xFF929AA7), fontSize = 9.sp, modifier = Modifier.padding(top = 2.dp))
         }
         Box(Modifier.width(44.dp).height(25.dp).clip(RoundedCornerShape(20.dp))
             .background(if (enabled) accent.copy(alpha = .85f) else Color(0xFF454B55)).padding(3.dp),
@@ -447,7 +447,7 @@ private fun ThemeChoiceCard(
     var focused by remember(shell) { mutableStateOf(false) }
     val active = selected || focused
     Column(
-        modifier.height(90.dp).onFocusChanged { focused = it.isFocused }
+        modifier.height(76.dp).onFocusChanged { focused = it.isFocused }
             .clip(RoundedCornerShape(14.dp))
             .background(theme.bg)
             .border(if (focused) 2.5.dp else if (selected) 2.dp else 1.dp,
@@ -473,7 +473,7 @@ private fun SettingsAction(
     var focused by remember { mutableStateOf(false) }
     val active = focused || selected
     Box(
-        modifier.height(42.dp).onFocusChanged { focused = it.isFocused }
+        modifier.height(38.dp).onFocusChanged { focused = it.isFocused }
             .clip(RoundedCornerShape(11.dp))
             .background(accent.copy(alpha = if (active) .08f else .03f))
             .border(if (focused) 2.dp else 1.dp, accent.copy(alpha = if (active) 1f else .42f), RoundedCornerShape(11.dp))

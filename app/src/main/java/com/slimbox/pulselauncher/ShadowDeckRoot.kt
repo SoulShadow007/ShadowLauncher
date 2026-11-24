@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusGroup
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -307,9 +308,9 @@ fun ShadowDeckRoot(homeTick: Int) {
                             loadError -> EmptyState("Не удалось загрузить приложения", "Попробуйте вернуться на главный экран.")
                             pinnedApps.isEmpty() -> EmptyState("Здесь пока пусто", "Откройте «Приложения» и удерживайте OK на нужной карточке.")
                             else -> LazyRow(
-                                modifier = Modifier.fillMaxWidth().height(174.dp),
-                                contentPadding = PaddingValues(start = 14.dp, end = 30.dp, top = 5.dp, bottom = 10.dp),
-                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                modifier = Modifier.fillMaxWidth().height(188.dp).focusGroup(),
+                                contentPadding = PaddingValues(start = 34.dp, end = 42.dp, top = 10.dp, bottom = 14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 items(pinnedApps, key = { it.packageName }) { app ->
@@ -332,6 +333,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                             else -> AppGrid(
                                 apps = visibleApps,
                                 pinnedPackages = pinnedPackages.toSet(),
+                                showLabels = showAppLabels,
                                 skin = skin,
                                 tileSize = selectedTileSize,
                                 onLaunch = { launchPackage(context, it.packageName) },
@@ -469,13 +471,13 @@ private fun TopNavItem(
         modifier = modifier.clip(RoundedCornerShape(22.dp))
             .background(
                 when {
-                    focused -> skin.accent.copy(alpha = .075f)
-                    selected -> skin.accent.copy(alpha = .12f)
+                    focused -> skin.accent.copy(alpha = .035f)
+                    selected -> skin.accent.copy(alpha = .065f)
                     else -> skin.surface.copy(alpha = .22f)
                 }
             )
             .graphicsLayer {
-                val scale = if (focused && focusEffects) 1.025f else 1f
+                val scale = if (focused && focusEffects) 1.018f else 1f
                 scaleX = scale
                 scaleY = scale
             }
@@ -502,9 +504,9 @@ private fun TopNavItem(
 private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showLabel: Boolean, focusEffects: Boolean, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val dimensions = when (tileSize) {
-        TileSize.S -> 148.dp to 76.dp
-        TileSize.M -> 172.dp to 86.dp
-        TileSize.L -> 196.dp to 96.dp
+        TileSize.S -> 154.dp to 80.dp
+        TileSize.M -> 174.dp to 88.dp
+        TileSize.L -> 188.dp to 94.dp
     }
     val shape = RoundedCornerShape(if (skin.shell == Shell.REELO_CINEMA) 12.dp else skin.corner.dp)
     Box(
@@ -512,11 +514,11 @@ private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showL
             .onFocusChanged { focused = it.isFocused }
             .clip(shape)
             .graphicsLayer {
-                val scale = if (focused && focusEffects) 1.025f else 1f
+                val scale = if (focused && focusEffects) 1.018f else 1f
                 scaleX = scale
                 scaleY = scale
             }
-            .background(Brush.linearGradient(listOf(skin.surface.copy(alpha = if (focused) .09f else .30f), skin.surface.copy(alpha = .08f))))
+            .background(Brush.linearGradient(listOf(skin.surface.copy(alpha = if (focused) .035f else .16f), skin.surface.copy(alpha = .025f))))
             .then(if (focused) Modifier.border(2.dp, skin.accent, shape) else Modifier.border(1.dp, skin.line, shape))
             .clickable(onClick = onClick)
             .focusable()
@@ -631,7 +633,7 @@ private fun FeaturedAppCard(app: InstalledApp, onClick: () -> Unit) {
 }
 
 @Composable
-private fun AppGrid(apps: List<InstalledApp>, pinnedPackages: Set<String>, skin: Skin, tileSize: TileSize,
+private fun AppGrid(apps: List<InstalledApp>, pinnedPackages: Set<String>, showLabels: Boolean, skin: Skin, tileSize: TileSize,
     onLaunch: (InstalledApp) -> Unit, onTogglePin: (InstalledApp) -> Unit, compact: Boolean = false) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -639,11 +641,11 @@ private fun AppGrid(apps: List<InstalledApp>, pinnedPackages: Set<String>, skin:
             Spacer(Modifier.weight(1f))
             Text("Удерживайте OK — избранное", color = skin.dim, fontSize = 10.sp)
         }
-        LazyRow(Modifier.fillMaxWidth().weight(1f),
-            contentPadding = PaddingValues(start = 10.dp, end = 36.dp, top = 8.dp, bottom = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        LazyRow(Modifier.fillMaxWidth().weight(1f).focusGroup(),
+            contentPadding = PaddingValues(start = 28.dp, end = 44.dp, top = 12.dp, bottom = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             items(apps, key = { it.packageName }) { app ->
-                DeckAppCard(app, app.packageName in pinnedPackages, skin, tileSize, compact,
+                DeckAppCard(app, app.packageName in pinnedPackages, showLabels, skin, tileSize, compact,
                     onClick = { onLaunch(app) }, onLongClick = { onTogglePin(app) })
             }
         }
@@ -654,6 +656,7 @@ private fun AppGrid(apps: List<InstalledApp>, pinnedPackages: Set<String>, skin:
 private fun DeckAppCard(
     app: InstalledApp,
     pinned: Boolean,
+    showLabel: Boolean,
     skin: Skin,
     tileSize: TileSize,
     compact: Boolean,
@@ -669,8 +672,9 @@ private fun DeckAppCard(
         modifier = Modifier.width(178.dp).height(cardHeight)
             .onFocusChanged { focused = it.isFocused }
             .clip(RoundedCornerShape(17.dp))
+            .graphicsLayer { val scale = if (focused) 1.018f else 1f; scaleX = scale; scaleY = scale }
             .background(
-                Brush.linearGradient(listOf(skin.surface.copy(alpha = if (focused) .24f else .68f), skin.bg.copy(alpha = .90f)))
+                Brush.linearGradient(listOf(skin.surface.copy(alpha = if (focused) .045f else .20f), skin.bg.copy(alpha = .28f)))
             )
             .then(if (focused) Modifier.border(2.dp, skin.accent, skin.shape()) else Modifier.border(1.dp, skin.line, skin.shape()))
             .focusable()
@@ -709,9 +713,9 @@ private fun DeckAppCard(
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(if (compact) 40.dp else when (tileSize) { TileSize.S -> 40.dp; TileSize.M -> 46.dp; TileSize.L -> 54.dp }))
             Spacer(Modifier.height(9.dp))
-            Text(
+            if (showLabel) Text(
                 app.label, color = skin.text, fontSize = if (compact || tileSize == TileSize.S) 12.sp else if (tileSize == TileSize.L) 14.sp else 13.sp,
-                fontWeight = if (focused) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }
