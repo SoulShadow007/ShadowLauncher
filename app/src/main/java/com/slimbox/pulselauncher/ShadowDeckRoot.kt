@@ -224,6 +224,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                         TopNavItem(
                             item = item,
                             selected = destination == item,
+                            skin = skin,
                             modifier = if (index == 0) Modifier.focusRequester(initialFocus) else Modifier,
                             onClick = { if (item == ShadowDeckDestination.SETTINGS) showSettings = true else destination = item }
                         )
@@ -365,14 +366,14 @@ private fun TopNavItem(
 private fun DockAppCard(app: InstalledApp, skin: Skin, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Column(
-        modifier = Modifier.width(132.dp).height(164.dp)
+        modifier = Modifier.width(if (skin.shell == Shell.REELO_CINEMA) 148.dp else 132.dp).height(if (skin.shell == Shell.REELO_CINEMA) 184.dp else 164.dp)
             .scale(if (focused) 1.08f else 1f)
             .onFocusChanged { focused = it.isFocused }
             .clip(RoundedCornerShape(22.dp))
             .background(if (focused) skin.accent.copy(alpha = if (focused) .28f else .08f))
             .then(
-                if (focused) Modifier.border(2.dp, skin.accent, RoundedCornerShape(22.dp))
-                else Modifier.border(1.dp, skin.line, RoundedCornerShape(22.dp))
+                if (focused) Modifier.border(2.dp, skin.accent, skin.shape())
+                else Modifier.border(1.dp, skin.line, skin.shape())
             )
             .clickable(onClick = onClick)
             .focusable()
@@ -383,12 +384,12 @@ private fun DockAppCard(app: InstalledApp, skin: Skin, onClick: () -> Unit) {
         Image(
             bitmap = app.icon,
             contentDescription = app.label,
-            modifier = Modifier.size(68.dp).clip(RoundedCornerShape(17.dp))
+            modifier = Modifier.size(if (skin.shell == Shell.REELO_CINEMA) 82.dp else 68.dp).clip(skin.shape(14))
         )
         Text(
             app.label,
             color = skin.text,
-            fontSize = 12.sp,
+            fontSize = if (skin.shell == Shell.REELO_CINEMA) 13.sp else 12.sp,
             fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
