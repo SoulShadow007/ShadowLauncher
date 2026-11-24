@@ -328,11 +328,12 @@ fun ShadowDeckRoot(homeTick: Int) {
                         when {
                             loading -> LoadingState()
                             loadError -> EmptyState("Не удалось получить список приложений", "Проверьте доступ к каталогу приложений.")
-                            apps.isEmpty() -> EmptyState("Приложения не найдены", "На устройстве пока нет доступных приложений для запуска.")
+                            visibleApps.isEmpty() -> if (showPinnedOnly) EmptyState("Избранное пока пусто", "Закрепите приложения удержанием OK на карточке в библиотеке.") else EmptyState("Приложения не найдены", "На устройстве пока нет доступных приложений для запуска.")
                             else -> AppGrid(
                                 apps = visibleApps,
                                 pinnedPackages = pinnedPackages.toSet(),
                                 showLabels = showAppLabels,
+                                focusEffects = focusEffects,
                                 skin = skin,
                                 tileSize = selectedTileSize,
                                 onLaunch = { launchPackage(context, it.packageName) },
@@ -581,8 +582,8 @@ private fun DeckNavItem(
             .clip(RoundedCornerShape(14.dp))
             .background(
                 when {
-                    focused -> Color(0xFF20252C)
-                    selected -> Color(0xFF20252C)
+                    focused -> DeckAccent.copy(alpha = .09f)
+                    selected -> DeckAccent.copy(alpha = .055f)
                     else -> Color.Transparent
                 }
             )
@@ -632,7 +633,7 @@ private fun FeaturedAppCard(app: InstalledApp, onClick: () -> Unit) {
 }
 
 @Composable
-private fun AppGrid(apps: List<InstalledApp>, pinnedPackages: Set<String>, showLabels: Boolean, skin: Skin, tileSize: TileSize,
+private fun AppGrid(apps: List<InstalledApp>, pinnedPackages: Set<String>, showLabels: Boolean, focusEffects: Boolean, skin: Skin, tileSize: TileSize,
     onLaunch: (InstalledApp) -> Unit, onTogglePin: (InstalledApp) -> Unit, compact: Boolean = false) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -644,7 +645,7 @@ private fun AppGrid(apps: List<InstalledApp>, pinnedPackages: Set<String>, showL
             contentPadding = PaddingValues(start = 42.dp, end = 64.dp, top = 14.dp, bottom = 26.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             items(apps, key = { it.packageName }) { app ->
-                DeckAppCard(app, app.packageName in pinnedPackages, showLabels, skin, tileSize, compact,
+                DeckAppCard(app, app.packageName in pinnedPackages, showLabels, focusEffects, skin, tileSize, compact,
                     onClick = { onLaunch(app) }, onLongClick = { onTogglePin(app) })
             }
         }
@@ -656,6 +657,7 @@ private fun DeckAppCard(
     app: InstalledApp,
     pinned: Boolean,
     showLabel: Boolean,
+    focusEffects: Boolean,
     skin: Skin,
     tileSize: TileSize,
     compact: Boolean,
@@ -671,7 +673,7 @@ private fun DeckAppCard(
         modifier = Modifier.width(178.dp).height(cardHeight)
             .onFocusChanged { focused = it.isFocused }
             .clip(RoundedCornerShape(17.dp))
-            .graphicsLayer { val scale = if (focused) 1.018f else 1f; scaleX = scale; scaleY = scale }
+            .graphicsLayer { val scale = if (focused && focusEffects) 1.018f else 1f; scaleX = scale; scaleY = scale }
             .background(
                 Brush.linearGradient(listOf(skin.surface.copy(alpha = if (focused) .025f else .16f), skin.bg.copy(alpha = .22f)))
             )

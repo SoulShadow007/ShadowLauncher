@@ -123,25 +123,41 @@ fun ShadowDeckSystemStatusBar(context: Context, skin: Skin, modifier: Modifier =
         }
         if (showTraffic) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(5.dp).clip(CircleShape).background(skin.accent.copy(alpha = .85f)))
+                NetworkTypeIcon(network.kind, skin.accent, Modifier.size(12.dp))
                 Spacer(Modifier.width(6.dp)); Text(network.kind, color = skin.dim, fontSize = 10.sp, maxLines = 1)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("↓", color = Color(0xFF75C9A7), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                TrafficArrowIcon(down = true, color = Color(0xFF75C9A7), modifier = Modifier.size(10.dp))
                 Spacer(Modifier.width(4.dp)); Text(fmtMbps(downMbps), color = skin.text, fontSize = 10.sp, maxLines = 1)
                 Spacer(Modifier.width(8.dp))
-                Text("↑", color = Color(0xFF78BCEB), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                TrafficArrowIcon(down = false, color = Color(0xFF78BCEB), modifier = Modifier.size(10.dp))
                 Spacer(Modifier.width(4.dp)); Text(fmtMbps(upMbps), color = skin.text, fontSize = 10.sp, maxLines = 1)
             }
         }
         if (showVpn) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(5.dp).clip(CircleShape).background(if (network.vpn) Color(0xFF56D6A5) else skin.faint.copy(alpha = .65f)))
+                VpnLockIcon(if (network.vpn) Color(0xFF56D6A5) else skin.faint.copy(alpha = .65f), Modifier.size(11.dp))
                 Spacer(Modifier.width(5.dp)); Text(if (network.vpn) "VPN" else "VPN выкл.", color = skin.dim, fontSize = 9.sp)
             }
         }
     }
 }
+@Composable
+private fun TrafficArrowIcon(down: Boolean, color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val cx = size.width / 2f
+        if (down) {
+            drawLine(color, Offset(cx, size.height * .12f), Offset(cx, size.height * .78f), 1.7.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(color, Offset(size.width * .22f, size.height * .52f), Offset(cx, size.height * .82f), 1.7.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(color, Offset(size.width * .78f, size.height * .52f), Offset(cx, size.height * .82f), 1.7.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        } else {
+            drawLine(color, Offset(cx, size.height * .88f), Offset(cx, size.height * .22f), 1.7.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(color, Offset(size.width * .22f, size.height * .48f), Offset(cx, size.height * .18f), 1.7.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(color, Offset(size.width * .78f, size.height * .48f), Offset(cx, size.height * .18f), 1.7.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+    }
+}
+
 @Composable
 private fun StatusValue(label: String, value: String, skin: Skin) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -428,10 +444,10 @@ private fun SettingsToggleRow(title: String, description: String, enabled: Boole
             Text(title, color = Color(0xFFF5F3EE), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text(description, color = Color(0xFF929AA7), fontSize = 9.sp, modifier = Modifier.padding(top = 2.dp))
         }
-        Box(Modifier.width(44.dp).height(25.dp).clip(RoundedCornerShape(20.dp))
+        Box(Modifier.width(40.dp).height(22.dp).clip(RoundedCornerShape(20.dp))
             .background(if (enabled) accent.copy(alpha = .85f) else Color(0xFF454B55)).padding(3.dp),
             contentAlignment = if (enabled) Alignment.CenterEnd else Alignment.CenterStart) {
-            Box(Modifier.size(19.dp).clip(CircleShape).background(Color.White))
+            Box(Modifier.size(16.dp).clip(CircleShape).background(Color.White))
         }
     }
 }
