@@ -42,19 +42,57 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun ShadowDeckDashboard(
-    context: Context,
-    skin: Skin,
+fun ShadowDeckWeatherHeader(
     weather: WeatherData?,
     cityName: String,
-    onWeatherClick: () -> Unit
+    skin: Skin,
+    onClick: () -> Unit
+) {
+    var clock by remember { mutableStateOf("--:--") }
+    var date by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val now = Date()
+            clock = SimpleDateFormat("HH:mm", Locale("ru")).format(now)
+            date = SimpleDateFormat("d MMMM", Locale("ru")).format(now)
+            delay(15_000L)
+        }
+    }
+    Row(
+        Modifier.clip(RoundedCornerShape(16.dp))
+            .background(skin.surface.copy(alpha = .72f))
+            .border(1.dp, skin.line, RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (weather != null) {
+            WeatherIcon(kind = weatherKind(weather.code), isDay = weather.isDay,
+                modifier = Modifier.size(31.dp), animated = false, light = skin.isLight)
+        } else {
+            Text("☁", color = skin.accent, fontSize = 22.sp)
+        }
+        Spacer(Modifier.width(8.dp))
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(clock, color = skin.text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.width(8.dp))
+                Text(weather?.let { fmtTemp(it.temp, false) } ?: "—°", color = skin.text, fontSize = 14.sp)
+            }
+            Text("$cityName · $date", color = skin.dim, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+fun ShadowDeckSystemStatusBar(
+    context: Context,
+    skin: Skin,
+    modifier: Modifier = Modifier
 ) {
     var ram by remember { mutableStateOf("…") }
     var temp by remember { mutableStateOf("—") }
     var network by remember { mutableStateOf(NetInfo("Проверка…", false)) }
-    var clock by remember { mutableStateOf("--:--") }
-    var date by remember { mutableStateOf("") }
-
     LaunchedEffect(Unit) {
         while (true) {
             val stats = withContext(Dispatchers.IO) {
@@ -66,51 +104,31 @@ fun ShadowDeckDashboard(
             delay(10_000L)
         }
     }
-    LaunchedEffect(Unit) {
-        while (true) {
-            val now = Date()
-            clock = SimpleDateFormat("HH:mm", Locale("ru")).format(now)
-            date = SimpleDateFormat("EEEE, d MMMM", Locale("ru")).format(now)
-                .replaceFirstChar { it.uppercase() }
-            delay(15_000L)
+    Row(
+        modifier.fillMaxWidth().height(28.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(skin.surface.copy(alpha = .48f))
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        StatusItem("CPU", temp, skin)
+        StatusItem("RAM", ram, skin)
+        StatusItem("СЕТЬ", network.kind, skin)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(6.dp).clip(CircleShape).background(if (network.vpn) Color(0xFF56D6A5) else skin.faint))
+            Spacer(Modifier.width(6.dp))
+            Text(if (network.vpn) "VPN" else "VPN —", color = skin.dim, fontSize = 10.sp)
         }
     }
+}
 
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        DashboardMetric(
-            title = "ТЕМПЕРАТУРА",
-            value = temp,
-            detail = if (temp == "Н/Д") "Датчик недоступен" else "Процессор / SoC",
-            skin = skin,
-            modifier = Modifier.weight(0.82f)
-        )
-        DashboardMetric(
-            title = "ОПЕРАТИВНАЯ ПАМЯТЬ",
-            value = ram.substringBefore(" / "),
-            detail = "из " + ram.substringAfter(" / ", "—"),
-            skin = skin,
-            modifier = Modifier.weight(1.12f)
-        )
-        DashboardMetric(
-            title = "СЕТЬ",
-            value = network.kind,
-            detail = if (network.vpn) "VPN подключён" else "VPN не активен",
-            skin = skin,
-            modifier = Modifier.weight(1f),
-            status = network.vpn
-        )
-        WeatherDashboardCard(
-            weather = weather,
-            cityName = cityName,
-            clock = clock,
-            date = date,
-            skin = skin,
-            onClick = onWeatherClick,
-            modifier = Modifier.weight(1.25f)
-        )
+@Composable
+private fun StatusItem(label: String, value: String, skin: Skin) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = skin.faint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
+        Spacer(Modifier.width(6.dp))
+        Text(value, color = skin.dim, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
