@@ -323,7 +323,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                                 items(pinnedApps, key = { it.packageName }) { app ->
                                     DockAppCard(app = app, skin = skin, tileSize = selectedTileSize, showLabel = showAppLabels, focusEffects = focusEffects,
                                         onClick = { launchPackage(context, app.packageName) },
-                                        onLongClick = { contextMenuApp = app; contextMenuFromHome = true; contextMenuIndex = pinnedApps.indexOfFirst { it.packageName == app.packageName } })
+                                        onLongClick = { contextMenuApp = app; contextMenuFromHome = true; contextMenuIndex = pinnedPackages.indexOf(app.packageName) })
                                 }
                             }
                         }
@@ -666,7 +666,7 @@ private fun AppGrid(apps: List<InstalledApp>, pinnedPackages: Set<String>, showL
             Spacer(Modifier.weight(1f))
             Text("OK — открыть · удержать — действия", color = skin.dim, fontSize = 10.sp)
         }
-        LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 154.dp), modifier = Modifier.fillMaxWidth().weight(1f),
+        LazyVerticalGrid(columns = GridCells.Adaptive(minSize = when (tileSize) { TileSize.S -> 136.dp; TileSize.M -> 164.dp; TileSize.L -> 192.dp }), modifier = Modifier.fillMaxWidth().weight(1f),
             contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 10.dp, bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             gridItems(apps, key = { it.packageName }) { app ->
