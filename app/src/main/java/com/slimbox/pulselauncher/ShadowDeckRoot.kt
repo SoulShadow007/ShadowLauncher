@@ -315,10 +315,10 @@ fun ShadowDeckRoot(homeTick: Int) {
                             pinnedApps.isEmpty() -> EmptyState("Здесь пока пусто", "Откройте «Приложения» и удерживайте OK на нужной карточке.")
                             else -> LazyRow(
                                 state = favoritesListState,
-                                modifier = Modifier.fillMaxWidth().height(188.dp),
-                                contentPadding = PaddingValues(start = 8.dp, end = 20.dp, top = 10.dp, bottom = 16.dp),
+                                modifier = Modifier.fillMaxWidth().height(126.dp),
+                                contentPadding = PaddingValues(start = 8.dp, end = 20.dp, top = 2.dp, bottom = 2.dp),
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.Bottom
                             ) {
                                 items(pinnedApps, key = { it.packageName }) { app ->
                                     DockAppCard(app = app, skin = skin, tileSize = selectedTileSize, showLabel = showAppLabels, focusEffects = focusEffects,
