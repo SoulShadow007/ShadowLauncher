@@ -59,6 +59,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -100,7 +101,16 @@ fun ShadowDeckRoot(homeTick: Int) {
                 .getOrDefault(Shell.GRAPHITE)
         )
     }
-    val skin = remember(selectedShell) { skinFor(selectedShell) }
+    var selectedFont by remember { mutableStateOf(prefs.getString("shadowdeck_font", "AUTO") ?: "AUTO") }
+    val chosenFont = when (selectedFont) {
+        "SERIF" -> FontFamily.Serif
+        "MONO" -> FontFamily.Monospace
+        else -> FontFamily.SansSerif
+    }
+    val skin = remember(selectedShell, selectedFont) {
+        val base = skinFor(selectedShell)
+        if (selectedFont == "AUTO") base else base.copy(heading = chosenFont, body = chosenFont)
+    }
     var selectedTileSize by remember {
         mutableStateOf(
             runCatching { TileSize.valueOf(prefs.getString("s_tile_size", TileSize.M.name) ?: TileSize.M.name) }
@@ -148,6 +158,7 @@ fun ShadowDeckRoot(homeTick: Int) {
     LaunchedEffect(selectedShell) {
         prefs.edit().putString("s_shell", selectedShell.name).apply()
     }
+    LaunchedEffect(selectedFont) { prefs.edit().putString("shadowdeck_font", selectedFont).apply() }
     LaunchedEffect(selectedTileSize) {
         prefs.edit().putString("s_tile_size", selectedTileSize.name).apply()
     }
@@ -327,6 +338,7 @@ fun ShadowDeckRoot(homeTick: Int) {
             ShadowDeckSettingsDialog(
                 skin = skin,
                 selectedShell = selectedShell,
+                selectedFont = selectedFont,
                 selectedTileSize = selectedTileSize,
                 showWeather = showWeather,
                 showSystemStats = showSystemStats,
@@ -339,6 +351,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                     else -> "Используется фон темы"
                 },
                 onSelectShell = { selectedShell = it },
+                onSelectFont = { selectedFont = it },
                 onSelectTileSize = { selectedTileSize = it },
                 onToggleWeather = { showWeather = it },
                 onToggleSystemStats = { showSystemStats = it },

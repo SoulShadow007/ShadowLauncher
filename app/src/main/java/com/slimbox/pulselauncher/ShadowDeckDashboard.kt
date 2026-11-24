@@ -257,6 +257,7 @@ private enum class DeckSettingsSection(val title: String, val subtitle: String, 
 fun ShadowDeckSettingsDialog(
     skin: Skin,
     selectedShell: Shell,
+    selectedFont: String,
     selectedTileSize: TileSize,
     wallpaperLabel: String,
     showWeather: Boolean,
@@ -266,6 +267,7 @@ fun ShadowDeckSettingsDialog(
     weatherPosition: String,
     onWeatherPosition: (String) -> Unit,
     onSelectShell: (Shell) -> Unit,
+    onSelectFont: (String) -> Unit,
     onSelectTileSize: (TileSize) -> Unit,
     onToggleWeather: (Boolean) -> Unit,
     onToggleSystemStats: (Boolean) -> Unit,
@@ -329,6 +331,13 @@ fun ShadowDeckSettingsDialog(
                                 }
                                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                             }
+                        }
+                        SettingsGroupTitle("ШРИФТЫ")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
+                            SettingsAction("АВТО", skin.accent, { onSelectFont("AUTO") }, Modifier.weight(1f), selected = selectedFont == "AUTO")
+                            SettingsAction("SANS", skin.accent, { onSelectFont("SANS") }, Modifier.weight(1f), selected = selectedFont == "SANS")
+                            SettingsAction("SERIF", skin.accent, { onSelectFont("SERIF") }, Modifier.weight(1f), selected = selectedFont == "SERIF")
+                            SettingsAction("MONO", skin.accent, { onSelectFont("MONO") }, Modifier.weight(1f), selected = selectedFont == "MONO")
                         }
                         SettingsGroupTitle("ФОНОВОЕ ИЗОБРАЖЕНИЕ И ВИДЕО")
                         Text(wallpaperLabel, color = Color(0xFFB8C0CB), fontSize = 12.sp, modifier = Modifier.padding(top = 7.dp, bottom = 12.dp))
