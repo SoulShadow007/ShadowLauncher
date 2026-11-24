@@ -26,6 +26,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -142,6 +148,9 @@ fun ShadowDeckRoot(homeTick: Int) {
     var pinnedPackages by remember { mutableStateOf(loadPinned(prefs)) }
     var loading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf(false) }
+    var contextMenuApp by remember { mutableStateOf<InstalledApp?>(null) }
+    var contextMenuFromHome by remember { mutableStateOf(false) }
+    var contextMenuIndex by remember { mutableStateOf(-1) }
 
     LaunchedEffect(Unit) { initialFocus.requestFocus() }
     LaunchedEffect(homeTick) {
@@ -168,6 +177,8 @@ fun ShadowDeckRoot(homeTick: Int) {
     val visibleApps = remember(orderedApps, pinnedPackages, showPinnedOnly) {
         if (showPinnedOnly) orderedApps.filter { it.packageName in pinnedPackages } else orderedApps
     }
+    val favoritesListState = rememberLazyListState()
+    LaunchedEffect(destination, pinnedApps.size) { if (destination == ShadowDeckDestination.HOME) favoritesListState.scrollToItem(0) }
 
     LaunchedEffect(selectedShell) {
         prefs.edit().putString("s_shell", selectedShell.name).apply()
@@ -296,26 +307,21 @@ fun ShadowDeckRoot(homeTick: Int) {
                 ShadowDeckDestination.HOME -> {
                     Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
                         Spacer(Modifier.fillMaxWidth().weight(1f))
-                        Text(
-                            if (skin.shell == Shell.REELO_CINEMA) "ПРОДОЛЖИТЬ" else "ИЗБРАННОЕ",
-                            color = skin.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                            letterSpacing = if (skin.shell == Shell.DECO) 3.sp else 2.sp,
-                            modifier = Modifier.padding(start = 8.dp, bottom = 8.dp)
-                        )
                         when {
                             loading -> Box(Modifier.fillMaxWidth().height(112.dp), contentAlignment = Alignment.Center) { LoadingState() }
                             loadError -> EmptyState("Не удалось загрузить приложения", "Попробуйте вернуться на главный экран.")
                             pinnedApps.isEmpty() -> EmptyState("Здесь пока пусто", "Откройте «Приложения» и удерживайте OK на нужной карточке.")
                             else -> LazyRow(
+                                state = favoritesListState,
                                 modifier = Modifier.fillMaxWidth().height(188.dp),
-                                contentPadding = PaddingValues(start = 54.dp, end = 64.dp, top = 10.dp, bottom = 16.dp),
+                                contentPadding = PaddingValues(start = 8.dp, end = 20.dp, top = 10.dp, bottom = 16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 items(pinnedApps, key = { it.packageName }) { app ->
-                                    DockAppCard(app = app, skin = skin, tileSize = selectedTileSize, showLabel = showAppLabels, focusEffects = focusEffects) {
-                                        launchPackage(context, app.packageName)
-                                    }
+                                    DockAppCard(app = app, skin = skin, tileSize = selectedTileSize, showLabel = showAppLabels, focusEffects = focusEffects,
+                                        onClick = { launchPackage(context, app.packageName) },
+                                        onLongClick = { contextMenuApp = app; contextMenuFromHome = true; contextMenuIndex = pinnedApps.indexOfFirst { it.packageName == app.packageName } })
                                 }
                             }
                         }
@@ -337,11 +343,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                                 skin = skin,
                                 tileSize = selectedTileSize,
                                 onLaunch = { launchPackage(context, it.packageName) },
-                                onTogglePin = { app ->
-                                    val updated = if (app.packageName in pinnedPackages) pinnedPackages.filterNot { it == app.packageName } else pinnedPackages + app.packageName
-                                    savePinned(prefs, updated)
-                                    pinnedPackages = updated
-                                }
+                                onOpenMenu = { app -> contextMenuApp = app; contextMenuFromHome = false; contextMenuIndex = -1 }
                             )
                         }
                     }
@@ -358,6 +360,17 @@ fun ShadowDeckRoot(homeTick: Int) {
             if (destination == ShadowDeckDestination.HOME && showSystemStats) {
                 ShadowDeckSystemStatusBar(context, skin, Modifier.padding(top = 3.dp), showThermals, showTraffic, showVpnStatus)
             }
+        }
+        if (contextMenuApp != null) {
+            val target = contextMenuApp!!
+            ShadowDeckAppActionDialog(app = target, fromHome = contextMenuFromHome,
+                canMoveUp = contextMenuIndex > 0, canMoveDown = contextMenuIndex >= 0 && contextMenuIndex < pinnedPackages.lastIndex,
+                accent = skin.accent,
+                onToggleFavorite = { val updated = if (target.packageName in pinnedPackages) pinnedPackages.filterNot { it == target.packageName } else pinnedPackages + target.packageName; savePinned(prefs, updated); pinnedPackages = updated; contextMenuApp = null },
+                onMoveUp = { if (contextMenuIndex > 0) { val updated = pinnedPackages.toMutableList().also { java.util.Collections.swap(it, contextMenuIndex, contextMenuIndex - 1) }; savePinned(prefs, updated); pinnedPackages = updated }; contextMenuApp = null },
+                onMoveDown = { if (contextMenuIndex in 0 until pinnedPackages.lastIndex) { val updated = pinnedPackages.toMutableList().also { java.util.Collections.swap(it, contextMenuIndex, contextMenuIndex + 1) }; savePinned(prefs, updated); pinnedPackages = updated }; contextMenuApp = null },
+                onDetails = { contextMenuApp = null; openAppDetails(context, target.packageName) },
+                onUninstall = { contextMenuApp = null; uninstallApp(context, target.packageName) }, onDismiss = { contextMenuApp = null })
         }
         if (showSettings) {
             ShadowDeckSettingsDialog(
@@ -501,8 +514,10 @@ private fun TopNavItem(
 }
 
 @Composable
-private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showLabel: Boolean, focusEffects: Boolean, onClick: () -> Unit) {
+private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showLabel: Boolean, focusEffects: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
+    var centerDownAt by remember { mutableStateOf(0L) }
+    var longPressHandled by remember { mutableStateOf(false) }
     val dimensions = when (tileSize) {
         TileSize.S -> 154.dp to 80.dp
         TileSize.M -> 174.dp to 88.dp
@@ -520,8 +535,14 @@ private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showL
             }
             .background(Brush.linearGradient(listOf(skin.surface.copy(alpha = if (focused) .035f else .16f), skin.surface.copy(alpha = .025f))))
             .then(if (focused) Modifier.border(2.dp, skin.accent, shape) else Modifier.border(1.dp, skin.line, shape))
-            .clickable(onClick = onClick)
             .focusable()
+            .onKeyEvent { event ->
+                if (event.key != Key.DirectionCenter && event.key != Key.Enter && event.key != Key.NumPadEnter) false else when (event.type) {
+                    KeyEventType.KeyDown -> { if (centerDownAt == 0L) { centerDownAt = SystemClock.elapsedRealtime(); longPressHandled = false }; if (!longPressHandled && SystemClock.elapsedRealtime() - centerDownAt >= 550L) { longPressHandled = true; onLongClick() }; true }
+                    KeyEventType.KeyUp -> { val held = if (centerDownAt == 0L) 0L else SystemClock.elapsedRealtime() - centerDownAt; if (!longPressHandled && held >= 550L) onLongClick() else if (!longPressHandled) onClick(); centerDownAt = 0L; longPressHandled = false; true }
+                    else -> false
+                }
+            }
     ) {
         // Only genuine banner artwork is used as a tile background. App icons are
         // deliberately not overlaid or stretched into a false banner.
@@ -634,19 +655,19 @@ private fun FeaturedAppCard(app: InstalledApp, onClick: () -> Unit) {
 
 @Composable
 private fun AppGrid(apps: List<InstalledApp>, pinnedPackages: Set<String>, showLabels: Boolean, focusEffects: Boolean, skin: Skin, tileSize: TileSize,
-    onLaunch: (InstalledApp) -> Unit, onTogglePin: (InstalledApp) -> Unit, compact: Boolean = false) {
+    onLaunch: (InstalledApp) -> Unit, onOpenMenu: (InstalledApp) -> Unit, compact: Boolean = false) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("ПРИЛОЖЕНИЯ · ${apps.size}", color = skin.faint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             Spacer(Modifier.weight(1f))
-            Text("Удерживайте OK — избранное", color = skin.dim, fontSize = 10.sp)
+            Text("OK — открыть · удержать — действия", color = skin.dim, fontSize = 10.sp)
         }
-        LazyRow(Modifier.fillMaxWidth().weight(1f),
-            contentPadding = PaddingValues(start = 42.dp, end = 64.dp, top = 14.dp, bottom = 26.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            items(apps, key = { it.packageName }) { app ->
+        LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 154.dp), modifier = Modifier.fillMaxWidth().weight(1f),
+            contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 10.dp, bottom = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            gridItems(apps, key = { it.packageName }) { app ->
                 DeckAppCard(app, app.packageName in pinnedPackages, showLabels, focusEffects, skin, tileSize, compact,
-                    onClick = { onLaunch(app) }, onLongClick = { onTogglePin(app) })
+                    onClick = { onLaunch(app) }, onLongClick = { onOpenMenu(app) })
             }
         }
     }
@@ -724,6 +745,44 @@ private fun DeckAppCard(
         if (focused) {
             Text("OK · ОТКРЫТЬ", color = skin.accent, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp, modifier = Modifier.align(Alignment.BottomCenter))
         }
+    }
+}
+
+@Composable
+private fun ShadowDeckAppActionDialog(app: InstalledApp, fromHome: Boolean, canMoveUp: Boolean, canMoveDown: Boolean, accent: Color,
+    onToggleFavorite: () -> Unit, onMoveUp: () -> Unit, onMoveDown: () -> Unit, onDetails: () -> Unit, onUninstall: () -> Unit, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.width(420.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF151A22))
+            .border(1.dp, Color.White.copy(alpha = .12f), RoundedCornerShape(20.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(48.dp).clip(RoundedCornerShape(11.dp)))
+                Column(Modifier.weight(1f).padding(start = 13.dp)) {
+                    Text(app.label, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(app.packageName, color = Color(0xFF929AA7), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Spacer(Modifier.height(3.dp))
+            if (fromHome) {
+                AppActionRow("Переместить влево", "←", accent, canMoveUp, onMoveUp)
+                AppActionRow("Переместить вправо", "→", accent, canMoveDown, onMoveDown)
+                AppActionRow("Убрать из избранного", "−", accent, true, onToggleFavorite)
+            } else AppActionRow("Добавить в избранное", "＋", accent, true, onToggleFavorite)
+            AppActionRow("О приложении", "ⓘ", accent, true, onDetails)
+            if (!app.isSystemApp) AppActionRow("Удалить приложение", "×", Color(0xFFFF7777), true, onUninstall)
+            AppActionRow("Отмена", "↩", accent, true, onDismiss)
+        }
+    }
+}
+@Composable
+private fun AppActionRow(label: String, symbol: String, accent: Color, enabled: Boolean, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().height(44.dp).onFocusChanged { focused = it.isFocused }.clip(RoundedCornerShape(11.dp))
+        .background(if (focused) accent.copy(alpha = .13f) else Color.White.copy(alpha = .035f))
+        .border(if (focused) 1.5.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .07f), RoundedCornerShape(11.dp))
+        .clickable(enabled = enabled, onClick = onClick).focusable(enabled = enabled).padding(horizontal = 13.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(symbol, color = if (enabled) accent else Color.Gray, fontSize = 17.sp, modifier = Modifier.width(30.dp))
+        Text(label, color = if (enabled) Color.White else Color.Gray, fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
 }
 
