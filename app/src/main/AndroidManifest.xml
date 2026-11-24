@@ -9,7 +9,6 @@
     <!-- Выбор своих фоновых картинок и папок со слайдшоу -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <!-- Обновление лаунчера кнопкой: установка скачанного APK -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Удаление приложений из меню (удержание ОК) -->
