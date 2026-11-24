@@ -385,8 +385,8 @@ fun ShadowDeckSettingsDialog(
                                 SettingsAction("${minutes} МИН", skin.accent, { onSlideshowInterval(minutes) }, Modifier.weight(1f), selected = slideshowInterval == minutes)
                             }
                         }
-                        SettingsToggleRow("Случайный порядок", "Не повторять текущий файл при выборе следующего", slideshowShuffle, skin.accent) { onSlideshowShuffle(it) }
-                        SettingsToggleRow("Плавная смена фона", "Мягкое затемнение и появление следующего изображения или видео", smoothWallpaperTransitions, skin.accent) { onSmoothWallpaperTransitions(it) }
+                        SettingsToggleRow("Случайный порядок", "Не повторять текущий файл при выборе следующего", slideshowShuffle, skin.accent) { onSlideshowShuffle(!slideshowShuffle) }
+                        SettingsToggleRow("Плавная смена фона", "Мягкое затемнение и появление следующего изображения или видео", smoothWallpaperTransitions, skin.accent) { onSmoothWallpaperTransitions(!smoothWallpaperTransitions) }
                     }
                     DeckSettingsSection.SCREEN -> {
                         SettingsGroupTitle("РАЗМЕР КАРТОЧЕК")
