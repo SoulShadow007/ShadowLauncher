@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -280,8 +281,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                                 Shell.PLAYSTATION -> Column(horizontalAlignment = Alignment.Start) {
                                     Box(Modifier.width(74.dp).height(4.dp).background(skin.accent))
                                     Text("PLAY · DISCOVER · PLAY AGAIN", color = skin.accent, fontSize = 10.sp, letterSpacing = 3.sp, modifier = Modifier.padding(top = 18.dp))
-                                    Text("Твоя игровая
-станция", color = skin.text, fontSize = 42.sp, fontWeight = FontWeight.Light, lineHeight = 46.sp, modifier = Modifier.padding(top = 8.dp))
+                                    Text("Твоя игровая\nстанция", color = skin.text, fontSize = 42.sp, fontWeight = FontWeight.Light, lineHeight = 46.sp, modifier = Modifier.padding(top = 8.dp))
                                     Text("Быстрый доступ к любимым приложениям", color = skin.dim, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
                                 }
                                 Shell.CINEMA, Shell.REELO_CINEMA -> Column(horizontalAlignment = Alignment.Start) {
@@ -291,9 +291,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                                 }
                                 Shell.TVOS -> Column(horizontalAlignment = Alignment.Start) {
                                     Text("СЕЙЧАС НА ЭКРАНЕ", color = skin.accent, fontSize = 10.sp, letterSpacing = 3.sp)
-                                    Text("Смотреть.
-Выбирать.
-Наслаждаться.", color = skin.text, fontSize = 39.sp, fontWeight = FontWeight.Medium, lineHeight = 43.sp, modifier = Modifier.padding(top = 10.dp))
+                                    Text("Смотреть.\nВыбирать.\nНаслаждаться.", color = skin.text, fontSize = 39.sp, fontWeight = FontWeight.Medium, lineHeight = 43.sp, modifier = Modifier.padding(top = 10.dp))
                                 }
                                 else -> Row(verticalAlignment = Alignment.CenterVertically) {
                                     Column {
