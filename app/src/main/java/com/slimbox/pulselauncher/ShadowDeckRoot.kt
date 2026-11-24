@@ -119,22 +119,8 @@ fun ShadowDeckRoot(homeTick: Int) {
     var weather by remember { mutableStateOf(loadWeatherCache(prefs, city)) }
     var wallpaperUri by remember { mutableStateOf(prefs.getString("shadowdeck_wallpaper_uri", "") ?: "") }
     var videoUri by remember { mutableStateOf(prefs.getString("shadowdeck_video_uri", "") ?: "") }
-    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
-            wallpaperUri = uri.toString()
-            videoUri = ""
-            prefs.edit().putString("shadowdeck_wallpaper_uri", wallpaperUri).remove("shadowdeck_video_uri").apply()
-        }
-    }
-    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
-            videoUri = uri.toString()
-            wallpaperUri = ""
-            prefs.edit().putString("shadowdeck_video_uri", videoUri).remove("shadowdeck_wallpaper_uri").apply()
-        }
-    }
+    var showMediaPicker by remember { mutableStateOf(false) }
+    var mediaPickerKind by remember { mutableStateOf(ShadowDeckMediaKind.IMAGE) }
     var apps by remember { mutableStateOf<List<InstalledApp>>(emptyList()) }
     var pinnedPackages by remember { mutableStateOf(loadPinned(prefs)) }
     var loading by remember { mutableStateOf(true) }
@@ -182,8 +168,12 @@ fun ShadowDeckRoot(homeTick: Int) {
             delay(30 * 60 * 1000L)
         }
     }
-    BackHandler(enabled = showCityPicker || showSettings) {
-        if (showCityPicker) showCityPicker = false else showSettings = false
+    BackHandler(enabled = showCityPicker || showSettings || showMediaPicker) {
+        when {
+            showMediaPicker -> showMediaPicker = false
+            showCityPicker -> showCityPicker = false
+            else -> showSettings = false
+        }
     }
 
     CompositionLocalProvider(
@@ -356,8 +346,8 @@ fun ShadowDeckRoot(homeTick: Int) {
                 onWeatherPosition = { weatherPosition = it },
                 onSetDefaultLauncher = { context.startActivity(Intent(android.provider.Settings.ACTION_HOME_SETTINGS)) },
                 onOpenWeatherSettings = { showCityPicker = true; showSettings = false },
-                onPickImage = { imagePicker.launch(arrayOf("image/*")) },
-                onPickVideo = { videoPicker.launch(arrayOf("video/*")) },
+                onPickImage = { mediaPickerKind = ShadowDeckMediaKind.IMAGE; showMediaPicker = true },
+                onPickVideo = { mediaPickerKind = ShadowDeckMediaKind.VIDEO; showMediaPicker = true },
                 onClearWallpaper = {
                     wallpaperUri = ""
                     videoUri = ""
@@ -385,6 +375,25 @@ fun ShadowDeckRoot(homeTick: Int) {
                 accent = skin.accent,
                 onPick = { city = it; showCityPicker = false },
                 onDismiss = { showCityPicker = false }
+            )
+        }
+        if (showMediaPicker) {
+            ShadowDeckMediaPicker(
+                initialKind = mediaPickerKind,
+                accent = skin.accent,
+                onSelect = { uri, kind ->
+                    if (kind == ShadowDeckMediaKind.IMAGE) {
+                        wallpaperUri = uri.toString()
+                        videoUri = ""
+                        prefs.edit().putString("shadowdeck_wallpaper_uri", wallpaperUri).remove("shadowdeck_video_uri").apply()
+                    } else {
+                        videoUri = uri.toString()
+                        wallpaperUri = ""
+                        prefs.edit().putString("shadowdeck_video_uri", videoUri).remove("shadowdeck_wallpaper_uri").apply()
+                    }
+                    showMediaPicker = false
+                },
+                onDismiss = { showMediaPicker = false }
             )
         }
     }
