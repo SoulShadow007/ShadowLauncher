@@ -565,23 +565,64 @@ private fun AppGrid(
     onTogglePin: (InstalledApp) -> Unit,
     compact: Boolean = false
 ) {
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = if (compact) 142.dp else when (tileSize) { TileSize.S -> 132.dp; TileSize.M -> 154.dp; TileSize.L -> 178.dp }),
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 28.dp, end = 10.dp, top = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(13.dp),
-        verticalArrangement = Arrangement.spacedBy(13.dp)
-    ) {
-        items(apps, key = { it.packageName }) { app ->
-            DeckAppCard(
-                app = app,
-                pinned = app.packageName in pinnedPackages,
-                skin = skin,
-                tileSize = tileSize,
-                compact = compact,
-                onClick = { onLaunch(app) },
-                onLongClick = { onTogglePin(app) }
+    // Fixed 5-column pages keep D-pad geometry stable and predictable.
+    val pageSize = 15
+    var page by remember(apps) { mutableStateOf(0) }
+    val pageCount = ((apps.size + pageSize - 1) / pageSize).coerceAtLeast(1)
+    val safePage = page.coerceIn(0, pageCount - 1)
+    val visibleApps = apps.drop(safePage * pageSize).take(pageSize)
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "ПРИЛОЖЕНИЯ  ·  ${apps.size}",
+                color = skin.faint,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp
             )
+            Spacer(Modifier.weight(1f))
+            Text(
+                "‹",
+                color = if (safePage > 0) skin.text else skin.faint.copy(alpha = .25f),
+                fontSize = 25.sp,
+                modifier = Modifier.padding(horizontal = 12.dp)
+                    .clickable(enabled = safePage > 0) { page = (safePage - 1).coerceAtLeast(0) }
+                    .focusable()
+            )
+            Text("${safePage + 1} / $pageCount", color = skin.dim, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                "›",
+                color = if (safePage < pageCount - 1) skin.text else skin.faint.copy(alpha = .25f),
+                fontSize = 25.sp,
+                modifier = Modifier.padding(horizontal = 12.dp)
+                    .clickable(enabled = safePage < pageCount - 1) { page = (safePage + 1).coerceAtMost(pageCount - 1) }
+                    .focusable()
+            )
+        }
+        key(safePage) {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(5),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 18.dp, top = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(13.dp),
+                verticalArrangement = Arrangement.spacedBy(13.dp)
+            ) {
+                items(visibleApps, key = { it.packageName }) { app ->
+                    DeckAppCard(
+                        app = app,
+                        pinned = app.packageName in pinnedPackages,
+                        skin = skin,
+                        tileSize = tileSize,
+                        compact = compact,
+                        onClick = { onLaunch(app) },
+                        onLongClick = { onTogglePin(app) }
+                    )
+                }
+            }
         }
     }
 }
