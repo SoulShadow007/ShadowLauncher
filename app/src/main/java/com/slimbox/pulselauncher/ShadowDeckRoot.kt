@@ -369,8 +369,8 @@ private fun DockAppCard(app: InstalledApp, skin: Skin, onClick: () -> Unit) {
         modifier = Modifier.width(if (skin.shell == Shell.REELO_CINEMA) 148.dp else 132.dp).height(if (skin.shell == Shell.REELO_CINEMA) 184.dp else 164.dp)
             .scale(if (focused) 1.08f else 1f)
             .onFocusChanged { focused = it.isFocused }
-            .clip(RoundedCornerShape(22.dp))
-            .background(if (focused) skin.accent.copy(alpha = if (focused) .28f else .08f))
+            .clip(skin.shape())
+            .background(if (focused) skin.accent.copy(alpha = .28f) else skin.surface.copy(alpha = .72f))
             .then(
                 if (focused) Modifier.border(2.dp, skin.accent, skin.shape())
                 else Modifier.border(1.dp, skin.line, skin.shape())
