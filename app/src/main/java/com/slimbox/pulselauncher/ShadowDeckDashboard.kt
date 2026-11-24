@@ -336,9 +336,6 @@ fun ShadowDeckSettingsDialog(
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Color.White.copy(alpha = .05f)).clickable(onClick = onDismiss).focusable(), contentAlignment = Alignment.Center) {
-                    Text("×", color = Color(0xFFB8C0CB), fontSize = 24.sp)
-                }
             }
             Box(Modifier.padding(horizontal = 10.dp).width(1.dp).height(580.dp).background(Color.White.copy(alpha = .10f)))
             Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(end = 5.dp)) {

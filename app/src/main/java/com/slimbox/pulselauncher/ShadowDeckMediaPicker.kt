@@ -9,6 +9,8 @@ import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.provider.MediaStore
+import android.util.Size
+import android.os.CancellationSignal
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -160,10 +162,6 @@ fun ShadowDeckMediaPicker(
                     ) {
                         items(entries, key = { it.uri.toString() }) { entry ->
                             var focused by remember(entry.uri) { mutableStateOf(false) }
-                            val videoFrame = remember(entry.uri, kind) { mutableStateOf<Bitmap?>(null) }
-                            LaunchedEffect(entry.uri, kind) {
-                                if (kind == ShadowDeckMediaKind.VIDEO) videoFrame.value = withContext(Dispatchers.IO) { extractVideoFrame(context, entry.uri) }
-                            }
                             Column(
                                 Modifier.fillMaxWidth().onFocusChanged {
                                     focused = it.isFocused
@@ -177,8 +175,8 @@ fun ShadowDeckMediaPicker(
                                     .padding(7.dp)
                             ) {
                                 Box(Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF202630))) {
-                                    if (kind == ShadowDeckMediaKind.VIDEO && videoFrame.value != null) {
-                                        Image(bitmap = videoFrame.value!!.asImageBitmap(), contentDescription = entry.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                    if (kind == ShadowDeckMediaKind.VIDEO && previewEntry?.uri == entry.uri && previewFrame != null) {
+                                        Image(bitmap = previewFrame!!.asImageBitmap(), contentDescription = entry.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                     } else {
                                         AsyncImage(model = entry.uri, contentDescription = entry.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                     }
@@ -272,11 +270,18 @@ private fun queryShadowDeckMedia(context: Context, kind: ShadowDeckMediaKind): L
 }
 
 private fun extractVideoFrame(context: Context, uri: Uri): Bitmap? {
+    // Prefer MediaProvider's cached thumbnail; avoid decoding full-resolution frames
+    // for every visible item in the picker grid.
+    if (Build.VERSION.SDK_INT >= 29) {
+        try {
+            return context.contentResolver.loadThumbnail(uri, Size(480, 270), CancellationSignal())
+        } catch (_: Exception) { }
+    }
     val retriever = MediaMetadataRetriever()
     return try {
         retriever.setDataSource(context, uri)
-        retriever.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-            ?: retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+        if (Build.VERSION.SDK_INT >= 27) retriever.getScaledFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 480, 270)
+        else retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
     } catch (_: Exception) { null } finally { runCatching { retriever.release() } }
 }
 private fun formatMediaDuration(durationMs: Long): String {

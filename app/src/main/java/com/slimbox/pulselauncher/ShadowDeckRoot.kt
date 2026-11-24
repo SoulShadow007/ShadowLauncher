@@ -542,7 +542,8 @@ private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showL
             .focusable()
             .onKeyEvent { event ->
                 if (event.key != Key.DirectionCenter && event.key != Key.Enter && event.key != Key.NumPadEnter) false else when (event.type) {
-                    KeyEventType.KeyDown -> { if (centerDownAt == 0L) { centerDownAt = SystemClock.elapsedRealtime(); longPressHandled = false }; if (!longPressHandled && SystemClock.elapsedRealtime() - centerDownAt >= 550L) { longPressHandled = true; onLongClick() }; true }
+                    KeyEventType.KeyDown -> { if (centerDownAt == 0L) { centerDownAt = SystemClock.elapsedRealtime(); longPressHandled = false }; // Defer modal creation until the OK key is released.
+                        true }
                     KeyEventType.KeyUp -> { val held = if (centerDownAt == 0L) 0L else SystemClock.elapsedRealtime() - centerDownAt; if (!longPressHandled && held >= 550L) onLongClick() else if (!longPressHandled) onClick(); centerDownAt = 0L; longPressHandled = false; true }
                     else -> false
                 }
@@ -666,7 +667,7 @@ private fun AppGrid(apps: List<InstalledApp>, pinnedPackages: Set<String>, showL
             Spacer(Modifier.weight(1f))
             Text("OK — открыть · удержать — действия", color = skin.dim, fontSize = 10.sp)
         }
-        LazyVerticalGrid(columns = GridCells.Adaptive(minSize = when (tileSize) { TileSize.S -> 136.dp; TileSize.M -> 164.dp; TileSize.L -> 192.dp }), modifier = Modifier.fillMaxWidth().weight(1f),
+        LazyVerticalGrid(columns = GridCells.Adaptive(minSize = when (tileSize) { TileSize.S -> 122.dp; TileSize.M -> 142.dp; TileSize.L -> 160.dp }), modifier = Modifier.fillMaxWidth().weight(1f),
             contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 10.dp, bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             gridItems(apps, key = { it.packageName }) { app ->
@@ -692,7 +693,7 @@ private fun DeckAppCard(
     var focused by remember { mutableStateOf(false) }
     var centerDownAt by remember { mutableStateOf(0L) }
     var longPressHandled by remember { mutableStateOf(false) }
-    val cardHeight = if (compact) 112.dp else when (tileSize) { TileSize.S -> 112.dp; TileSize.M -> 132.dp; TileSize.L -> 154.dp }
+    val cardHeight = if (compact) 96.dp else 108.dp
 
     Box(
         modifier = Modifier.fillMaxWidth().height(cardHeight)
@@ -715,10 +716,8 @@ private fun DeckAppCard(
                                 longPressHandled = false
                             }
                             val heldFor = SystemClock.elapsedRealtime() - centerDownAt
-                            if (!longPressHandled && heldFor >= 550L) {
-                                longPressHandled = true
-                                onLongClick()
-                            }
+                            // Open the modal only after KeyUp: otherwise the release event
+                            // can be delivered to the newly focused first menu item.
                             true
                         }
                         KeyEventType.KeyUp -> {
@@ -737,7 +736,7 @@ private fun DeckAppCard(
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(if (compact) 40.dp else when (tileSize) { TileSize.S -> 40.dp; TileSize.M -> 46.dp; TileSize.L -> 54.dp }))
+            Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(if (compact) 58.dp else 68.dp))
             Spacer(Modifier.height(9.dp))
             if (showLabel) Text(
                 app.label, color = skin.text, fontSize = if (compact || tileSize == TileSize.S) 12.sp else if (tileSize == TileSize.L) 14.sp else 13.sp,
