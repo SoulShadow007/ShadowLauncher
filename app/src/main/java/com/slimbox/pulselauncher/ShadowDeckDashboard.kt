@@ -1,10 +1,6 @@
 package com.slimbox.pulselauncher
 
 import android.content.Context
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -73,12 +69,7 @@ fun ShadowDeckWeatherHeader(
         WeatherKind.STORM -> Color(0xFFB6A2F5)
         else -> skin.accent
     }
-    Row(
-        Modifier.clip(RoundedCornerShape(16.dp))
-            .background(skin.surface.copy(alpha = .78f))
-            .border(1.2.dp, weatherTint.copy(alpha = .58f), RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+    Row(Modifier.clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (weather != null) {
@@ -100,11 +91,7 @@ fun ShadowDeckWeatherHeader(
 }
 
 @Composable
-fun ShadowDeckSystemStatusBar(
-    context: Context,
-    skin: Skin,
-    modifier: Modifier = Modifier
-) {
+fun ShadowDeckSystemStatusBar(context: Context, skin: Skin, modifier: Modifier = Modifier) {
     var ram by remember { mutableStateOf("…") }
     var temp by remember { mutableStateOf("—") }
     var network by remember { mutableStateOf(NetInfo("Проверка…", false)) }
@@ -113,9 +100,7 @@ fun ShadowDeckSystemStatusBar(
     val sampler = remember { NetSampler() }
     LaunchedEffect(Unit) {
         while (true) {
-            val stats = withContext(Dispatchers.IO) {
-                Triple(readRamUsage(context), readCpuTempC(), readNetInfo(context))
-            }
+            val stats = withContext(Dispatchers.IO) { Triple(readRamUsage(context), readCpuTempC(), readNetInfo(context)) }
             val traffic = withContext(Dispatchers.IO) { sampler.sample() }
             ram = stats.first
             temp = stats.second?.let { "$it°" } ?: "Н/Д"
@@ -124,51 +109,32 @@ fun ShadowDeckSystemStatusBar(
             delay(2_000L)
         }
     }
-    val pulse = rememberInfiniteTransition(label = "system-status-pulse").animateFloat(
-        initialValue = .48f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1700), repeatMode = androidx.compose.animation.core.RepeatMode.Reverse),
-        label = "system-status-glow"
-    ).value
-    Row(
-        modifier.padding(start = 4.dp, end = 4.dp).height(25.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        DeckStatusItem("◉", temp, skin, pulse)
-        DeckStatusItem("▤", ram, skin, pulse)
+    Row(modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 3.dp).height(24.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+        StatusValue("CPU", temp, skin)
+        StatusValue("RAM", ram, skin)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            NetworkTypeIcon(network.kind, skin.accent.copy(alpha = pulse), Modifier.size(15.dp))
-            Spacer(Modifier.width(5.dp))
-            Text(network.kind, color = skin.text, fontSize = 10.sp, maxLines = 1)
+            NetworkTypeIcon(network.kind, skin.accent, Modifier.size(14.dp))
+            Spacer(Modifier.width(6.dp)); Text(network.kind, color = skin.text, fontSize = 10.sp, maxLines = 1)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("↓", color = Color(0xFF75C9A7), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.width(3.dp))
-            Text(fmtMbps(downMbps), color = skin.text, fontSize = 10.sp, maxLines = 1)
-            Spacer(Modifier.width(7.dp))
-            Text("↑", color = Color(0xFF78BCEB), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.width(3.dp))
-            Text(fmtMbps(upMbps), color = skin.text, fontSize = 10.sp, maxLines = 1)
+            Text("↓", color = Color(0xFF75C9A7), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.width(4.dp)); Text(fmtMbps(downMbps), color = skin.text, fontSize = 10.sp, maxLines = 1)
+            Spacer(Modifier.width(8.dp))
+            Text("↑", color = Color(0xFF78BCEB), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.width(4.dp)); Text(fmtMbps(upMbps), color = skin.text, fontSize = 10.sp, maxLines = 1)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(6.dp).clip(CircleShape).background((if (network.vpn) Color(0xFF56D6A5) else skin.faint).copy(alpha = pulse)))
-            Spacer(Modifier.width(4.dp))
-            Text(if (network.vpn) "VPN" else "—", color = skin.dim, fontSize = 9.sp)
+            Box(Modifier.size(6.dp).clip(CircleShape).background(if (network.vpn) Color(0xFF56D6A5) else skin.faint))
+            Spacer(Modifier.width(5.dp)); Text(if (network.vpn) "VPN" else "Без VPN", color = skin.dim, fontSize = 9.sp)
         }
     }
 }
-
 @Composable
-private fun DeckStatusItem(label: String, value: String, skin: Skin, pulse: Float) {
-    Row(
-        modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(skin.surface.copy(alpha = .28f)).padding(horizontal = 9.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(Modifier.size(5.dp).clip(CircleShape).background(skin.accent.copy(alpha = pulse)))
-        Spacer(Modifier.width(6.dp))
-        Text(label, color = skin.faint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
-        Spacer(Modifier.width(6.dp))
-        Text(value, color = skin.text.copy(alpha = .92f), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun StatusValue(label: String, value: String, skin: Skin) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = skin.faint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
+        Spacer(Modifier.width(6.dp)); Text(value, color = skin.text, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -246,11 +212,11 @@ private fun WeatherDashboardCard(
 }
 
 private enum class DeckSettingsSection(val title: String, val subtitle: String, val symbol: String) {
-    APPEARANCE("Оформление", "Темы, фон и карточки", "◈"),
-    SCREEN("Экран", "Затемнение и размер плиток", "▣"),
-    WEATHER("Погода и часы", "Погода, город и прогноз", "☼"),
-    APPS("Приложения", "Избранное и подписи", "▦"),
-    SYSTEM("Система", "Строка состояния и запуск", "⚙")
+    APPEARANCE("Оформление", "Темы, шрифты и фон", "UI"),
+    SCREEN("Экран", "Масштаб и отображение", "TV"),
+    WEATHER("Погода и часы", "Погода, город и прогноз", "WX"),
+    APPS("Приложения", "Библиотека и избранное", "APP"),
+    SYSTEM("Система", "Статус и запуск", "SYS")
 }
 
 @Composable
@@ -265,6 +231,8 @@ fun ShadowDeckSettingsDialog(
     showDimOverlay: Boolean,
     showAppLabels: Boolean,
     weatherPosition: String,
+    appSortMode: String,
+    onAppSortMode: (String) -> Unit,
     onWeatherPosition: (String) -> Unit,
     onSelectShell: (Shell) -> Unit,
     onSelectFont: (String) -> Unit,
@@ -286,18 +254,18 @@ fun ShadowDeckSettingsDialog(
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Row(
-            Modifier.width(760.dp).heightIn(max = 650.dp)
+            Modifier.width(720.dp).heightIn(max = 610.dp)
                 .clip(RoundedCornerShape(22.dp))
                 .background(Color(0xFF10141B))
                 .border(1.dp, Color(0x42FFFFFF), RoundedCornerShape(22.dp))
                 .padding(16.dp)
         ) {
-            Column(Modifier.width(58.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.width(52.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                 DeckSettingsSection.entries.forEach { item ->
                     val active = section == item
                     var focused by remember(item) { mutableStateOf(false) }
                     Box(
-                        Modifier.padding(bottom = 8.dp).size(46.dp)
+                        Modifier.padding(bottom = 7.dp).size(40.dp)
                             .onFocusChanged { focused = it.isFocused }
                             .clip(RoundedCornerShape(13.dp))
                             .background(if (active || focused) skin.accent.copy(alpha = if (focused) .28f else .17f) else Color.White.copy(alpha = .035f))
@@ -308,15 +276,15 @@ fun ShadowDeckSettingsDialog(
                             .focusable(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(item.symbol, color = if (active || focused) Color.White else Color(0xFF9CA3AD), fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                        Text(item.symbol, color = if (active || focused) Color.White else Color(0xFF9CA3AD), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .3.sp)
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                Box(Modifier.size(46.dp).clip(RoundedCornerShape(13.dp)).background(Color.White.copy(alpha = .05f)).clickable(onClick = onDismiss).focusable(), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Color.White.copy(alpha = .05f)).clickable(onClick = onDismiss).focusable(), contentAlignment = Alignment.Center) {
                     Text("×", color = Color(0xFFB8C0CB), fontSize = 24.sp)
                 }
             }
-            Box(Modifier.padding(horizontal = 12.dp).width(1.dp).height(590.dp).background(Color.White.copy(alpha = .10f)))
+            Box(Modifier.padding(horizontal = 12.dp).width(1.dp).height(560.dp).background(Color.White.copy(alpha = .10f)))
             Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(end = 5.dp)) {
                 Text(section.title.uppercase(), color = skin.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
                 Text(section.subtitle, color = Color(0xFFF5F3EE), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 5.dp, bottom = 20.dp))
@@ -369,6 +337,13 @@ fun ShadowDeckSettingsDialog(
                     }
                     DeckSettingsSection.APPS -> {
                         SettingsToggleRow("Названия приложений", "Показывать подписи на избранных карточках", showAppLabels, skin.accent) { onToggleAppLabels(!showAppLabels) }
+                        SettingsGroupTitle("ПОРЯДОК В БИБЛИОТЕКЕ")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            SettingsAction("ПО ИМЕНИ ↑", skin.accent, { onAppSortMode("AZ") }, Modifier.weight(1f), selected = appSortMode == "AZ")
+                            SettingsAction("ПО ИМЕНИ ↓", skin.accent, { onAppSortMode("ZA") }, Modifier.weight(1f), selected = appSortMode == "ZA")
+                            SettingsAction("СИСТЕМНЫЙ", skin.accent, { onAppSortMode("DEFAULT") }, Modifier.weight(1f), selected = appSortMode == "DEFAULT")
+                        }
+                        Text("Порядок применяется сразу к карусели приложений.", color = Color(0xFF9CA3AD), fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
                     }
                     DeckSettingsSection.SYSTEM -> {
                         SettingsToggleRow("Системные показатели", "CPU, RAM, сеть и VPN в нижней панели", showSystemStats, skin.accent) { onToggleSystemStats(!showSystemStats) }
@@ -451,7 +426,7 @@ private fun SettingsAction(
     Box(
         modifier.height(42.dp).onFocusChanged { focused = it.isFocused }
             .clip(RoundedCornerShape(11.dp))
-            .background(accent.copy(alpha = if (active) .24f else .10f))
+            .background(accent.copy(alpha = if (active) .10f else .045f))
             .border(if (focused) 2.dp else 1.dp, accent.copy(alpha = if (active) 1f else .42f), RoundedCornerShape(11.dp))
             .clickable(onClick = onClick)
             .focusable()

@@ -5,10 +5,13 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -40,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,7 +58,7 @@ import kotlinx.coroutines.withContext
 
 enum class ShadowDeckMediaKind { IMAGE, VIDEO }
 
-private data class ShadowDeckMediaEntry(val uri: Uri, val name: String)
+private data class ShadowDeckMediaEntry(val uri: Uri, val name: String, val durationMs: Long = 0L)
 
 @Composable
 fun ShadowDeckMediaPicker(
@@ -142,6 +146,10 @@ fun ShadowDeckMediaPicker(
                 ) {
                     items(entries, key = { it.uri.toString() }) { entry ->
                         var focused by remember(entry.uri) { mutableStateOf(false) }
+                        val videoFrame = remember(entry.uri, kind) { mutableStateOf<Bitmap?>(null) }
+                        LaunchedEffect(entry.uri, kind) {
+                            if (kind == ShadowDeckMediaKind.VIDEO) videoFrame.value = withContext(Dispatchers.IO) { extractVideoFrame(context, entry.uri) }
+                        }
                         Column(
                             Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }
                                 .clip(RoundedCornerShape(12.dp))
@@ -150,14 +158,18 @@ fun ShadowDeckMediaPicker(
                                 .focusable()
                                 .padding(7.dp)
                         ) {
-                            AsyncImage(
-                                model = entry.uri,
-                                contentDescription = entry.name,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(8.dp))
-                            )
-                            Text(entry.name, color = Color.White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = 7.dp, start = 2.dp, end = 2.dp))
+                            Box(Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF202630))) {
+                                if (kind == ShadowDeckMediaKind.VIDEO && videoFrame.value != null) {
+                                    Image(bitmap = videoFrame.value!!.asImageBitmap(), contentDescription = entry.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                } else {
+                                    AsyncImage(model = entry.uri, contentDescription = entry.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                }
+                                if (kind == ShadowDeckMediaKind.VIDEO) {
+                                    Text("▶", color = Color.White, fontSize = 17.sp, modifier = Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = .48f), RoundedCornerShape(20.dp)).padding(horizontal = 9.dp, vertical = 4.dp))
+                                    Text(formatMediaDuration(entry.durationMs), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomEnd).padding(5.dp).background(Color.Black.copy(alpha = .72f), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 2.dp))
+                                }
+                            }
+                            Text(entry.name, color = Color.White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 7.dp, start = 2.dp, end = 2.dp))
                         }
                     }
                 }
@@ -185,7 +197,7 @@ private fun queryShadowDeckMedia(context: Context, kind: ShadowDeckMediaKind): L
     } else {
         MediaStore.Video.Media.EXTERNAL_CONTENT_URI
     }
-    val projection = arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME)
+    val projection = if (kind == ShadowDeckMediaKind.VIDEO) arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.Video.VideoColumns.DURATION) else arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME)
     val result = ArrayList<ShadowDeckMediaEntry>()
     try {
         context.contentResolver.query(
@@ -197,10 +209,12 @@ private fun queryShadowDeckMedia(context: Context, kind: ShadowDeckMediaKind): L
         )?.use { cursor ->
             val idColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
             val nameColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
+            val durationColumn = if (kind == ShadowDeckMediaKind.VIDEO) cursor.getColumnIndex(MediaStore.Video.VideoColumns.DURATION) else -1
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idColumn)
                 val name = cursor.getString(nameColumn) ?: if (kind == ShadowDeckMediaKind.IMAGE) "Изображение" else "Видео"
-                result.add(ShadowDeckMediaEntry(ContentUris.withAppendedId(collection, id), name))
+                val duration = if (durationColumn >= 0) cursor.getLong(durationColumn) else 0L
+                result.add(ShadowDeckMediaEntry(ContentUris.withAppendedId(collection, id), name, duration))
             }
         }
     } catch (_: SecurityException) {
@@ -209,4 +223,16 @@ private fun queryShadowDeckMedia(context: Context, kind: ShadowDeckMediaKind): L
         return emptyList()
     }
     return result
+}
+
+private fun extractVideoFrame(context: Context, uri: Uri): Bitmap? {
+    val retriever = MediaMetadataRetriever()
+    return try {
+        retriever.setDataSource(context, uri)
+        retriever.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+    } catch (_: Exception) { null } finally { runCatching { retriever.release() } }
+}
+private fun formatMediaDuration(durationMs: Long): String {
+    val seconds = (durationMs / 1000L).coerceAtLeast(0L)
+    return "%d:%02d".format(seconds / 60L, seconds % 60L)
 }

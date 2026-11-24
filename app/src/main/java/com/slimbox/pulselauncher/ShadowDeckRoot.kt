@@ -26,9 +26,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -122,6 +119,7 @@ fun ShadowDeckRoot(homeTick: Int) {
     var showSystemStats by remember { mutableStateOf(prefs.getBoolean("shadowdeck_show_system_stats", true)) }
     var showDimOverlay by remember { mutableStateOf(prefs.getBoolean("shadowdeck_dim_overlay", true)) }
     var showAppLabels by remember { mutableStateOf(prefs.getBoolean("shadowdeck_show_app_labels", true)) }
+    var appSortMode by remember { mutableStateOf(prefs.getString("shadowdeck_app_sort", "DEFAULT") ?: "DEFAULT") }
     var weatherPosition by remember { mutableStateOf(prefs.getString("shadowdeck_weather_position", "RIGHT") ?: "RIGHT") }
     var showWeatherDialog by remember { mutableStateOf(false) }
     var weatherRefreshTick by remember { mutableStateOf(0) }
@@ -150,8 +148,13 @@ fun ShadowDeckRoot(homeTick: Int) {
         }
     }
 
-    val pinnedApps = remember(apps, pinnedPackages) {
-        pinnedPackages.mapNotNull { pkg -> apps.firstOrNull { it.packageName == pkg } }
+    val orderedApps = remember(apps, appSortMode) { when (appSortMode) {
+        "AZ" -> apps.sortedBy { it.label.lowercase(java.util.Locale.ROOT) }
+        "ZA" -> apps.sortedByDescending { it.label.lowercase(java.util.Locale.ROOT) }
+        else -> apps
+    } }
+    val pinnedApps = remember(orderedApps, pinnedPackages) {
+        pinnedPackages.mapNotNull { pkg -> orderedApps.firstOrNull { it.packageName == pkg } }
     }
 
     LaunchedEffect(selectedShell) {
@@ -165,6 +168,7 @@ fun ShadowDeckRoot(homeTick: Int) {
     LaunchedEffect(showSystemStats) { prefs.edit().putBoolean("shadowdeck_show_system_stats", showSystemStats).apply() }
     LaunchedEffect(showDimOverlay) { prefs.edit().putBoolean("shadowdeck_dim_overlay", showDimOverlay).apply() }
     LaunchedEffect(showAppLabels) { prefs.edit().putBoolean("shadowdeck_show_app_labels", showAppLabels).apply() }
+    LaunchedEffect(appSortMode) { prefs.edit().putString("shadowdeck_app_sort", appSortMode).apply() }
     LaunchedEffect(weatherPosition) { prefs.edit().putString("shadowdeck_weather_position", weatherPosition).apply() }
     LaunchedEffect(city, weatherRefreshTick) {
         saveCity(prefs, city)
@@ -281,12 +285,11 @@ fun ShadowDeckRoot(homeTick: Int) {
                             loading -> Box(Modifier.fillMaxWidth().height(112.dp), contentAlignment = Alignment.Center) { LoadingState() }
                             loadError -> EmptyState("Не удалось загрузить приложения", "Попробуйте вернуться на главный экран.")
                             pinnedApps.isEmpty() -> EmptyState("Здесь пока пусто", "Откройте «Приложения» и удерживайте OK на нужной карточке.")
-                            else -> LazyVerticalGrid(
-                                columns = GridCells.Adaptive(minSize = when (selectedTileSize) { TileSize.S -> 148.dp; TileSize.M -> 172.dp; TileSize.L -> 196.dp }),
-                                modifier = Modifier.fillMaxWidth().height(196.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            else -> LazyRow(
+                                modifier = Modifier.fillMaxWidth().height(174.dp),
+                                contentPadding = PaddingValues(start = 14.dp, end = 30.dp, top = 5.dp, bottom = 10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 items(pinnedApps, key = { it.packageName }) { app ->
                                     DockAppCard(app = app, skin = skin, tileSize = selectedTileSize, showLabel = showAppLabels) {
@@ -297,6 +300,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                         }
                     }
                 }
+                }
                 ShadowDeckDestination.APPS -> {
                     Column(modifier = Modifier.fillMaxSize()) {
                         Text("Библиотека", color = skin.text, fontSize = 32.sp, fontFamily = skin.heading, fontWeight = skin.headingWeight)
@@ -306,7 +310,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                             loadError -> EmptyState("Не удалось получить список приложений", "Проверьте доступ к каталогу приложений.")
                             apps.isEmpty() -> EmptyState("Приложения не найдены", "На устройстве пока нет доступных приложений для запуска.")
                             else -> AppGrid(
-                                apps = apps,
+                                apps = orderedApps,
                                 pinnedPackages = pinnedPackages.toSet(),
                                 skin = skin,
                                 tileSize = selectedTileSize,
@@ -344,6 +348,8 @@ fun ShadowDeckRoot(homeTick: Int) {
                 showDimOverlay = showDimOverlay,
                 showAppLabels = showAppLabels,
                 weatherPosition = weatherPosition,
+                appSortMode = appSortMode,
+                onAppSortMode = { appSortMode = it },
                 wallpaperLabel = when {
                     videoUri.isNotBlank() -> "Видеофон выбран"
                     wallpaperUri.isNotBlank() -> "Обои выбраны"
@@ -426,7 +432,7 @@ private fun TopNavItem(
         modifier = modifier.clip(RoundedCornerShape(22.dp))
             .background(
                 when {
-                    focused -> skin.surface.copy(alpha = .96f)
+                    focused -> skin.surface.copy(alpha = .18f)
                     selected -> skin.accent.copy(alpha = .24f)
                     else -> skin.surface.copy(alpha = .22f)
                 }
@@ -463,7 +469,7 @@ private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showL
         modifier = Modifier.width(dimensions.first).height(dimensions.second)
             .onFocusChanged { focused = it.isFocused }
             .clip(shape)
-            .background(Brush.linearGradient(listOf(skin.surface, skin.surface.copy(alpha = .72f))))
+            .background(Brush.linearGradient(listOf(skin.surface.copy(alpha = if (focused) .18f else .48f), skin.surface.copy(alpha = .12f))))
             .then(if (focused) Modifier.border(2.dp, skin.accent, shape) else Modifier.border(1.dp, skin.line, shape))
             .clickable(onClick = onClick)
             .focusable()
@@ -527,7 +533,7 @@ private fun DeckNavItem(
             .clip(RoundedCornerShape(14.dp))
             .background(
                 when {
-                    focused -> Color(0xFF30343A)
+                    focused -> Color(0xFF20252C)
                     selected -> Color(0xFF20252C)
                     else -> Color.Transparent
                 }
@@ -578,72 +584,22 @@ private fun FeaturedAppCard(app: InstalledApp, onClick: () -> Unit) {
 }
 
 @Composable
-private fun AppGrid(
-    apps: List<InstalledApp>,
-    pinnedPackages: Set<String>,
-    skin: Skin,
-    tileSize: TileSize,
-    onLaunch: (InstalledApp) -> Unit,
-    onTogglePin: (InstalledApp) -> Unit,
-    compact: Boolean = false
-) {
-    // Fixed 5-column pages keep D-pad geometry stable and predictable.
-    val pageSize = 15
-    var page by remember(apps) { mutableStateOf(0) }
-    val pageCount = ((apps.size + pageSize - 1) / pageSize).coerceAtLeast(1)
-    val safePage = page.coerceIn(0, pageCount - 1)
-    val visibleApps = apps.drop(safePage * pageSize).take(pageSize)
-
+private fun AppGrid(apps: List<InstalledApp>, pinnedPackages: Set<String>, skin: Skin, tileSize: TileSize,
+    onLaunch: (InstalledApp) -> Unit, onTogglePin: (InstalledApp) -> Unit, compact: Boolean = false) {
     Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                "ПРИЛОЖЕНИЯ  ·  ${apps.size}",
-                color = skin.faint,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp
-            )
+        Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("ПРИЛОЖЕНИЯ · ${apps.size}", color = skin.faint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             Spacer(Modifier.weight(1f))
-            Text(
-                "‹",
-                color = if (safePage > 0) skin.text else skin.faint.copy(alpha = .25f),
-                fontSize = 25.sp,
-                modifier = Modifier.padding(horizontal = 12.dp)
-                    .clickable(enabled = safePage > 0) { page = (safePage - 1).coerceAtLeast(0) }
-                    .focusable()
-            )
-            Text("${safePage + 1} / $pageCount", color = skin.dim, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-            Text(
-                "›",
-                color = if (safePage < pageCount - 1) skin.text else skin.faint.copy(alpha = .25f),
-                fontSize = 25.sp,
-                modifier = Modifier.padding(horizontal = 12.dp)
-                    .clickable(enabled = safePage < pageCount - 1) { page = (safePage + 1).coerceAtMost(pageCount - 1) }
-                    .focusable()
-            )
+            Text("Удерживайте OK — избранное", color = skin.dim, fontSize = 10.sp)
         }
-        LazyVerticalGrid(
-                columns = GridCells.Fixed(5),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 18.dp, top = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(13.dp),
-                verticalArrangement = Arrangement.spacedBy(13.dp)
-            ) {
-                items(visibleApps, key = { it.packageName }) { app ->
-                    DeckAppCard(
-                        app = app,
-                        pinned = app.packageName in pinnedPackages,
-                        skin = skin,
-                        tileSize = tileSize,
-                        compact = compact,
-                        onClick = { onLaunch(app) },
-                        onLongClick = { onTogglePin(app) }
-                    )
-                }
+        LazyRow(Modifier.fillMaxWidth().weight(1f),
+            contentPadding = PaddingValues(start = 10.dp, end = 36.dp, top = 8.dp, bottom = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            items(apps, key = { it.packageName }) { app ->
+                DeckAppCard(app, app.packageName in pinnedPackages, skin, tileSize, compact,
+                    onClick = { onLaunch(app) }, onLongClick = { onTogglePin(app) })
             }
+        }
     }
 }
 
