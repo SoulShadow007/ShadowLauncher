@@ -44,7 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -632,7 +631,6 @@ private fun DeckAppCard(
 
     Box(
         modifier = Modifier.fillMaxWidth().height(cardHeight)
-            .scale(if (focused) 1.035f else 1f)
             .onFocusChanged { focused = it.isFocused }
             .clip(RoundedCornerShape(17.dp))
             .background(
