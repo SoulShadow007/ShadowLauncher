@@ -101,6 +101,12 @@ fun ShadowDeckRoot(homeTick: Int) {
         )
     }
     val skin = remember(selectedShell) { skinFor(selectedShell) }
+    var selectedTileSize by remember {
+        mutableStateOf(
+            runCatching { TileSize.valueOf(prefs.getString("s_tile_size", TileSize.M.name) ?: TileSize.M.name) }
+                .getOrDefault(TileSize.M)
+        )
+    }
     var showSettings by remember { mutableStateOf(false) }
     var showCityPicker by remember { mutableStateOf(false) }
     var city by remember { mutableStateOf(loadCity(prefs)) }
@@ -149,6 +155,9 @@ fun ShadowDeckRoot(homeTick: Int) {
 
     LaunchedEffect(selectedShell) {
         prefs.edit().putString("s_shell", selectedShell.name).apply()
+    }
+    LaunchedEffect(selectedTileSize) {
+        prefs.edit().putString("s_tile_size", selectedTileSize.name).apply()
     }
     LaunchedEffect(city) {
         saveCity(prefs, city)
@@ -259,6 +268,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                                     DockAppCard(
                                         app = app,
                                         skin = skin,
+                                        tileSize = selectedTileSize,
                                         onClick = { launchPackage(context, app.packageName) }
                                     )
                                 }
@@ -280,6 +290,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                                 apps = apps,
                                 pinnedPackages = pinnedPackages.toSet(),
                                 skin = skin,
+                                tileSize = selectedTileSize,
                                 onLaunch = { launchPackage(context, it.packageName) },
                                 onTogglePin = { app ->
                                     val updated = if (app.packageName in pinnedPackages) pinnedPackages.filterNot { it == app.packageName } else pinnedPackages + app.packageName
@@ -303,12 +314,14 @@ fun ShadowDeckRoot(homeTick: Int) {
             ShadowDeckSettingsDialog(
                 skin = skin,
                 selectedShell = selectedShell,
+                selectedTileSize = selectedTileSize,
                 wallpaperLabel = when {
                     videoUri.isNotBlank() -> "Видеофон выбран"
                     wallpaperUri.isNotBlank() -> "Обои выбраны"
                     else -> "Используется фон темы"
                 },
                 onSelectShell = { selectedShell = it },
+                onSelectTileSize = { selectedTileSize = it },
                 onPickImage = { imagePicker.launch(arrayOf("image/*")) },
                 onPickVideo = { videoPicker.launch(arrayOf("video/*")) },
                 onClearWallpaper = {
@@ -363,10 +376,10 @@ private fun TopNavItem(
 }
 
 @Composable
-private fun DockAppCard(app: InstalledApp, skin: Skin, onClick: () -> Unit) {
+private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Column(
-        modifier = Modifier.width(if (skin.shell == Shell.REELO_CINEMA) 148.dp else 132.dp).height(if (skin.shell == Shell.REELO_CINEMA) 184.dp else 164.dp)
+        modifier = Modifier.width((when (tileSize) { TileSize.S -> 118.dp; TileSize.M -> 132.dp; TileSize.L -> 148.dp }) + if (skin.shell == Shell.REELO_CINEMA) 12.dp else 0.dp).height((when (tileSize) { TileSize.S -> 148.dp; TileSize.M -> 164.dp; TileSize.L -> 182.dp }) + if (skin.shell == Shell.REELO_CINEMA) 14.dp else 0.dp)
             .scale(if (focused) 1.08f else 1f)
             .onFocusChanged { focused = it.isFocused }
             .clip(skin.shape())
@@ -384,12 +397,12 @@ private fun DockAppCard(app: InstalledApp, skin: Skin, onClick: () -> Unit) {
         Image(
             bitmap = app.icon,
             contentDescription = app.label,
-            modifier = Modifier.size(if (skin.shell == Shell.REELO_CINEMA) 82.dp else 68.dp).clip(skin.shape(14))
+            modifier = Modifier.size((when (tileSize) { TileSize.S -> 56.dp; TileSize.M -> 68.dp; TileSize.L -> 78.dp }) + if (skin.shell == Shell.REELO_CINEMA) 8.dp else 0.dp).clip(skin.shape(14))
         )
         Text(
             app.label,
             color = skin.text,
-            fontSize = if (skin.shell == Shell.REELO_CINEMA) 13.sp else 12.sp,
+            fontSize = if (tileSize == TileSize.L || skin.shell == Shell.REELO_CINEMA) 13.sp else 12.sp,
             fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -480,12 +493,13 @@ private fun AppGrid(
     apps: List<InstalledApp>,
     pinnedPackages: Set<String>,
     skin: Skin,
+    tileSize: TileSize,
     onLaunch: (InstalledApp) -> Unit,
     onTogglePin: (InstalledApp) -> Unit,
     compact: Boolean = false
 ) {
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = if (compact) 142.dp else 154.dp),
+        columns = GridCells.Adaptive(minSize = if (compact) 142.dp else when (tileSize) { TileSize.S -> 132.dp; TileSize.M -> 154.dp; TileSize.L -> 178.dp }),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 28.dp, end = 10.dp, top = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(13.dp),
@@ -496,6 +510,7 @@ private fun AppGrid(
                 app = app,
                 pinned = app.packageName in pinnedPackages,
                 skin = skin,
+                tileSize = tileSize,
                 compact = compact,
                 onClick = { onLaunch(app) },
                 onLongClick = { onTogglePin(app) }
@@ -509,6 +524,7 @@ private fun DeckAppCard(
     app: InstalledApp,
     pinned: Boolean,
     skin: Skin,
+    tileSize: TileSize,
     compact: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit
@@ -516,7 +532,7 @@ private fun DeckAppCard(
     var focused by remember { mutableStateOf(false) }
     var centerDownAt by remember { mutableStateOf(0L) }
     var longPressHandled by remember { mutableStateOf(false) }
-    val cardHeight = if (compact) 112.dp else 132.dp
+    val cardHeight = if (compact) 112.dp else when (tileSize) { TileSize.S -> 112.dp; TileSize.M -> 132.dp; TileSize.L -> 154.dp }
 
     Box(
         modifier = Modifier.fillMaxWidth().height(cardHeight)
@@ -562,10 +578,10 @@ private fun DeckAppCard(
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(if (compact) 40.dp else 46.dp))
+            Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(if (compact) 40.dp else when (tileSize) { TileSize.S -> 40.dp; TileSize.M -> 46.dp; TileSize.L -> 54.dp }))
             Spacer(Modifier.height(9.dp))
             Text(
-                app.label, color = skin.text, fontSize = if (compact) 12.sp else 13.sp,
+                app.label, color = skin.text, fontSize = if (compact || tileSize == TileSize.S) 12.sp else if (tileSize == TileSize.L) 14.sp else 13.sp,
                 fontWeight = if (focused) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
