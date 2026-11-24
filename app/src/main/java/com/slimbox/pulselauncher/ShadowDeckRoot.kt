@@ -129,6 +129,7 @@ fun ShadowDeckRoot(homeTick: Int) {
     var appSortMode by remember { mutableStateOf(prefs.getString("shadowdeck_app_sort", "DEFAULT") ?: "DEFAULT") }
     var weatherPosition by remember { mutableStateOf(prefs.getString("shadowdeck_weather_position", "RIGHT") ?: "RIGHT") }
     var showPinnedOnly by remember { mutableStateOf(prefs.getBoolean("shadowdeck_pinned_only", false)) }
+    var showSystemApps by remember { mutableStateOf(prefs.getBoolean("shadowdeck_show_system_apps", true)) }
     var fahrenheit by remember { mutableStateOf(prefs.getBoolean("shadowdeck_fahrenheit", false)) }
     var animateWeather by remember { mutableStateOf(prefs.getBoolean("shadowdeck_weather_animation", true)) }
     var clock24Hour by remember { mutableStateOf(prefs.getBoolean("shadowdeck_clock_24h", true)) }
@@ -174,8 +175,9 @@ fun ShadowDeckRoot(homeTick: Int) {
     val pinnedApps = remember(orderedApps, pinnedPackages) {
         pinnedPackages.mapNotNull { pkg -> orderedApps.firstOrNull { it.packageName == pkg } }
     }
-    val visibleApps = remember(orderedApps, pinnedPackages, showPinnedOnly) {
-        if (showPinnedOnly) orderedApps.filter { it.packageName in pinnedPackages } else orderedApps
+    val visibleApps = remember(orderedApps, pinnedPackages, showPinnedOnly, showSystemApps) {
+        val filtered = if (showSystemApps) orderedApps else orderedApps.filterNot { it.isSystemApp }
+        if (showPinnedOnly) filtered.filter { it.packageName in pinnedPackages } else filtered
     }
     val favoritesListState = rememberLazyListState()
     LaunchedEffect(destination, pinnedApps.size) { if (destination == ShadowDeckDestination.HOME) favoritesListState.scrollToItem(0) }
@@ -363,7 +365,7 @@ fun ShadowDeckRoot(homeTick: Int) {
         }
         if (contextMenuApp != null) {
             val target = contextMenuApp!!
-            ShadowDeckAppActionDialog(app = target, fromHome = contextMenuFromHome,
+            ShadowDeckAppActionDialog(app = target, fromHome = contextMenuFromHome, isPinned = target.packageName in pinnedPackages,
                 canMoveUp = contextMenuIndex > 0, canMoveDown = contextMenuIndex >= 0 && contextMenuIndex < pinnedPackages.lastIndex,
                 accent = skin.accent,
                 onToggleFavorite = { val updated = if (target.packageName in pinnedPackages) pinnedPackages.filterNot { it == target.packageName } else pinnedPackages + target.packageName; savePinned(prefs, updated); pinnedPackages = updated; contextMenuApp = null },
@@ -385,6 +387,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                 weatherPosition = weatherPosition,
                 appSortMode = appSortMode,
                 showPinnedOnly = showPinnedOnly,
+                showSystemApps = showSystemApps,
                 fahrenheit = fahrenheit,
                 animateWeather = animateWeather,
                 clock24Hour = clock24Hour,
@@ -394,6 +397,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                 showVpnStatus = showVpnStatus,
                 onAppSortMode = { appSortMode = it },
                 onTogglePinnedOnly = { showPinnedOnly = it },
+                onToggleSystemApps = { showSystemApps = it; prefs.edit().putBoolean("shadowdeck_show_system_apps", it).apply() },
                 onToggleFahrenheit = { fahrenheit = it },
                 onToggleWeatherAnimation = { animateWeather = it },
                 onToggleClock24Hour = { clock24Hour = it },
@@ -557,8 +561,8 @@ private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showL
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = if (app.banner == null) .10f else .08f),
-                    1f to Color.Black.copy(alpha = .78f)
+                    0f to Color.Transparent,
+                    1f to Color.Transparent
                 )
             )
         )
@@ -691,7 +695,7 @@ private fun DeckAppCard(
     val cardHeight = if (compact) 112.dp else when (tileSize) { TileSize.S -> 112.dp; TileSize.M -> 132.dp; TileSize.L -> 154.dp }
 
     Box(
-        modifier = Modifier.width(178.dp).height(cardHeight)
+        modifier = Modifier.fillMaxWidth().height(cardHeight)
             .onFocusChanged { focused = it.isFocused }
             .clip(RoundedCornerShape(17.dp))
             .graphicsLayer { val scale = if (focused && focusEffects) 1.018f else 1f; scaleX = scale; scaleY = scale }
@@ -749,7 +753,7 @@ private fun DeckAppCard(
 }
 
 @Composable
-private fun ShadowDeckAppActionDialog(app: InstalledApp, fromHome: Boolean, canMoveUp: Boolean, canMoveDown: Boolean, accent: Color,
+private fun ShadowDeckAppActionDialog(app: InstalledApp, fromHome: Boolean, isPinned: Boolean, canMoveUp: Boolean, canMoveDown: Boolean, accent: Color,
     onToggleFavorite: () -> Unit, onMoveUp: () -> Unit, onMoveDown: () -> Unit, onDetails: () -> Unit, onUninstall: () -> Unit, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.width(420.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF151A22))
@@ -766,7 +770,7 @@ private fun ShadowDeckAppActionDialog(app: InstalledApp, fromHome: Boolean, canM
                 AppActionRow("Переместить влево", "←", accent, canMoveUp, onMoveUp)
                 AppActionRow("Переместить вправо", "→", accent, canMoveDown, onMoveDown)
                 AppActionRow("Убрать из избранного", "−", accent, true, onToggleFavorite)
-            } else AppActionRow("Добавить в избранное", "＋", accent, true, onToggleFavorite)
+            } else AppActionRow(if (isPinned) "Убрать из избранного" else "Добавить в избранное", if (isPinned) "−" else "＋", accent, true, onToggleFavorite)
             AppActionRow("О приложении", "ⓘ", accent, true, onDetails)
             if (!app.isSystemApp) AppActionRow("Удалить приложение", "×", Color(0xFFFF7777), true, onUninstall)
             AppActionRow("Отмена", "↩", accent, true, onDismiss)
