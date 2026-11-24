@@ -38,7 +38,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -626,8 +625,7 @@ private fun AppGrid(
                     .focusable()
             )
         }
-        key(safePage) {
-            LazyVerticalGrid(
+        LazyVerticalGrid(
                 columns = GridCells.Fixed(5),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 18.dp, top = 2.dp),
@@ -646,7 +644,6 @@ private fun AppGrid(
                     )
                 }
             }
-        }
     }
 }
 
