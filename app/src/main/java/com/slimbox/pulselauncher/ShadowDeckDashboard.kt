@@ -279,6 +279,8 @@ fun ShadowDeckSettingsDialog(
     wallpaperLabel: String,
     folderLabel: String,
     slideshowInterval: Int,
+    slideshowShuffle: Boolean,
+    smoothWallpaperTransitions: Boolean,
     showWeather: Boolean,
     showSystemStats: Boolean,
     showDimOverlay: Boolean,
@@ -305,6 +307,8 @@ fun ShadowDeckSettingsDialog(
     onPickVideo: () -> Unit,
     onPickFolder: () -> Unit,
     onSlideshowInterval: (Int) -> Unit,
+    onSlideshowShuffle: (Boolean) -> Unit,
+    onSmoothWallpaperTransitions: (Boolean) -> Unit,
     onClearWallpaper: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -381,6 +385,8 @@ fun ShadowDeckSettingsDialog(
                                 SettingsAction("${minutes} МИН", skin.accent, { onSlideshowInterval(minutes) }, Modifier.weight(1f), selected = slideshowInterval == minutes)
                             }
                         }
+                        SettingsToggleRow("Случайный порядок", "Не повторять текущий файл при выборе следующего", slideshowShuffle, skin.accent) { onSlideshowShuffle(it) }
+                        SettingsToggleRow("Плавная смена фона", "Мягкое затемнение и появление следующего изображения или видео", smoothWallpaperTransitions, skin.accent) { onSmoothWallpaperTransitions(it) }
                     }
                     DeckSettingsSection.SCREEN -> {
                         SettingsGroupTitle("РАЗМЕР КАРТОЧЕК")

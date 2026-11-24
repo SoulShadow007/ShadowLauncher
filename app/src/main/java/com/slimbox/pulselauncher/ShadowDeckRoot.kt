@@ -38,6 +38,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -146,8 +148,14 @@ fun ShadowDeckRoot(homeTick: Int) {
     var videoUri by remember { mutableStateOf(prefs.getString("shadowdeck_video_uri", "") ?: "") }
     var wallpaperFolderUri by remember { mutableStateOf(prefs.getString("shadowdeck_wallpaper_folder_uri", "") ?: "") }
     var slideshowInterval by remember { mutableStateOf(prefs.getInt("shadowdeck_slideshow_interval", 5)) }
+    var slideshowShuffle by remember { mutableStateOf(prefs.getBoolean("shadowdeck_slideshow_shuffle", false)) }
+    var smoothWallpaperTransitions by remember { mutableStateOf(prefs.getBoolean("shadowdeck_smooth_wallpaper_transitions", true)) }
     var folderItems by remember { mutableStateOf<List<String>>(emptyList()) }
     var slideshowIndex by remember { mutableStateOf(0) }
+    var displayedWallpaperUri by remember { mutableStateOf(prefs.getString("shadowdeck_wallpaper_uri", "") ?: "") }
+    var displayedVideoUri by remember { mutableStateOf(prefs.getString("shadowdeck_video_uri", "") ?: "") }
+    var mediaVisible by remember { mutableStateOf(true) }
+    val mediaAlpha by animateFloatAsState(targetValue = if (mediaVisible || !smoothWallpaperTransitions) 1f else 0f, animationSpec = tween(220), label = "wallpaperFade")
     var showMediaPicker by remember { mutableStateOf(false) }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { treeUri ->
         if (treeUri != null) {
@@ -198,40 +206,55 @@ fun ShadowDeckRoot(homeTick: Int) {
     LaunchedEffect(destination, pinnedApps.size) { if (destination == ShadowDeckDestination.HOME) favoritesListState.scrollToItem(0) }
 
     LaunchedEffect(wallpaperFolderUri) {
-        folderItems = if (wallpaperFolderUri.isBlank()) emptyList() else runCatching {
+        val discovered = if (wallpaperFolderUri.isBlank()) emptyList() else runCatching {
             DocumentFile.fromTreeUri(context, Uri.parse(wallpaperFolderUri))
                 ?.listFiles()
-                ?.filter { file ->
-                    file.isFile && (file.type?.startsWith("image/") == true || file.type?.startsWith("video/") == true)
-                }
+                ?.filter { file -> file.isFile && (file.type?.startsWith("image/") == true || file.type?.startsWith("video/") == true) }
                 ?.sortedBy { it.name?.lowercase(java.util.Locale.ROOT) ?: "" }
-                ?.map { it.uri.toString() }
-                ?: emptyList()
+                ?.map { it.uri.toString() } ?: emptyList()
         }.getOrDefault(emptyList())
+        folderItems = discovered
         slideshowIndex = 0
+        discovered.firstOrNull()?.let { first ->
+            val mime = context.contentResolver.getType(Uri.parse(first)).orEmpty()
+            if (mime.startsWith("video/")) {
+                videoUri = first
+                wallpaperUri = ""
+                prefs.edit().putString("shadowdeck_video_uri", first).remove("shadowdeck_wallpaper_uri").apply()
+            } else if (mime.startsWith("image/")) {
+                wallpaperUri = first
+                videoUri = ""
+                prefs.edit().putString("shadowdeck_wallpaper_uri", first).remove("shadowdeck_video_uri").apply()
+            }
+        }
     }
-    LaunchedEffect(folderItems, slideshowInterval) {
+    LaunchedEffect(videoUri, wallpaperUri) {
+        if (smoothWallpaperTransitions) { mediaVisible = false; delay(230) }
+        displayedVideoUri = videoUri
+        displayedWallpaperUri = wallpaperUri
+        mediaVisible = true
+    }
+    LaunchedEffect(folderItems, slideshowInterval, slideshowShuffle) {
         if (folderItems.isNotEmpty()) {
             while (true) {
                 delay(slideshowInterval.coerceIn(1, 60) * 60_000L)
-                slideshowIndex = (slideshowIndex + 1) % folderItems.size
-                val nextUri = Uri.parse(folderItems[slideshowIndex])
+                val nextIndex = if (slideshowShuffle && folderItems.size > 1) (0 until folderItems.size).filter { it != slideshowIndex }.random() else (slideshowIndex + 1) % folderItems.size
+                slideshowIndex = nextIndex
+                val nextUri = Uri.parse(folderItems[nextIndex])
                 val mime = context.contentResolver.getType(nextUri).orEmpty()
                 if (mime.startsWith("video/")) {
-                    videoUri = nextUri.toString()
-                    wallpaperUri = ""
+                    videoUri = nextUri.toString(); wallpaperUri = ""
                     prefs.edit().putString("shadowdeck_video_uri", videoUri).remove("shadowdeck_wallpaper_uri").apply()
                 } else if (mime.startsWith("image/")) {
-                    wallpaperUri = nextUri.toString()
-                    videoUri = ""
+                    wallpaperUri = nextUri.toString(); videoUri = ""
                     prefs.edit().putString("shadowdeck_wallpaper_uri", wallpaperUri).remove("shadowdeck_video_uri").apply()
                 }
             }
         }
     }
-    LaunchedEffect(slideshowInterval) {
-        prefs.edit().putInt("shadowdeck_slideshow_interval", slideshowInterval).apply()
-    }
+    LaunchedEffect(slideshowInterval) { prefs.edit().putInt("shadowdeck_slideshow_interval", slideshowInterval).apply() }
+    LaunchedEffect(slideshowShuffle) { prefs.edit().putBoolean("shadowdeck_slideshow_shuffle", slideshowShuffle).apply() }
+    LaunchedEffect(smoothWallpaperTransitions) { prefs.edit().putBoolean("shadowdeck_smooth_wallpaper_transitions", smoothWallpaperTransitions).apply() }
     LaunchedEffect(selectedShell) {
         prefs.edit().putString("s_shell", selectedShell.name).apply()
     }
@@ -281,30 +304,24 @@ fun ShadowDeckRoot(homeTick: Int) {
     Box(
         modifier = Modifier.fillMaxSize().background(skin.bg)
     ) {
-        if (videoUri.isNotBlank()) {
+        if (displayedVideoUri.isNotBlank()) {
             AndroidView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().graphicsLayer(alpha = mediaAlpha),
                 factory = { ctx ->
                     VideoView(ctx).also { view ->
-                        view.tag = videoUri
-                        view.setVideoURI(Uri.parse(videoUri))
-                        view.setOnPreparedListener { player ->
-                            player.isLooping = true
-                            player.setVolume(0f, 0f)
-                            player.start()
-                        }
+                        view.tag = displayedVideoUri
+                        view.setVideoURI(Uri.parse(displayedVideoUri))
+                        view.setOnPreparedListener { player -> player.isLooping = true; player.setVolume(0f, 0f); player.start() }
                         view.setOnErrorListener { _, _, _ -> true }
                     }
                 },
                 update = { view ->
-                    if (view.tag != videoUri) {
-                        view.tag = videoUri
-                        view.setVideoURI(Uri.parse(videoUri))
-                    }
+                    if (view.tag != displayedVideoUri) { view.tag = displayedVideoUri; view.setVideoURI(Uri.parse(displayedVideoUri)) }
                 }
             )
-        } else if (wallpaperUri.isNotBlank()) {
-            AsyncImage(model = wallpaperUri, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else if (displayedWallpaperUri.isNotBlank()) {
+            AsyncImage(model = displayedWallpaperUri, contentDescription = null, contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().graphicsLayer(alpha = mediaAlpha))
         }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
             listOf(
@@ -463,6 +480,10 @@ fun ShadowDeckRoot(homeTick: Int) {
                 },
                 folderLabel = if (wallpaperFolderUri.isBlank()) "Папка не выбрана" else "Папка подключена · ${folderItems.size} файлов",
                 slideshowInterval = slideshowInterval,
+                slideshowShuffle = slideshowShuffle,
+                smoothWallpaperTransitions = smoothWallpaperTransitions,
+                onSlideshowShuffle = { slideshowShuffle = it },
+                onSmoothWallpaperTransitions = { smoothWallpaperTransitions = it },
                 onSelectShell = { selectedShell = it },
                 onSelectFont = { selectedFont = it },
                 onSelectTileSize = { selectedTileSize = it },
@@ -480,6 +501,8 @@ fun ShadowDeckRoot(homeTick: Int) {
                 onClearWallpaper = {
                     wallpaperUri = ""
                     videoUri = ""
+                    displayedWallpaperUri = ""
+                    displayedVideoUri = ""
                     wallpaperFolderUri = ""
                     folderItems = emptyList()
                     prefs.edit().remove("shadowdeck_wallpaper_uri").remove("shadowdeck_video_uri")
