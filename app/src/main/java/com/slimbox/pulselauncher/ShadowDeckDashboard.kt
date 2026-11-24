@@ -28,6 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -230,6 +233,8 @@ fun ShadowDeckSettingsDialog(
     ) {
         Column(
             Modifier.width(700.dp)
+                .heightIn(max = 680.dp)
+                .verticalScroll(rememberScrollState())
                 .clip(RoundedCornerShape(24.dp))
                 .background(Color(0xFF111419))
                 .border(1.dp, Color(0x35FFFFFF), RoundedCornerShape(24.dp))
