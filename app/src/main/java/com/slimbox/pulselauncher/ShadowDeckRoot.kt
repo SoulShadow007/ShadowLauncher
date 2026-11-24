@@ -32,8 +32,10 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +58,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -176,6 +179,10 @@ fun ShadowDeckRoot(homeTick: Int) {
         if (showCityPicker) showCityPicker = false else showSettings = false
     }
 
+    CompositionLocalProvider(
+        LocalSkin provides skin,
+        LocalTextStyle provides TextStyle(fontFamily = skin.body)
+    ) {
     Box(
         modifier = Modifier.fillMaxSize().background(skin.bg)
     ) {
@@ -224,7 +231,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text(if (selectedShell == Shell.REELO_CINEMA) "REELO" else "SHADOWDECK", color = skin.text, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = if (selectedShell == Shell.REELO_CINEMA) 2.sp else 3.sp)
+                    Text(if (selectedShell == Shell.REELO_CINEMA) "REELO" else "SHADOWDECK", color = skin.text, fontSize = 17.sp, fontFamily = skin.heading, fontWeight = FontWeight.Bold, letterSpacing = if (selectedShell == Shell.REELO_CINEMA) 2.sp else 3.sp)
                     Text(dateLabel, color = skin.dim, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
                 }
                 Spacer(Modifier.weight(1f))
@@ -253,7 +260,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                 ShadowDeckDestination.HOME -> {
                     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
                         Text(if (selectedShell == Shell.REELO_CINEMA) "ПЕРСОНАЛЬНЫЙ КИНОТЕАТР" else "ВАШЕ ПРОСТРАНСТВО", color = skin.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
-                        Text(if (selectedShell == Shell.REELO_CINEMA) "Продолжить просмотр" else "Избранное", color = skin.text, fontSize = 34.sp, fontWeight = skin.headingWeight, modifier = Modifier.padding(top = 8.dp))
+                        Text(if (selectedShell == Shell.REELO_CINEMA) "Продолжить просмотр" else "Избранное", color = skin.text, fontSize = 34.sp, fontFamily = skin.heading, fontWeight = skin.headingWeight, modifier = Modifier.padding(top = 8.dp))
                         Text(if (selectedShell == Shell.REELO_CINEMA) "Ваши любимые приложения и кино — в одном месте" else "Самое нужное — всегда под рукой", color = skin.dim, fontSize = 14.sp, modifier = Modifier.padding(top = 5.dp, bottom = 27.dp))
                         when {
                             loading -> LoadingState()
@@ -280,7 +287,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                 }
                 ShadowDeckDestination.APPS -> {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        Text("Библиотека", color = skin.text, fontSize = 32.sp, fontWeight = skin.headingWeight)
+                        Text("Библиотека", color = skin.text, fontSize = 32.sp, fontFamily = skin.heading, fontWeight = skin.headingWeight)
                         Text("Все установленные приложения", color = skin.dim, fontSize = 13.sp, modifier = Modifier.padding(top = 5.dp, bottom = 16.dp))
                         when {
                             loading -> LoadingState()
@@ -339,6 +346,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                 onDismiss = { showCityPicker = false }
             )
         }
+    }
     }
 }
 
@@ -402,6 +410,7 @@ private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, onCli
         Text(
             app.label,
             color = skin.text,
+            fontFamily = skin.body,
             fontSize = if (tileSize == TileSize.L || skin.shell == Shell.REELO_CINEMA) 13.sp else 12.sp,
             fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
