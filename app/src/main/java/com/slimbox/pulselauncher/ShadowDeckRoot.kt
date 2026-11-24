@@ -68,9 +68,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 private enum class ShadowDeckDestination(val title: String, val symbol: String) {
     HOME("Главная", "⌂"),
@@ -154,7 +151,6 @@ fun ShadowDeckRoot(homeTick: Int) {
     val pinnedApps = remember(apps, pinnedPackages) {
         pinnedPackages.mapNotNull { pkg -> apps.firstOrNull { it.packageName == pkg } }
     }
-    val dateLabel = remember { SimpleDateFormat("EEEE, d MMMM", Locale("ru")).format(Date()).replaceFirstChar { it.uppercase() } }
 
     LaunchedEffect(selectedShell) {
         prefs.edit().putString("s_shell", selectedShell.name).apply()
@@ -224,17 +220,16 @@ fun ShadowDeckRoot(homeTick: Int) {
             )
         )
         Column(
-            modifier = Modifier.fillMaxSize().padding(start = 54.dp, end = 54.dp, top = 30.dp, bottom = 34.dp)
+            modifier = Modifier.fillMaxSize().padding(start = 54.dp, end = 54.dp, top = 30.dp, bottom = 24.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().height(62.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
-                    Text(if (selectedShell == Shell.REELO_CINEMA) "REELO" else "SHADOWDECK", color = skin.text, fontSize = 17.sp, fontFamily = skin.heading, fontWeight = FontWeight.Bold, letterSpacing = if (selectedShell == Shell.REELO_CINEMA) 2.sp else 3.sp)
-                    Text(dateLabel, color = skin.dim, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
-                }
+                Text(if (selectedShell == Shell.REELO_CINEMA) "REELO" else "SHADOWDECK", color = skin.text, fontSize = 17.sp, fontFamily = skin.heading, fontWeight = FontWeight.Bold, letterSpacing = if (selectedShell == Shell.REELO_CINEMA) 2.sp else 3.sp)
                 Spacer(Modifier.weight(1f))
+                ShadowDeckWeatherHeader(weather, city.name, skin) { showCityPicker = true }
+                Spacer(Modifier.width(18.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     ShadowDeckDestination.entries.forEachIndexed { index, item ->
                         TopNavItem(
@@ -250,12 +245,8 @@ fun ShadowDeckRoot(homeTick: Int) {
                 StatusPill(label = if (loading) "ЗАГРУЗКА" else "${apps.size} ПРИЛОЖЕНИЙ", dot = if (loading) skin.dim else Color(0xFF75C9AA))
             }
 
-            Spacer(Modifier.height(16.dp))
-            if (destination == ShadowDeckDestination.HOME) {
-                ShadowDeckDashboard(context, skin, weather, city.name) { showCityPicker = true }
-                Spacer(Modifier.height(18.dp))
-            }
-
+            Spacer(Modifier.height(12.dp))
+            Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
             when (destination) {
                 ShadowDeckDestination.HOME -> {
                     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
@@ -267,9 +258,9 @@ fun ShadowDeckRoot(homeTick: Int) {
                             loadError -> EmptyState("Не удалось загрузить приложения", "Попробуйте вернуться на главный экран.")
                             pinnedApps.isEmpty() -> EmptyState("Здесь пока пусто", "Откройте «Приложения» и удерживайте OK на нужной карточке.")
                             else -> LazyRow(
-                                modifier = Modifier.fillMaxWidth().height(190.dp),
-                                horizontalArrangement = Arrangement.spacedBy(18.dp),
-                                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp)
+                                modifier = Modifier.fillMaxWidth().height(222.dp),
+                                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)
                             ) {
                                 items(pinnedApps, key = { it.packageName }) { app ->
                                     DockAppCard(
@@ -315,6 +306,10 @@ fun ShadowDeckRoot(homeTick: Int) {
                         SettingsOverview(appCount = apps.size, pinnedCount = pinnedApps.size, loading = loading)
                     }
                 }
+            }
+            }
+            if (destination == ShadowDeckDestination.HOME) {
+                ShadowDeckSystemStatusBar(context, skin, Modifier.padding(top = 8.dp))
             }
         }
         if (showSettings) {
@@ -386,37 +381,56 @@ private fun TopNavItem(
 @Composable
 private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    Column(
-        modifier = Modifier.width((when (tileSize) { TileSize.S -> 118.dp; TileSize.M -> 132.dp; TileSize.L -> 148.dp }) + if (skin.shell == Shell.REELO_CINEMA) 12.dp else 0.dp).height((when (tileSize) { TileSize.S -> 148.dp; TileSize.M -> 164.dp; TileSize.L -> 182.dp }) + if (skin.shell == Shell.REELO_CINEMA) 14.dp else 0.dp)
-            .scale(if (focused) 1.08f else 1f)
+    val width = when (tileSize) { TileSize.S -> 174.dp; TileSize.M -> 202.dp; TileSize.L -> 232.dp }
+    val height = when (tileSize) { TileSize.S -> 142.dp; TileSize.M -> 164.dp; TileSize.L -> 184.dp }
+    val shape = skin.shape()
+    Box(
+        modifier = Modifier.width(width).height(height)
+            .scale(if (focused) 1.035f else 1f)
             .onFocusChanged { focused = it.isFocused }
-            .clip(skin.shape())
-            .background(if (focused) skin.accent.copy(alpha = .28f) else skin.surface.copy(alpha = .72f))
-            .then(
-                if (focused) Modifier.border(2.dp, skin.accent, skin.shape())
-                else Modifier.border(1.dp, skin.line, skin.shape())
-            )
+            .clip(shape)
+            .background(skin.surface)
+            .then(if (focused) Modifier.border(2.5.dp, skin.accent, shape) else Modifier.border(1.dp, skin.line, shape))
             .clickable(onClick = onClick)
             .focusable()
-            .padding(horizontal = 12.dp, vertical = 15.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
     ) {
+        val artwork = app.banner ?: app.icon
         Image(
-            bitmap = app.icon,
-            contentDescription = app.label,
-            modifier = Modifier.size((when (tileSize) { TileSize.S -> 56.dp; TileSize.M -> 68.dp; TileSize.L -> 78.dp }) + if (skin.shell == Shell.REELO_CINEMA) 8.dp else 0.dp).clip(skin.shape(14))
+            bitmap = artwork,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+            alpha = if (app.banner == null) 0.48f else 0.94f
         )
-        Text(
-            app.label,
-            color = skin.text,
-            fontFamily = skin.body,
-            fontSize = if (tileSize == TileSize.L || skin.shell == Shell.REELO_CINEMA) 13.sp else 12.sp,
-            fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 13.dp)
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0f to Color.Black.copy(alpha = if (app.banner == null) .24f else .02f),
+                    .42f to Color.Black.copy(alpha = .10f),
+                    1f to Color.Black.copy(alpha = .88f)
+                )
+            )
         )
+        Row(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 15.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Image(
+                bitmap = app.icon,
+                contentDescription = null,
+                modifier = Modifier.size(if (tileSize == TileSize.S) 34.dp else 40.dp).clip(RoundedCornerShape(9.dp))
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(app.label, color = Color.White, fontSize = if (tileSize == TileSize.L) 15.sp else 13.sp,
+                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (focused) "OK · ОТКРЫТЬ" else "ПРИЛОЖЕНИЕ", color = Color.White.copy(alpha = .72f),
+                    fontSize = 8.sp, letterSpacing = 1.sp, maxLines = 1)
+            }
+        }
+        if (focused) {
+            Box(Modifier.align(Alignment.TopEnd).padding(10.dp).size(7.dp).clip(CircleShape).background(skin.accent))
+        }
     }
 }
 
