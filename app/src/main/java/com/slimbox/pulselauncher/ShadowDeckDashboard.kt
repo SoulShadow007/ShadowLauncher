@@ -225,19 +225,12 @@ fun ShadowDeckSettingsDialog(
             rows.forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
                     row.forEach { shell ->
-                        val active = shell == selectedShell
-                        Column(
-                            Modifier.weight(1f).height(90.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(skinFor(shell).bg)
-                                .border(if (active) 2.dp else 1.dp, if (active) skinFor(shell).accent else Color(0x30FFFFFF), RoundedCornerShape(14.dp))
-                                .clickable { onSelectShell(shell) }
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(shell.label, color = skinFor(shell).text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(if (active) "АКТИВНАЯ" else shell.blurb, color = skinFor(shell).accent, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+                        ThemeChoiceCard(
+                            shell = shell,
+                            selected = shell == selectedShell,
+                            onClick = { onSelectShell(shell) },
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                     repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
@@ -269,6 +262,32 @@ fun ShadowDeckSettingsDialog(
                 color = Color(0xFF8D939D), fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp)
             )
         }
+    }
+}
+
+@Composable
+private fun ThemeChoiceCard(
+    shell: Shell,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val theme = remember(shell) { skinFor(shell) }
+    var focused by remember(shell) { mutableStateOf(false) }
+    val active = selected || focused
+    Column(
+        modifier.height(90.dp).onFocusChanged { focused = it.isFocused }
+            .clip(RoundedCornerShape(14.dp))
+            .background(theme.bg)
+            .border(if (focused) 2.5.dp else if (selected) 2.dp else 1.dp,
+                if (active) theme.accent else Color(0x30FFFFFF), RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .focusable()
+            .padding(12.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(shell.label, color = theme.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(if (selected) "АКТИВНАЯ" else shell.blurb, color = theme.accent, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
