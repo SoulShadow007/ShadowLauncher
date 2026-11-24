@@ -112,6 +112,7 @@ fun ShadowDeckRoot(homeTick: Int) {
     var showSystemStats by remember { mutableStateOf(prefs.getBoolean("shadowdeck_show_system_stats", true)) }
     var showDimOverlay by remember { mutableStateOf(prefs.getBoolean("shadowdeck_dim_overlay", true)) }
     var showAppLabels by remember { mutableStateOf(prefs.getBoolean("shadowdeck_show_app_labels", true)) }
+    var weatherPosition by remember { mutableStateOf(prefs.getString("shadowdeck_weather_position", "RIGHT") ?: "RIGHT") }
     var showWeatherDialog by remember { mutableStateOf(false) }
     var weatherRefreshTick by remember { mutableStateOf(0) }
     var city by remember { mutableStateOf(loadCity(prefs)) }
@@ -167,6 +168,7 @@ fun ShadowDeckRoot(homeTick: Int) {
     LaunchedEffect(showSystemStats) { prefs.edit().putBoolean("shadowdeck_show_system_stats", showSystemStats).apply() }
     LaunchedEffect(showDimOverlay) { prefs.edit().putBoolean("shadowdeck_dim_overlay", showDimOverlay).apply() }
     LaunchedEffect(showAppLabels) { prefs.edit().putBoolean("shadowdeck_show_app_labels", showAppLabels).apply() }
+    LaunchedEffect(weatherPosition) { prefs.edit().putString("shadowdeck_weather_position", weatherPosition).apply() }
     LaunchedEffect(city, weatherRefreshTick) {
         saveCity(prefs, city)
         while (true) {
@@ -240,10 +242,11 @@ fun ShadowDeckRoot(homeTick: Int) {
             ) {
                 Text(if (selectedShell == Shell.REELO_CINEMA) "REELO" else "SHADOWDECK", color = skin.text, fontSize = 17.sp, fontFamily = skin.heading, fontWeight = FontWeight.Bold, letterSpacing = if (selectedShell == Shell.REELO_CINEMA) 2.sp else 3.sp)
                 Spacer(Modifier.weight(1f))
-                if (showWeather) {
+                if (showWeather && weatherPosition == "LEFT") {
+                    Spacer(Modifier.width(14.dp))
                     ShadowDeckWeatherHeader(weather, city.name, skin) { showWeatherDialog = true }
-                    Spacer(Modifier.width(18.dp))
                 }
+                Spacer(Modifier.weight(1f))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     ShadowDeckDestination.entries.forEachIndexed { index, item ->
                         TopNavItem(
@@ -254,6 +257,10 @@ fun ShadowDeckRoot(homeTick: Int) {
                             onClick = { if (item == ShadowDeckDestination.SETTINGS) showSettings = true else destination = item }
                         )
                     }
+                }
+                if (showWeather && weatherPosition == "RIGHT") {
+                    Spacer(Modifier.width(12.dp))
+                    ShadowDeckWeatherHeader(weather, city.name, skin) { showWeatherDialog = true }
                 }
              }
 
@@ -273,10 +280,12 @@ fun ShadowDeckRoot(homeTick: Int) {
                             loading -> Box(Modifier.fillMaxWidth().height(112.dp), contentAlignment = Alignment.Center) { LoadingState() }
                             loadError -> EmptyState("Не удалось загрузить приложения", "Попробуйте вернуться на главный экран.")
                             pinnedApps.isEmpty() -> EmptyState("Здесь пока пусто", "Откройте «Приложения» и удерживайте OK на нужной карточке.")
-                            else -> LazyRow(
-                                modifier = Modifier.fillMaxWidth().height(108.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                contentPadding = PaddingValues(start = 10.dp, end = 30.dp, top = 2.dp, bottom = 3.dp)
+                            else -> LazyVerticalGrid(
+                                columns = GridCells.Adaptive(minSize = when (selectedTileSize) { TileSize.S -> 148.dp; TileSize.M -> 172.dp; TileSize.L -> 196.dp }),
+                                modifier = Modifier.fillMaxWidth().height(196.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 items(pinnedApps, key = { it.packageName }) { app ->
                                     DockAppCard(app = app, skin = skin, tileSize = selectedTileSize, showLabel = showAppLabels) {
@@ -332,6 +341,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                 showSystemStats = showSystemStats,
                 showDimOverlay = showDimOverlay,
                 showAppLabels = showAppLabels,
+                weatherPosition = weatherPosition,
                 wallpaperLabel = when {
                     videoUri.isNotBlank() -> "Видеофон выбран"
                     wallpaperUri.isNotBlank() -> "Обои выбраны"
@@ -343,6 +353,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                 onToggleSystemStats = { showSystemStats = it },
                 onToggleDimOverlay = { showDimOverlay = it },
                 onToggleAppLabels = { showAppLabels = it },
+                onWeatherPosition = { weatherPosition = it },
                 onSetDefaultLauncher = { context.startActivity(Intent(android.provider.Settings.ACTION_HOME_SETTINGS)) },
                 onOpenWeatherSettings = { showCityPicker = true; showSettings = false },
                 onPickImage = { imagePicker.launch(arrayOf("image/*")) },
