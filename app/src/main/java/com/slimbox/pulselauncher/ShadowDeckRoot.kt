@@ -300,7 +300,6 @@ fun ShadowDeckRoot(homeTick: Int) {
                         }
                     }
                 }
-                }
                 ShadowDeckDestination.APPS -> {
                     Column(modifier = Modifier.fillMaxSize()) {
                         Text("Библиотека", color = skin.text, fontSize = 32.sp, fontFamily = skin.heading, fontWeight = skin.headingWeight)
@@ -619,12 +618,11 @@ private fun DeckAppCard(
     val cardHeight = if (compact) 112.dp else when (tileSize) { TileSize.S -> 112.dp; TileSize.M -> 132.dp; TileSize.L -> 154.dp }
 
     Box(
-        modifier = Modifier.fillMaxWidth().height(cardHeight)
+        modifier = Modifier.width(178.dp).height(cardHeight)
             .onFocusChanged { focused = it.isFocused }
             .clip(RoundedCornerShape(17.dp))
             .background(
-                if (focused) Brush.linearGradient(listOf(skin.surface.copy(alpha = .98f), skin.accent.copy(alpha = .22f)))
-                else Brush.linearGradient(listOf(skin.surface, skin.bg.copy(alpha = .92f)))
+                Brush.linearGradient(listOf(skin.surface.copy(alpha = if (focused) .24f else .68f), skin.bg.copy(alpha = .90f)))
             )
             .then(if (focused) Modifier.border(2.dp, skin.accent, skin.shape()) else Modifier.border(1.dp, skin.line, skin.shape()))
             .focusable()

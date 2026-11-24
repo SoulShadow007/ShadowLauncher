@@ -363,26 +363,25 @@ private fun SettingsGroupTitle(title: String) {
 
 @Composable
 private fun SettingsToggleRow(title: String, description: String, enabled: Boolean, accent: Color, onToggle: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().padding(bottom = 12.dp)
-            .clip(RoundedCornerShape(13.dp))
-            .background(Color.White.copy(alpha = .045f))
-            .border(1.dp, if (enabled) accent.copy(alpha = .48f) else Color.White.copy(alpha = .10f), RoundedCornerShape(13.dp))
+        Modifier.fillMaxWidth().padding(bottom = 10.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White.copy(alpha = if (focused) .075f else .025f))
+            .border(if (focused) 2.dp else 1.dp, if (focused) accent else if (enabled) accent.copy(alpha = .48f) else Color.White.copy(alpha = .10f), RoundedCornerShape(12.dp))
             .clickable(onClick = onToggle).focusable()
-            .padding(horizontal = 12.dp, vertical = 9.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, color = Color(0xFFF5F3EE), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Text(description, color = Color(0xFF929AA7), fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
+            Text(description, color = Color(0xFF929AA7), fontSize = 10.sp, modifier = Modifier.padding(top = 3.dp))
         }
-        Box(
-            Modifier.width(48.dp).height(27.dp).clip(RoundedCornerShape(20.dp))
-                .background(if (enabled) accent.copy(alpha = .85f) else Color(0xFF454B55))
-                .padding(3.dp),
-            contentAlignment = if (enabled) Alignment.CenterEnd else Alignment.CenterStart
-        ) {
-            Box(Modifier.size(21.dp).clip(CircleShape).background(Color.White))
+        Box(Modifier.width(44.dp).height(25.dp).clip(RoundedCornerShape(20.dp))
+            .background(if (enabled) accent.copy(alpha = .85f) else Color(0xFF454B55)).padding(3.dp),
+            contentAlignment = if (enabled) Alignment.CenterEnd else Alignment.CenterStart) {
+            Box(Modifier.size(19.dp).clip(CircleShape).background(Color.White))
         }
     }
 }
