@@ -3,6 +3,7 @@ package com.slimbox.pulselauncher
 import android.os.SystemClock
 import android.content.Intent
 import android.net.Uri
+import androidx.documentfile.provider.DocumentFile
 import android.widget.VideoView
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -143,7 +144,21 @@ fun ShadowDeckRoot(homeTick: Int) {
     var weather by remember { mutableStateOf(loadWeatherCache(prefs, city)) }
     var wallpaperUri by remember { mutableStateOf(prefs.getString("shadowdeck_wallpaper_uri", "") ?: "") }
     var videoUri by remember { mutableStateOf(prefs.getString("shadowdeck_video_uri", "") ?: "") }
+    var wallpaperFolderUri by remember { mutableStateOf(prefs.getString("shadowdeck_wallpaper_folder_uri", "") ?: "") }
+    var slideshowInterval by remember { mutableStateOf(prefs.getInt("shadowdeck_slideshow_interval", 5)) }
+    var folderItems by remember { mutableStateOf<List<String>>(emptyList()) }
+    var slideshowIndex by remember { mutableStateOf(0) }
     var showMediaPicker by remember { mutableStateOf(false) }
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { treeUri ->
+        if (treeUri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            wallpaperFolderUri = treeUri.toString()
+            slideshowIndex = 0
+            prefs.edit().putString("shadowdeck_wallpaper_folder_uri", wallpaperFolderUri).apply()
+        }
+    }
     var mediaPickerKind by remember { mutableStateOf(ShadowDeckMediaKind.IMAGE) }
     var apps by remember { mutableStateOf<List<InstalledApp>>(emptyList()) }
     var pinnedPackages by remember { mutableStateOf(loadPinned(prefs)) }
@@ -182,6 +197,41 @@ fun ShadowDeckRoot(homeTick: Int) {
     val favoritesListState = rememberLazyListState()
     LaunchedEffect(destination, pinnedApps.size) { if (destination == ShadowDeckDestination.HOME) favoritesListState.scrollToItem(0) }
 
+    LaunchedEffect(wallpaperFolderUri) {
+        folderItems = if (wallpaperFolderUri.isBlank()) emptyList() else runCatching {
+            DocumentFile.fromTreeUri(context, Uri.parse(wallpaperFolderUri))
+                ?.listFiles()
+                ?.filter { file ->
+                    file.isFile && (file.type?.startsWith("image/") == true || file.type?.startsWith("video/") == true)
+                }
+                ?.sortedBy { it.name?.lowercase(java.util.Locale.ROOT) ?: "" }
+                ?.map { it.uri.toString() }
+                ?: emptyList()
+        }.getOrDefault(emptyList())
+        slideshowIndex = 0
+    }
+    LaunchedEffect(folderItems, slideshowInterval) {
+        if (folderItems.isNotEmpty()) {
+            while (true) {
+                delay(slideshowInterval.coerceIn(1, 60) * 60_000L)
+                slideshowIndex = (slideshowIndex + 1) % folderItems.size
+                val nextUri = Uri.parse(folderItems[slideshowIndex])
+                val mime = context.contentResolver.getType(nextUri).orEmpty()
+                if (mime.startsWith("video/")) {
+                    videoUri = nextUri.toString()
+                    wallpaperUri = ""
+                    prefs.edit().putString("shadowdeck_video_uri", videoUri).remove("shadowdeck_wallpaper_uri").apply()
+                } else if (mime.startsWith("image/")) {
+                    wallpaperUri = nextUri.toString()
+                    videoUri = ""
+                    prefs.edit().putString("shadowdeck_wallpaper_uri", wallpaperUri).remove("shadowdeck_video_uri").apply()
+                }
+            }
+        }
+    }
+    LaunchedEffect(slideshowInterval) {
+        prefs.edit().putInt("shadowdeck_slideshow_interval", slideshowInterval).apply()
+    }
     LaunchedEffect(selectedShell) {
         prefs.edit().putString("s_shell", selectedShell.name).apply()
     }
@@ -406,10 +456,13 @@ fun ShadowDeckRoot(homeTick: Int) {
                 onToggleTraffic = { showTraffic = it },
                 onToggleVpnStatus = { showVpnStatus = it },
                 wallpaperLabel = when {
+                    wallpaperFolderUri.isNotBlank() -> "Слайд-шоу · ${folderItems.size} файлов"
                     videoUri.isNotBlank() -> "Видеофон выбран"
                     wallpaperUri.isNotBlank() -> "Обои выбраны"
                     else -> "Используется фон темы"
                 },
+                folderLabel = if (wallpaperFolderUri.isBlank()) "Папка не выбрана" else "Папка подключена · ${folderItems.size} файлов",
+                slideshowInterval = slideshowInterval,
                 onSelectShell = { selectedShell = it },
                 onSelectFont = { selectedFont = it },
                 onSelectTileSize = { selectedTileSize = it },
@@ -422,10 +475,15 @@ fun ShadowDeckRoot(homeTick: Int) {
                 onOpenWeatherSettings = { showCityPicker = true; showSettings = false },
                 onPickImage = { mediaPickerKind = ShadowDeckMediaKind.IMAGE; showMediaPicker = true },
                 onPickVideo = { mediaPickerKind = ShadowDeckMediaKind.VIDEO; showMediaPicker = true },
+                onPickFolder = { folderPicker.launch(null) },
+                onSlideshowInterval = { slideshowInterval = it.coerceIn(1, 60) },
                 onClearWallpaper = {
                     wallpaperUri = ""
                     videoUri = ""
-                    prefs.edit().remove("shadowdeck_wallpaper_uri").remove("shadowdeck_video_uri").apply()
+                    wallpaperFolderUri = ""
+                    folderItems = emptyList()
+                    prefs.edit().remove("shadowdeck_wallpaper_uri").remove("shadowdeck_video_uri")
+                        .remove("shadowdeck_wallpaper_folder_uri").apply()
                 },
                 onDismiss = { showSettings = false }
             )
@@ -456,6 +514,9 @@ fun ShadowDeckRoot(homeTick: Int) {
                 initialKind = mediaPickerKind,
                 accent = skin.accent,
                 onSelect = { uri, kind ->
+                    wallpaperFolderUri = ""
+                    folderItems = emptyList()
+                    prefs.edit().remove("shadowdeck_wallpaper_folder_uri").apply()
                     if (kind == ShadowDeckMediaKind.IMAGE) {
                         wallpaperUri = uri.toString()
                         videoUri = ""

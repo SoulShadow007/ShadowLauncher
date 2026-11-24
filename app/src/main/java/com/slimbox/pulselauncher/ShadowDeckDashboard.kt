@@ -277,6 +277,8 @@ fun ShadowDeckSettingsDialog(
     selectedFont: String,
     selectedTileSize: TileSize,
     wallpaperLabel: String,
+    folderLabel: String,
+    slideshowInterval: Int,
     showWeather: Boolean,
     showSystemStats: Boolean,
     showDimOverlay: Boolean,
@@ -301,6 +303,8 @@ fun ShadowDeckSettingsDialog(
     onOpenWeatherSettings: () -> Unit,
     onPickImage: () -> Unit,
     onPickVideo: () -> Unit,
+    onPickFolder: () -> Unit,
+    onSlideshowInterval: (Int) -> Unit,
     onClearWallpaper: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -366,6 +370,16 @@ fun ShadowDeckSettingsDialog(
                             SettingsAction("ВЫБРАТЬ ОБОИ", skin.accent, onPickImage, Modifier.weight(1f))
                             SettingsAction("ВЫБРАТЬ ВИДЕО", skin.accent, onPickVideo, Modifier.weight(1f))
                             SettingsAction("СБРОСИТЬ", Color(0xFF9CA3AD), onClearWallpaper, Modifier.weight(1f))
+                        }
+                        SettingsGroupTitle("СЛАЙД-ШОУ ИЗ ПАПКИ")
+                        Text(folderLabel, color = Color(0xFFB8C0CB), fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp, bottom = 8.dp))
+                        SettingsAction("ВЫБРАТЬ ПАПКУ С МЕДИА", skin.accent, onPickFolder, Modifier.fillMaxWidth())
+                        Text("Автоматически чередует изображения и видео из выбранной папки.", color = Color(0xFF929AA7), fontSize = 10.sp, modifier = Modifier.padding(top = 7.dp, bottom = 8.dp))
+                        SettingsGroupTitle("ИНТЕРВАЛ СМЕНЫ")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            listOf(1, 5, 10, 30).forEach { minutes ->
+                                SettingsAction("${minutes} МИН", skin.accent, { onSlideshowInterval(minutes) }, Modifier.weight(1f), selected = slideshowInterval == minutes)
+                            }
                         }
                     }
                     DeckSettingsSection.SCREEN -> {
