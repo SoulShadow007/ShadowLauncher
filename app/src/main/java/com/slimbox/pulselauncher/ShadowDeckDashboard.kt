@@ -1,6 +1,7 @@
 package com.slimbox.pulselauncher
 
 import android.content.Context
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,7 +33,9 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,6 +53,9 @@ fun ShadowDeckWeatherHeader(
     weather: WeatherData?,
     cityName: String,
     skin: Skin,
+    fahrenheit: Boolean,
+    animated: Boolean,
+    clock24Hour: Boolean,
     onClick: () -> Unit
 ) {
     var clock by remember { mutableStateOf("--:--") }
@@ -57,7 +63,7 @@ fun ShadowDeckWeatherHeader(
     LaunchedEffect(Unit) {
         while (true) {
             val now = Date()
-            clock = SimpleDateFormat("HH:mm", Locale("ru")).format(now)
+            clock = SimpleDateFormat(if (clock24Hour) "HH:mm" else "h:mm a", Locale("ru")).format(now)
             date = SimpleDateFormat("d MMMM", Locale("ru")).format(now)
             delay(15_000L)
         }
@@ -74,7 +80,7 @@ fun ShadowDeckWeatherHeader(
     ) {
         if (weather != null) {
             WeatherIcon(kind = weatherKind(weather.code), isDay = weather.isDay,
-                modifier = Modifier.size(31.dp), animated = false, light = skin.isLight)
+                modifier = Modifier.size(31.dp), animated = animated, light = skin.isLight)
         } else {
             Text("☁", color = skin.accent, fontSize = 22.sp)
         }
@@ -83,7 +89,7 @@ fun ShadowDeckWeatherHeader(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(clock, color = skin.text, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(10.dp))
-                Text(weather?.let { fmtTemp(it.temp, false) } ?: "—°", color = weatherTint, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Text(weather?.let { fmtTemp(it.temp, fahrenheit) } ?: "—°", color = weatherTint, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             }
             Text("$cityName · $date", color = skin.dim, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -91,7 +97,7 @@ fun ShadowDeckWeatherHeader(
 }
 
 @Composable
-fun ShadowDeckSystemStatusBar(context: Context, skin: Skin, modifier: Modifier = Modifier) {
+fun ShadowDeckSystemStatusBar(context: Context, skin: Skin, modifier: Modifier = Modifier, showThermals: Boolean = true, showTraffic: Boolean = true, showVpn: Boolean = true) {
     var ram by remember { mutableStateOf("…") }
     var temp by remember { mutableStateOf("—") }
     var network by remember { mutableStateOf(NetInfo("Проверка…", false)) }
@@ -111,22 +117,28 @@ fun ShadowDeckSystemStatusBar(context: Context, skin: Skin, modifier: Modifier =
     }
     Row(modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 3.dp).height(24.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        StatusValue("CPU", temp, skin)
-        StatusValue("RAM", ram, skin)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            NetworkTypeIcon(network.kind, skin.accent, Modifier.size(14.dp))
-            Spacer(Modifier.width(6.dp)); Text(network.kind, color = skin.text, fontSize = 10.sp, maxLines = 1)
+        if (showThermals) {
+            StatusValue("CPU", temp, skin)
+            StatusValue("RAM", ram, skin)
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("↓", color = Color(0xFF75C9A7), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.width(4.dp)); Text(fmtMbps(downMbps), color = skin.text, fontSize = 10.sp, maxLines = 1)
-            Spacer(Modifier.width(8.dp))
-            Text("↑", color = Color(0xFF78BCEB), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.width(4.dp)); Text(fmtMbps(upMbps), color = skin.text, fontSize = 10.sp, maxLines = 1)
+        if (showTraffic) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                NetworkTypeIcon(network.kind, skin.accent, Modifier.size(14.dp))
+                Spacer(Modifier.width(6.dp)); Text(network.kind, color = skin.text, fontSize = 10.sp, maxLines = 1)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("↓", color = Color(0xFF75C9A7), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(4.dp)); Text(fmtMbps(downMbps), color = skin.text, fontSize = 10.sp, maxLines = 1)
+                Spacer(Modifier.width(8.dp))
+                Text("↑", color = Color(0xFF78BCEB), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(4.dp)); Text(fmtMbps(upMbps), color = skin.text, fontSize = 10.sp, maxLines = 1)
+            }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(6.dp).clip(CircleShape).background(if (network.vpn) Color(0xFF56D6A5) else skin.faint))
-            Spacer(Modifier.width(5.dp)); Text(if (network.vpn) "VPN" else "Без VPN", color = skin.dim, fontSize = 9.sp)
+        if (showVpn) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(6.dp).clip(CircleShape).background(if (network.vpn) Color(0xFF56D6A5) else skin.faint))
+                Spacer(Modifier.width(5.dp)); Text(if (network.vpn) "VPN" else "Без VPN", color = skin.dim, fontSize = 9.sp)
+            }
         }
     }
 }
@@ -211,12 +223,35 @@ private fun WeatherDashboardCard(
     }
 }
 
-private enum class DeckSettingsSection(val title: String, val subtitle: String, val symbol: String) {
-    APPEARANCE("Оформление", "Темы, шрифты и фон", "UI"),
-    SCREEN("Экран", "Масштаб и отображение", "TV"),
-    WEATHER("Погода и часы", "Погода, город и прогноз", "WX"),
-    APPS("Приложения", "Библиотека и избранное", "APP"),
-    SYSTEM("Система", "Статус и запуск", "SYS")
+private enum class DeckSettingsSection(val title: String, val subtitle: String) {
+    APPEARANCE("Оформление", "Темы, шрифты и фон"), SCREEN("Экран", "Масштаб и отображение"), WEATHER("Погода и часы", "Погода, город и прогноз"), APPS("Приложения", "Библиотека и избранное"), SYSTEM("Система", "Статус и запуск")
+}
+
+@Composable
+private fun DeckSectionGlyph(section: DeckSettingsSection, tint: Color) {
+    Canvas(Modifier.size(20.dp)) {
+        val w = size.width; val h = size.height
+        when (section) {
+            DeckSettingsSection.APPEARANCE -> listOf(.25f, .5f, .75f).forEachIndexed { i, x ->
+                drawLine(tint, Offset(w*x,h*.16f), Offset(w*x,h*.84f), 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                drawCircle(tint, 2.2.dp.toPx(), Offset(w*x,h*listOf(.36f,.66f,.46f)[i]))
+            }
+            DeckSettingsSection.SCREEN -> {
+                drawRoundRect(tint, Offset(w*.10f,h*.12f), androidx.compose.ui.geometry.Size(w*.80f,h*.62f), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()), style = Stroke(2.dp.toPx()))
+                drawLine(tint, Offset(w*.5f,h*.75f), Offset(w*.5f,h*.88f), 2.dp.toPx())
+                drawLine(tint, Offset(w*.30f,h*.89f), Offset(w*.70f,h*.89f), 2.dp.toPx())
+            }
+            DeckSettingsSection.WEATHER -> {
+                drawCircle(tint, 4.dp.toPx(), Offset(w*.5f,h*.5f))
+                repeat(8) { i -> val a=i*(Math.PI/4.0); drawLine(tint, Offset(w*.5f+kotlin.math.cos(a).toFloat()*w*.31f,h*.5f+kotlin.math.sin(a).toFloat()*h*.31f), Offset(w*.5f+kotlin.math.cos(a).toFloat()*w*.44f,h*.5f+kotlin.math.sin(a).toFloat()*h*.44f), 1.8.dp.toPx(), cap=androidx.compose.ui.graphics.StrokeCap.Round) }
+            }
+            DeckSettingsSection.APPS -> for (r in 0..1) for (c in 0..1) drawRoundRect(tint, Offset(w*(.14f+c*.40f),h*(.14f+r*.40f)), androidx.compose.ui.geometry.Size(w*.28f,h*.28f), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()), style=Stroke(1.8.dp.toPx()))
+            DeckSettingsSection.SYSTEM -> {
+                drawCircle(tint,5.dp.toPx(),Offset(w*.5f,h*.5f),style=Stroke(2.dp.toPx())); drawCircle(tint,1.8.dp.toPx(),Offset(w*.5f,h*.5f))
+                repeat(8) { i -> val a=i*(Math.PI/4.0); drawLine(tint,Offset(w*.5f+kotlin.math.cos(a).toFloat()*w*.32f,h*.5f+kotlin.math.sin(a).toFloat()*h*.32f),Offset(w*.5f+kotlin.math.cos(a).toFloat()*w*.46f,h*.5f+kotlin.math.sin(a).toFloat()*h*.46f),2.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round) }
+            }
+        }
+    }
 }
 
 @Composable
@@ -232,7 +267,12 @@ fun ShadowDeckSettingsDialog(
     showAppLabels: Boolean,
     weatherPosition: String,
     appSortMode: String,
+    showPinnedOnly: Boolean, fahrenheit: Boolean, animateWeather: Boolean, clock24Hour: Boolean, focusEffects: Boolean,
+    showThermals: Boolean, showTraffic: Boolean, showVpnStatus: Boolean,
     onAppSortMode: (String) -> Unit,
+    onTogglePinnedOnly: (Boolean) -> Unit, onToggleFahrenheit: (Boolean) -> Unit, onToggleWeatherAnimation: (Boolean) -> Unit,
+    onToggleClock24Hour: (Boolean) -> Unit, onToggleFocusEffects: (Boolean) -> Unit,
+    onToggleThermals: (Boolean) -> Unit, onToggleTraffic: (Boolean) -> Unit, onToggleVpnStatus: (Boolean) -> Unit,
     onWeatherPosition: (String) -> Unit,
     onSelectShell: (Shell) -> Unit,
     onSelectFont: (String) -> Unit,
@@ -260,12 +300,12 @@ fun ShadowDeckSettingsDialog(
                 .border(1.dp, Color(0x42FFFFFF), RoundedCornerShape(22.dp))
                 .padding(16.dp)
         ) {
-            Column(Modifier.width(52.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.width(44.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                 DeckSettingsSection.entries.forEach { item ->
                     val active = section == item
                     var focused by remember(item) { mutableStateOf(false) }
                     Box(
-                        Modifier.padding(bottom = 7.dp).size(40.dp)
+                        Modifier.padding(bottom = 7.dp).size(36.dp)
                             .onFocusChanged { focused = it.isFocused }
                             .clip(RoundedCornerShape(13.dp))
                             .background(if (active || focused) skin.accent.copy(alpha = if (focused) .28f else .17f) else Color.White.copy(alpha = .035f))
@@ -276,7 +316,7 @@ fun ShadowDeckSettingsDialog(
                             .focusable(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(item.symbol, color = if (active || focused) Color.White else Color(0xFF9CA3AD), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .3.sp)
+                        DeckSectionGlyph(item, if (active || focused) Color.White else Color(0xFF9CA3AD))
                     }
                 }
                 Spacer(Modifier.weight(1f))
@@ -287,7 +327,7 @@ fun ShadowDeckSettingsDialog(
             Box(Modifier.padding(horizontal = 12.dp).width(1.dp).height(560.dp).background(Color.White.copy(alpha = .10f)))
             Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(end = 5.dp)) {
                 Text(section.title.uppercase(), color = skin.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
-                Text(section.subtitle, color = Color(0xFFF5F3EE), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 5.dp, bottom = 20.dp))
+                Text(section.subtitle, color = Color(0xFFF5F3EE), fontSize = 19.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp, bottom = 13.dp))
                 when (section) {
                     DeckSettingsSection.APPEARANCE -> {
                         SettingsGroupTitle("ТЕМЫ")
@@ -324,6 +364,7 @@ fun ShadowDeckSettingsDialog(
                         }
                         SettingsGroupTitle("ВНЕШНИЙ ВИД ФОНА")
                         SettingsToggleRow("Затемнение фона", "Отключите, чтобы обои отображались без тёмного слоя", showDimOverlay, skin.accent) { onToggleDimOverlay(!showDimOverlay) }
+                        SettingsToggleRow("Эффекты фокуса", "Лёгкое увеличение выбранной плитки и пункта меню", focusEffects, skin.accent) { onToggleFocusEffects(!focusEffects) }
                     }
                     DeckSettingsSection.WEATHER -> {
                         SettingsToggleRow("Показывать погоду и часы", "Виджет в верхней части главного экрана", showWeather, skin.accent) { onToggleWeather(!showWeather) }
@@ -333,10 +374,15 @@ fun ShadowDeckSettingsDialog(
                             SettingsAction("СЛЕВА", skin.accent, { onWeatherPosition("LEFT") }, Modifier.weight(1f), selected = weatherPosition == "LEFT")
                             SettingsAction("СПРАВА", skin.accent, { onWeatherPosition("RIGHT") }, Modifier.weight(1f), selected = weatherPosition == "RIGHT")
                         }
-                        Text("Нажмите на виджет погоды на главном экране, чтобы открыть подробный прогноз на 7 дней.", color = Color(0xFF9CA3AD), fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp))
+                        SettingsGroupTitle("ОТОБРАЖЕНИЕ")
+                        SettingsToggleRow("Температура в Фаренгейтах", "Переключение между °C и °F", fahrenheit, skin.accent) { onToggleFahrenheit(!fahrenheit) }
+                        SettingsToggleRow("Анимация погодных иконок", "Ненавязчивое движение погодных символов", animateWeather, skin.accent) { onToggleWeatherAnimation(!animateWeather) }
+                        SettingsToggleRow("24-часовой формат", "Например, 18:45 вместо 6:45 PM", clock24Hour, skin.accent) { onToggleClock24Hour(!clock24Hour) }
+                        Text("Нажмите на виджет погоды на главном экране, чтобы открыть подробный прогноз на 7 дней.", color = Color(0xFF9CA3AD), fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
                     }
                     DeckSettingsSection.APPS -> {
                         SettingsToggleRow("Названия приложений", "Показывать подписи на избранных карточках", showAppLabels, skin.accent) { onToggleAppLabels(!showAppLabels) }
+                        SettingsToggleRow("Только избранные", "Скрывать остальные приложения в библиотеке", showPinnedOnly, skin.accent) { onTogglePinnedOnly(!showPinnedOnly) }
                         SettingsGroupTitle("ПОРЯДОК В БИБЛИОТЕКЕ")
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             SettingsAction("ПО ИМЕНИ ↑", skin.accent, { onAppSortMode("AZ") }, Modifier.weight(1f), selected = appSortMode == "AZ")
@@ -346,7 +392,11 @@ fun ShadowDeckSettingsDialog(
                         Text("Порядок применяется сразу к карусели приложений.", color = Color(0xFF9CA3AD), fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
                     }
                     DeckSettingsSection.SYSTEM -> {
-                        SettingsToggleRow("Системные показатели", "CPU, RAM, сеть и VPN в нижней панели", showSystemStats, skin.accent) { onToggleSystemStats(!showSystemStats) }
+                        SettingsToggleRow("Системные показатели", "Показывать или скрывать нижнюю панель целиком", showSystemStats, skin.accent) { onToggleSystemStats(!showSystemStats) }
+                        SettingsGroupTitle("ЭЛЕМЕНТЫ СТРОКИ СОСТОЯНИЯ")
+                        SettingsToggleRow("CPU и RAM", "Температура процессора и использование памяти", showThermals, skin.accent) { onToggleThermals(!showThermals) }
+                        SettingsToggleRow("Сеть и скорость", "Тип подключения и входящий/исходящий трафик", showTraffic, skin.accent) { onToggleTraffic(!showTraffic) }
+                        SettingsToggleRow("VPN", "Отображать состояние VPN-подключения", showVpnStatus, skin.accent) { onToggleVpnStatus(!showVpnStatus) }
                         SettingsAction("ЛАУНЧЕР ПО УМОЛЧАНИЮ", skin.accent, onSetDefaultLauncher, Modifier.fillMaxWidth())
                         Text("Android откроет системный экран выбора приложения «Главный экран». Подтвердите ShadowDeck на телевизоре.", color = Color(0xFF9CA3AD), fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp))
                     }
@@ -368,7 +418,7 @@ private fun SettingsToggleRow(title: String, description: String, enabled: Boole
         Modifier.fillMaxWidth().padding(bottom = 10.dp)
             .onFocusChanged { focused = it.isFocused }
             .clip(RoundedCornerShape(12.dp))
-            .background(Color.White.copy(alpha = if (focused) .075f else .025f))
+            .background(Color.White.copy(alpha = if (focused) .035f else .018f))
             .border(if (focused) 2.dp else 1.dp, if (focused) accent else if (enabled) accent.copy(alpha = .48f) else Color.White.copy(alpha = .10f), RoundedCornerShape(12.dp))
             .clickable(onClick = onToggle).focusable()
             .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -425,7 +475,7 @@ private fun SettingsAction(
     Box(
         modifier.height(42.dp).onFocusChanged { focused = it.isFocused }
             .clip(RoundedCornerShape(11.dp))
-            .background(accent.copy(alpha = if (active) .10f else .045f))
+            .background(accent.copy(alpha = if (active) .08f else .03f))
             .border(if (focused) 2.dp else 1.dp, accent.copy(alpha = if (active) 1f else .42f), RoundedCornerShape(11.dp))
             .clickable(onClick = onClick)
             .focusable()

@@ -47,6 +47,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -121,6 +122,14 @@ fun ShadowDeckRoot(homeTick: Int) {
     var showAppLabels by remember { mutableStateOf(prefs.getBoolean("shadowdeck_show_app_labels", true)) }
     var appSortMode by remember { mutableStateOf(prefs.getString("shadowdeck_app_sort", "DEFAULT") ?: "DEFAULT") }
     var weatherPosition by remember { mutableStateOf(prefs.getString("shadowdeck_weather_position", "RIGHT") ?: "RIGHT") }
+    var showPinnedOnly by remember { mutableStateOf(prefs.getBoolean("shadowdeck_pinned_only", false)) }
+    var fahrenheit by remember { mutableStateOf(prefs.getBoolean("shadowdeck_fahrenheit", false)) }
+    var animateWeather by remember { mutableStateOf(prefs.getBoolean("shadowdeck_weather_animation", true)) }
+    var clock24Hour by remember { mutableStateOf(prefs.getBoolean("shadowdeck_clock_24h", true)) }
+    var focusEffects by remember { mutableStateOf(prefs.getBoolean("shadowdeck_focus_effects", true)) }
+    var showThermals by remember { mutableStateOf(prefs.getBoolean("shadowdeck_status_thermals", true)) }
+    var showTraffic by remember { mutableStateOf(prefs.getBoolean("shadowdeck_status_traffic", true)) }
+    var showVpnStatus by remember { mutableStateOf(prefs.getBoolean("shadowdeck_status_vpn", true)) }
     var showWeatherDialog by remember { mutableStateOf(false) }
     var weatherRefreshTick by remember { mutableStateOf(0) }
     var city by remember { mutableStateOf(loadCity(prefs)) }
@@ -156,6 +165,9 @@ fun ShadowDeckRoot(homeTick: Int) {
     val pinnedApps = remember(orderedApps, pinnedPackages) {
         pinnedPackages.mapNotNull { pkg -> orderedApps.firstOrNull { it.packageName == pkg } }
     }
+    val visibleApps = remember(orderedApps, pinnedPackages, showPinnedOnly) {
+        if (showPinnedOnly) orderedApps.filter { it.packageName in pinnedPackages } else orderedApps
+    }
 
     LaunchedEffect(selectedShell) {
         prefs.edit().putString("s_shell", selectedShell.name).apply()
@@ -170,6 +182,14 @@ fun ShadowDeckRoot(homeTick: Int) {
     LaunchedEffect(showAppLabels) { prefs.edit().putBoolean("shadowdeck_show_app_labels", showAppLabels).apply() }
     LaunchedEffect(appSortMode) { prefs.edit().putString("shadowdeck_app_sort", appSortMode).apply() }
     LaunchedEffect(weatherPosition) { prefs.edit().putString("shadowdeck_weather_position", weatherPosition).apply() }
+    LaunchedEffect(showPinnedOnly) { prefs.edit().putBoolean("shadowdeck_pinned_only", showPinnedOnly).apply() }
+    LaunchedEffect(fahrenheit) { prefs.edit().putBoolean("shadowdeck_fahrenheit", fahrenheit).apply() }
+    LaunchedEffect(animateWeather) { prefs.edit().putBoolean("shadowdeck_weather_animation", animateWeather).apply() }
+    LaunchedEffect(clock24Hour) { prefs.edit().putBoolean("shadowdeck_clock_24h", clock24Hour).apply() }
+    LaunchedEffect(focusEffects) { prefs.edit().putBoolean("shadowdeck_focus_effects", focusEffects).apply() }
+    LaunchedEffect(showThermals) { prefs.edit().putBoolean("shadowdeck_status_thermals", showThermals).apply() }
+    LaunchedEffect(showTraffic) { prefs.edit().putBoolean("shadowdeck_status_traffic", showTraffic).apply() }
+    LaunchedEffect(showVpnStatus) { prefs.edit().putBoolean("shadowdeck_status_vpn", showVpnStatus).apply() }
     LaunchedEffect(city, weatherRefreshTick) {
         saveCity(prefs, city)
         while (true) {
@@ -249,7 +269,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                 Spacer(Modifier.weight(1f))
                 if (showWeather && weatherPosition == "LEFT") {
                     Spacer(Modifier.width(14.dp))
-                    ShadowDeckWeatherHeader(weather, city.name, skin) { showWeatherDialog = true }
+                    ShadowDeckWeatherHeader(weather, city.name, skin, fahrenheit, animateWeather, clock24Hour) { showWeatherDialog = true }
                 }
                 Spacer(Modifier.weight(1f))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -258,6 +278,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                             item = item,
                             selected = destination == item,
                             skin = skin,
+                            focusEffects = focusEffects,
                             modifier = if (index == 0) Modifier.focusRequester(initialFocus) else Modifier,
                             onClick = { if (item == ShadowDeckDestination.SETTINGS) showSettings = true else destination = item }
                         )
@@ -265,7 +286,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                 }
                 if (showWeather && weatherPosition == "RIGHT") {
                     Spacer(Modifier.width(12.dp))
-                    ShadowDeckWeatherHeader(weather, city.name, skin) { showWeatherDialog = true }
+                    ShadowDeckWeatherHeader(weather, city.name, skin, fahrenheit, animateWeather, clock24Hour) { showWeatherDialog = true }
                 }
              }
 
@@ -292,7 +313,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 items(pinnedApps, key = { it.packageName }) { app ->
-                                    DockAppCard(app = app, skin = skin, tileSize = selectedTileSize, showLabel = showAppLabels) {
+                                    DockAppCard(app = app, skin = skin, tileSize = selectedTileSize, showLabel = showAppLabels, focusEffects = focusEffects) {
                                         launchPackage(context, app.packageName)
                                     }
                                 }
@@ -309,7 +330,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                             loadError -> EmptyState("Не удалось получить список приложений", "Проверьте доступ к каталогу приложений.")
                             apps.isEmpty() -> EmptyState("Приложения не найдены", "На устройстве пока нет доступных приложений для запуска.")
                             else -> AppGrid(
-                                apps = orderedApps,
+                                apps = visibleApps,
                                 pinnedPackages = pinnedPackages.toSet(),
                                 skin = skin,
                                 tileSize = selectedTileSize,
@@ -333,7 +354,7 @@ fun ShadowDeckRoot(homeTick: Int) {
             }
             }
             if (destination == ShadowDeckDestination.HOME && showSystemStats) {
-                ShadowDeckSystemStatusBar(context, skin, Modifier.padding(top = 3.dp))
+                ShadowDeckSystemStatusBar(context, skin, Modifier.padding(top = 3.dp), showThermals, showTraffic, showVpnStatus)
             }
         }
         if (showSettings) {
@@ -348,7 +369,23 @@ fun ShadowDeckRoot(homeTick: Int) {
                 showAppLabels = showAppLabels,
                 weatherPosition = weatherPosition,
                 appSortMode = appSortMode,
+                showPinnedOnly = showPinnedOnly,
+                fahrenheit = fahrenheit,
+                animateWeather = animateWeather,
+                clock24Hour = clock24Hour,
+                focusEffects = focusEffects,
+                showThermals = showThermals,
+                showTraffic = showTraffic,
+                showVpnStatus = showVpnStatus,
                 onAppSortMode = { appSortMode = it },
+                onTogglePinnedOnly = { showPinnedOnly = it },
+                onToggleFahrenheit = { fahrenheit = it },
+                onToggleWeatherAnimation = { animateWeather = it },
+                onToggleClock24Hour = { clock24Hour = it },
+                onToggleFocusEffects = { focusEffects = it },
+                onToggleThermals = { showThermals = it },
+                onToggleTraffic = { showTraffic = it },
+                onToggleVpnStatus = { showVpnStatus = it },
                 wallpaperLabel = when {
                     videoUri.isNotBlank() -> "Видеофон выбран"
                     wallpaperUri.isNotBlank() -> "Обои выбраны"
@@ -378,8 +415,8 @@ fun ShadowDeckRoot(homeTick: Int) {
             WeatherDialog(
                 weather = weather!!,
                 accent = skin.accent,
-                fahrenheit = false,
-                animated = true,
+                fahrenheit = fahrenheit,
+                animated = animateWeather,
                 speed = 1f,
                 onChangeCity = { showWeatherDialog = false; showCityPicker = true },
                 onRefresh = {
@@ -423,6 +460,7 @@ private fun TopNavItem(
     item: ShadowDeckDestination,
     selected: Boolean,
     skin: Skin,
+    focusEffects: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
@@ -431,13 +469,18 @@ private fun TopNavItem(
         modifier = modifier.clip(RoundedCornerShape(22.dp))
             .background(
                 when {
-                    focused -> skin.surface.copy(alpha = .18f)
-                    selected -> skin.accent.copy(alpha = .24f)
+                    focused -> skin.accent.copy(alpha = .075f)
+                    selected -> skin.accent.copy(alpha = .12f)
                     else -> skin.surface.copy(alpha = .22f)
                 }
             )
+            .graphicsLayer {
+                val scale = if (focused && focusEffects) 1.025f else 1f
+                scaleX = scale
+                scaleY = scale
+            }
             .border(
-                width = if (focused) 2.dp else if (selected) 1.6.dp else 1.dp,
+                width = if (focused) 1.8.dp else if (selected) 1.3.dp else 1.dp,
                 color = when { focused -> skin.accent; selected -> skin.accent.copy(alpha = .88f); else -> skin.line.copy(alpha = .95f) },
                 shape = RoundedCornerShape(22.dp)
             )
@@ -456,7 +499,7 @@ private fun TopNavItem(
 }
 
 @Composable
-private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showLabel: Boolean, onClick: () -> Unit) {
+private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showLabel: Boolean, focusEffects: Boolean, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val dimensions = when (tileSize) {
         TileSize.S -> 148.dp to 76.dp
@@ -468,7 +511,12 @@ private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showL
         modifier = Modifier.width(dimensions.first).height(dimensions.second)
             .onFocusChanged { focused = it.isFocused }
             .clip(shape)
-            .background(Brush.linearGradient(listOf(skin.surface.copy(alpha = if (focused) .18f else .48f), skin.surface.copy(alpha = .12f))))
+            .graphicsLayer {
+                val scale = if (focused && focusEffects) 1.025f else 1f
+                scaleX = scale
+                scaleY = scale
+            }
+            .background(Brush.linearGradient(listOf(skin.surface.copy(alpha = if (focused) .09f else .30f), skin.surface.copy(alpha = .08f))))
             .then(if (focused) Modifier.border(2.dp, skin.accent, shape) else Modifier.border(1.dp, skin.line, shape))
             .clickable(onClick = onClick)
             .focusable()
