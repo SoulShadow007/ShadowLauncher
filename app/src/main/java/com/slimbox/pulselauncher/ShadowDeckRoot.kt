@@ -106,132 +106,180 @@ fun ShadowDeckRoot(homeTick: Int) {
     }
     val dateLabel = remember { SimpleDateFormat("EEEE, d MMMM", Locale("ru")).format(Date()).replaceFirstChar { it.uppercase() } }
 
-    Row(
+    Box(
         modifier = Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF171A20), DeckBackground, Color(0xFF07080A))))
-            .padding(start = 42.dp, end = 42.dp, top = 30.dp, bottom = 28.dp)
-    ) {
-        Column(modifier = Modifier.width(190.dp).fillMaxSize()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
-                        .background(Brush.linearGradient(listOf(DeckAccent, Color(0xFF526DFF)))),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("S", color = Color(0xFF07101D), fontSize = 25.sp, fontWeight = FontWeight.Black)
-                }
-                Spacer(Modifier.width(11.dp))
-                Column {
-                    Text("SHADOW", color = DeckText, fontSize = 17.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                    Text("DECK", color = DeckAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
-                }
-            }
-            Spacer(Modifier.height(44.dp))
-            Text("МЕНЮ", color = DeckMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, modifier = Modifier.padding(start = 15.dp, bottom = 13.dp))
-            ShadowDeckDestination.entries.forEachIndexed { index, item ->
-                DeckNavItem(
-                    item = item,
-                    selected = destination == item,
-                    modifier = if (index == 0) Modifier.focusRequester(initialFocus) else Modifier,
-                    onClick = { destination = item }
+            .background(
+                Brush.linearGradient(
+                    colorStops = arrayOf(
+                        0f to Color(0xFF111820),
+                        .42f to Color(0xFF080D13),
+                        1f to Color(0xFF05070A)
+                    )
                 )
-                Spacer(Modifier.height(8.dp))
-            }
-            Spacer(Modifier.weight(1f))
-            Box(Modifier.fillMaxWidth().height(1.dp).background(DeckLine))
-            Spacer(Modifier.height(16.dp))
-            Text("SHADOWDECK", color = DeckMuted, fontSize = 10.sp, letterSpacing = 1.4.sp)
-            Text("ТВ-ОБОЛОЧКА", color = DeckMuted.copy(alpha = .55f), fontSize = 9.sp, letterSpacing = 1.2.sp, modifier = Modifier.padding(top = 4.dp))
-        }
-
-        Column(modifier = Modifier.fillMaxSize().padding(start = 30.dp)) {
+            )
+    ) {
+        // Soft ambient light gives the wallpaper-like depth without loading remote artwork.
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.radialGradient(
+                    colors = listOf(Color(0x263E6572), Color(0x102C4854), Color.Transparent),
+                    radius = 1050f
+                )
+            )
+        )
+        Column(
+            modifier = Modifier.fillMaxSize().padding(start = 54.dp, end = 54.dp, top = 30.dp, bottom = 34.dp)
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 26.dp),
+                modifier = Modifier.fillMaxWidth().height(62.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text(dateLabel, color = DeckMuted, fontSize = 13.sp)
-                    Text(
-                        when (destination) {
-                            ShadowDeckDestination.HOME -> "Всё под рукой"
-                            ShadowDeckDestination.APPS -> "Ваша библиотека"
-                            ShadowDeckDestination.SETTINGS -> "Персонализация"
-                        },
-                        color = DeckText, fontSize = 29.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(top = 3.dp)
-                    )
+                    Text("SHADOWDECK", color = DeckText, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+                    Text(dateLabel, color = DeckMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
                 }
                 Spacer(Modifier.weight(1f))
-                StatusPill(label = if (loading) "ЗАГРУЗКА" else "${apps.size} ПРИЛОЖЕНИЙ", dot = if (loading) DeckMuted else Color(0xFF62D6A2))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ShadowDeckDestination.entries.forEachIndexed { index, item ->
+                        TopNavItem(
+                            item = item,
+                            selected = destination == item,
+                            modifier = if (index == 0) Modifier.focusRequester(initialFocus) else Modifier,
+                            onClick = { destination = item }
+                        )
+                    }
+                }
+                Spacer(Modifier.width(18.dp))
+                StatusPill(label = if (loading) "ЗАГРУЗКА" else "${apps.size} ПРИЛОЖЕНИЙ", dot = if (loading) DeckMuted else Color(0xFF75C9AA))
             }
+
+            Spacer(Modifier.height(26.dp))
 
             when (destination) {
                 ShadowDeckDestination.HOME -> {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 15.dp)) {
-                        Text("Избранное", color = DeckText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.width(10.dp))
-                        Text("${pinnedApps.size}", color = DeckAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.weight(1f))
-                        Text("Удерживайте OK на приложении, чтобы закрепить", color = DeckMuted, fontSize = 11.sp)
-                    }
-                    when {
-                        loading -> LoadingState()
-                        loadError -> EmptyState("Не удалось загрузить приложения", "Попробуйте вернуться на главный экран.")
-                        pinnedApps.isEmpty() -> EmptyState("Здесь появится ваше избранное", "Откройте «Приложения» и удерживайте OK на нужной карточке.")
-                        else -> {
-                            val featured = pinnedApps.first()
-                            Column(modifier = Modifier.fillMaxSize()) {
-                                FeaturedAppCard(
-                                    app = featured,
-                                    onClick = { launchPackage(context, featured.packageName) }
-                                )
-                                if (pinnedApps.size > 1) {
-                                    Text("БЫСТРЫЙ ДОСТУП", color = DeckMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, modifier = Modifier.padding(top = 21.dp, bottom = 12.dp))
-                                    AppGrid(
-                                        apps = pinnedApps.drop(1),
-                                        pinnedPackages = pinnedPackages.toSet(),
-                                        onLaunch = { launchPackage(context, it.packageName) },
-                                        onTogglePin = { app ->
-                                            val updated = pinnedPackages.filterNot { it == app.packageName }
-                                            savePinned(prefs, updated)
-                                            pinnedPackages = updated
-                                        },
-                                        compact = true
+                    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+                        Text("ВАШЕ ПРОСТРАНСТВО", color = DeckAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+                        Text("Избранное", color = DeckText, fontSize = 34.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                        Text("Самое нужное — всегда под рукой", color = DeckMuted, fontSize = 14.sp, modifier = Modifier.padding(top = 5.dp, bottom = 27.dp))
+                        when {
+                            loading -> LoadingState()
+                            loadError -> EmptyState("Не удалось загрузить приложения", "Попробуйте вернуться на главный экран.")
+                            pinnedApps.isEmpty() -> EmptyState("Здесь пока пусто", "Откройте «Приложения» и удерживайте OK на нужной карточке.")
+                            else -> LazyRow(
+                                modifier = Modifier.fillMaxWidth().height(190.dp),
+                                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp)
+                            ) {
+                                items(pinnedApps, key = { it.packageName }) { app ->
+                                    DockAppCard(
+                                        app = app,
+                                        onClick = { launchPackage(context, app.packageName) }
                                     )
                                 }
                             }
                         }
+                        Spacer(Modifier.height(22.dp))
+                        Text("Удерживайте OK на приложении, чтобы добавить его в избранное", color = DeckMuted.copy(alpha = .72f), fontSize = 11.sp)
                     }
                 }
                 ShadowDeckDestination.APPS -> {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 15.dp)) {
-                        Text("Все установленные приложения", color = DeckMuted, fontSize = 13.sp)
-                        Spacer(Modifier.weight(1f))
-                        Text("OK — открыть   ·   удержание OK — избранное", color = DeckMuted, fontSize = 11.sp)
-                    }
-                    when {
-                        loading -> LoadingState()
-                        loadError -> EmptyState("Не удалось получить список приложений", "Проверьте доступ к каталогу приложений.")
-                        apps.isEmpty() -> EmptyState("Приложения не найдены", "На устройстве пока нет доступных приложений для запуска.")
-                        else -> AppGrid(
-                            apps = apps,
-                            pinnedPackages = pinnedPackages.toSet(),
-                            onLaunch = { launchPackage(context, it.packageName) },
-                            onTogglePin = { app ->
-                                val updated = if (app.packageName in pinnedPackages) pinnedPackages.filterNot { it == app.packageName } else pinnedPackages + app.packageName
-                                savePinned(prefs, updated)
-                                pinnedPackages = updated
-                            }
-                        )
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Text("Библиотека", color = DeckText, fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Все установленные приложения", color = DeckMuted, fontSize = 13.sp, modifier = Modifier.padding(top = 5.dp, bottom = 16.dp))
+                        when {
+                            loading -> LoadingState()
+                            loadError -> EmptyState("Не удалось получить список приложений", "Проверьте доступ к каталогу приложений.")
+                            apps.isEmpty() -> EmptyState("Приложения не найдены", "На устройстве пока нет доступных приложений для запуска.")
+                            else -> AppGrid(
+                                apps = apps,
+                                pinnedPackages = pinnedPackages.toSet(),
+                                onLaunch = { launchPackage(context, it.packageName) },
+                                onTogglePin = { app ->
+                                    val updated = if (app.packageName in pinnedPackages) pinnedPackages.filterNot { it == app.packageName } else pinnedPackages + app.packageName
+                                    savePinned(prefs, updated)
+                                    pinnedPackages = updated
+                                }
+                            )
+                        }
                     }
                 }
-                ShadowDeckDestination.SETTINGS -> SettingsOverview(
-                    appCount = apps.size,
-                    pinnedCount = pinnedApps.size,
-                    loading = loading
-                )
+                ShadowDeckDestination.SETTINGS -> {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Text("Настройки", color = DeckText, fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Ваш ShadowDeck", color = DeckMuted, fontSize = 13.sp, modifier = Modifier.padding(top = 5.dp, bottom = 18.dp))
+                        SettingsOverview(appCount = apps.size, pinnedCount = pinnedApps.size, loading = loading)
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun TopNavItem(
+    item: ShadowDeckDestination,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        modifier = modifier.clip(RoundedCornerShape(22.dp))
+            .background(
+                when {
+                    focused -> Color(0xD92E3A43)
+                    selected -> Color(0x663D5963)
+                    else -> Color.Transparent
+                }
+            )
+            .then(if (focused) Modifier.border(1.5.dp, Color(0xFFB7D4D2), RoundedCornerShape(22.dp)) else Modifier)
+            .clickable(onClick = onClick)
+            .focusable()
+            .onFocusChanged { focused = it.isFocused }
+            .padding(horizontal = 18.dp, vertical = 11.dp)
+    ) {
+        Text(
+            item.title,
+            color = if (focused || selected) Color(0xFFF4F7F5) else DeckMuted,
+            fontSize = 12.sp,
+            fontWeight = if (focused || selected) FontWeight.SemiBold else FontWeight.Medium
+        )
+    }
+}
+
+@Composable
+private fun DockAppCard(app: InstalledApp, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Column(
+        modifier = Modifier.width(132.dp).height(164.dp)
+            .scale(if (focused) 1.08f else 1f)
+            .onFocusChanged { focused = it.isFocused }
+            .clip(RoundedCornerShape(22.dp))
+            .background(if (focused) Color(0xB83A4A52) else Color(0x42252F36))
+            .then(
+                if (focused) Modifier.border(2.dp, Color(0xFFC4DEDA), RoundedCornerShape(22.dp))
+                else Modifier.border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(22.dp))
+            )
+            .clickable(onClick = onClick)
+            .focusable()
+            .padding(horizontal = 12.dp, vertical = 15.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Image(
+            bitmap = app.icon,
+            contentDescription = app.label,
+            modifier = Modifier.size(68.dp).clip(RoundedCornerShape(17.dp))
+        )
+        Text(
+            app.label,
+            color = if (focused) Color.White else DeckText,
+            fontSize = 12.sp,
+            fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 13.dp)
+        )
     }
 }
 
