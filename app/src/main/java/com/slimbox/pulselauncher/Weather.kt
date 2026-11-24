@@ -197,7 +197,7 @@ object WeatherRepo {
         val url = "https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}" +
             "&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min" +
-            "&wind_speed_unit=ms&timezone=auto&forecast_days=5"
+            "&wind_speed_unit=ms&timezone=auto&forecast_days=7"
         val root = JSONObject(httpGet(url))
         val cur = root.getJSONObject("current")
         val daily = root.getJSONObject("daily")
@@ -489,7 +489,7 @@ fun WeatherDialog(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             modifier = Modifier
-                .width(560.dp)
+                .width(760.dp)
                 .skinSurface(skin, false, accent, cornerDp = minOf(skin.corner, 18), opaque = true)
                 .padding(24.dp)
         ) {
