@@ -1,6 +1,12 @@
 package com.slimbox.pulselauncher
 
 import android.os.SystemClock
+import android.content.Intent
+import android.net.Uri
+import android.widget.VideoView
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -55,6 +61,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import coil.compose.AsyncImage
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -84,6 +94,35 @@ fun ShadowDeckRoot(homeTick: Int) {
     val initialFocus = remember { FocusRequester() }
 
     var destination by remember { mutableStateOf(ShadowDeckDestination.HOME) }
+    var selectedShell by remember {
+        mutableStateOf(
+            runCatching { Shell.valueOf(prefs.getString("s_shell", Shell.GRAPHITE.name) ?: Shell.GRAPHITE.name) }
+                .getOrDefault(Shell.GRAPHITE)
+        )
+    }
+    val skin = remember(selectedShell) { skinFor(selectedShell) }
+    var showSettings by remember { mutableStateOf(false) }
+    var showCityPicker by remember { mutableStateOf(false) }
+    var city by remember { mutableStateOf(loadCity(prefs)) }
+    var weather by remember { mutableStateOf(loadWeatherCache(prefs, city)) }
+    var wallpaperUri by remember { mutableStateOf(prefs.getString("shadowdeck_wallpaper_uri", "") ?: "") }
+    var videoUri by remember { mutableStateOf(prefs.getString("shadowdeck_video_uri", "") ?: "") }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+            wallpaperUri = uri.toString()
+            videoUri = ""
+            prefs.edit().putString("shadowdeck_wallpaper_uri", wallpaperUri).remove("shadowdeck_video_uri").apply()
+        }
+    }
+    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+            videoUri = uri.toString()
+            wallpaperUri = ""
+            prefs.edit().putString("shadowdeck_video_uri", videoUri).remove("shadowdeck_wallpaper_uri").apply()
+        }
+    }
     var apps by remember { mutableStateOf<List<InstalledApp>>(emptyList()) }
     var pinnedPackages by remember { mutableStateOf(loadPinned(prefs)) }
     var loading by remember { mutableStateOf(true) }
@@ -108,23 +147,62 @@ fun ShadowDeckRoot(homeTick: Int) {
     }
     val dateLabel = remember { SimpleDateFormat("EEEE, d MMMM", Locale("ru")).format(Date()).replaceFirstChar { it.uppercase() } }
 
+    LaunchedEffect(selectedShell) {
+        prefs.edit().putString("s_shell", selectedShell.name).apply()
+    }
+    LaunchedEffect(city) {
+        saveCity(prefs, city)
+        while (true) {
+            try {
+                val fresh = WeatherRepo.fetch(city)
+                weather = fresh
+                prefs.edit().putString("w_cache", fresh.toJson()).apply()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) { }
+            delay(30 * 60 * 1000L)
+        }
+    }
+    BackHandler(enabled = showCityPicker || showSettings) {
+        if (showCityPicker) showCityPicker = false else showSettings = false
+    }
+
     Box(
-        modifier = Modifier.fillMaxSize()
-            .background(
-                Brush.linearGradient(
-                    colorStops = arrayOf(
-                        0f to Color(0xFF111820),
-                        .42f to Color(0xFF080D13),
-                        1f to Color(0xFF05070A)
-                    )
-                )
-            )
+        modifier = Modifier.fillMaxSize().background(skin.bg)
     ) {
+        if (videoUri.isNotBlank()) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    VideoView(ctx).also { view ->
+                        view.tag = videoUri
+                        view.setVideoURI(Uri.parse(videoUri))
+                        view.setOnPreparedListener { player ->
+                            player.isLooping = true
+                            player.setVolume(0f, 0f)
+                            player.start()
+                        }
+                        view.setOnErrorListener { _, _, _ -> true }
+                    }
+                },
+                update = { view ->
+                    if (view.tag != videoUri) {
+                        view.tag = videoUri
+                        view.setVideoURI(Uri.parse(videoUri))
+                    }
+                }
+            )
+        } else if (wallpaperUri.isNotBlank()) {
+            AsyncImage(model = wallpaperUri, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        }
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+            listOf(skin.bg.copy(alpha = if (wallpaperUri.isNotBlank() || videoUri.isNotBlank()) .52f else .12f), skin.bg.copy(alpha = .88f))
+        )))
         // Soft ambient light gives the wallpaper-like depth without loading remote artwork.
         Box(
             Modifier.fillMaxSize().background(
                 Brush.radialGradient(
-                    colors = listOf(Color(0x263E6572), Color(0x102C4854), Color.Transparent),
+                    colors = listOf(skin.accent.copy(alpha = .13f), skin.accent.copy(alpha = .045f), Color.Transparent),
                     radius = 1050f
                 )
             )
@@ -137,8 +215,8 @@ fun ShadowDeckRoot(homeTick: Int) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text("SHADOWDECK", color = DeckText, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
-                    Text(dateLabel, color = DeckMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+                    Text(if (selectedShell == Shell.REELO_CINEMA) "REELO" else "SHADOWDECK", color = skin.text, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = if (selectedShell == Shell.REELO_CINEMA) 2.sp else 3.sp)
+                    Text(dateLabel, color = skin.dim, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
                 }
                 Spacer(Modifier.weight(1f))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -147,22 +225,26 @@ fun ShadowDeckRoot(homeTick: Int) {
                             item = item,
                             selected = destination == item,
                             modifier = if (index == 0) Modifier.focusRequester(initialFocus) else Modifier,
-                            onClick = { destination = item }
+                            onClick = { if (item == ShadowDeckDestination.SETTINGS) showSettings = true else destination = item }
                         )
                     }
                 }
                 Spacer(Modifier.width(18.dp))
-                StatusPill(label = if (loading) "ЗАГРУЗКА" else "${apps.size} ПРИЛОЖЕНИЙ", dot = if (loading) DeckMuted else Color(0xFF75C9AA))
+                StatusPill(label = if (loading) "ЗАГРУЗКА" else "${apps.size} ПРИЛОЖЕНИЙ", dot = if (loading) skin.dim else Color(0xFF75C9AA))
             }
 
-            Spacer(Modifier.height(26.dp))
+            Spacer(Modifier.height(16.dp))
+            if (destination == ShadowDeckDestination.HOME) {
+                ShadowDeckDashboard(context, skin, weather, city.name) { showCityPicker = true }
+                Spacer(Modifier.height(18.dp))
+            }
 
             when (destination) {
                 ShadowDeckDestination.HOME -> {
                     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
-                        Text("ВАШЕ ПРОСТРАНСТВО", color = DeckAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
-                        Text("Избранное", color = DeckText, fontSize = 34.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
-                        Text("Самое нужное — всегда под рукой", color = DeckMuted, fontSize = 14.sp, modifier = Modifier.padding(top = 5.dp, bottom = 27.dp))
+                        Text(if (selectedShell == Shell.REELO_CINEMA) "ПЕРСОНАЛЬНЫЙ КИНОТЕАТР" else "ВАШЕ ПРОСТРАНСТВО", color = skin.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+                        Text(if (selectedShell == Shell.REELO_CINEMA) "Продолжить просмотр" else "Избранное", color = skin.text, fontSize = 34.sp, fontWeight = skin.headingWeight, modifier = Modifier.padding(top = 8.dp))
+                        Text(if (selectedShell == Shell.REELO_CINEMA) "Ваши любимые приложения и кино — в одном месте" else "Самое нужное — всегда под рукой", color = skin.dim, fontSize = 14.sp, modifier = Modifier.padding(top = 5.dp, bottom = 27.dp))
                         when {
                             loading -> LoadingState()
                             loadError -> EmptyState("Не удалось загрузить приложения", "Попробуйте вернуться на главный экран.")
@@ -175,6 +257,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                                 items(pinnedApps, key = { it.packageName }) { app ->
                                     DockAppCard(
                                         app = app,
+                                        skin = skin,
                                         onClick = { launchPackage(context, app.packageName) }
                                     )
                                 }
@@ -186,8 +269,8 @@ fun ShadowDeckRoot(homeTick: Int) {
                 }
                 ShadowDeckDestination.APPS -> {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        Text("Библиотека", color = DeckText, fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Все установленные приложения", color = DeckMuted, fontSize = 13.sp, modifier = Modifier.padding(top = 5.dp, bottom = 16.dp))
+                        Text("Библиотека", color = skin.text, fontSize = 32.sp, fontWeight = skin.headingWeight)
+                        Text("Все установленные приложения", color = skin.dim, fontSize = 13.sp, modifier = Modifier.padding(top = 5.dp, bottom = 16.dp))
                         when {
                             loading -> LoadingState()
                             loadError -> EmptyState("Не удалось получить список приложений", "Проверьте доступ к каталогу приложений.")
@@ -195,6 +278,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                             else -> AppGrid(
                                 apps = apps,
                                 pinnedPackages = pinnedPackages.toSet(),
+                                skin = skin,
                                 onLaunch = { launchPackage(context, it.packageName) },
                                 onTogglePin = { app ->
                                     val updated = if (app.packageName in pinnedPackages) pinnedPackages.filterNot { it == app.packageName } else pinnedPackages + app.packageName
@@ -214,6 +298,33 @@ fun ShadowDeckRoot(homeTick: Int) {
                 }
             }
         }
+        if (showSettings) {
+            ShadowDeckSettingsDialog(
+                skin = skin,
+                selectedShell = selectedShell,
+                wallpaperLabel = when {
+                    videoUri.isNotBlank() -> "Видеофон выбран"
+                    wallpaperUri.isNotBlank() -> "Обои выбраны"
+                    else -> "Используется фон темы"
+                },
+                onSelectShell = { selectedShell = it },
+                onPickImage = { imagePicker.launch(arrayOf("image/*")) },
+                onPickVideo = { videoPicker.launch(arrayOf("video/*")) },
+                onClearWallpaper = {
+                    wallpaperUri = ""
+                    videoUri = ""
+                    prefs.edit().remove("shadowdeck_wallpaper_uri").remove("shadowdeck_video_uri").apply()
+                },
+                onDismiss = { showSettings = false }
+            )
+        }
+        if (showCityPicker) {
+            CityPickerDialog(
+                accent = skin.accent,
+                onPick = { city = it; showCityPicker = false },
+                onDismiss = { showCityPicker = false }
+            )
+        }
     }
 }
 
@@ -221,6 +332,7 @@ fun ShadowDeckRoot(homeTick: Int) {
 private fun TopNavItem(
     item: ShadowDeckDestination,
     selected: Boolean,
+    skin: Skin,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
@@ -229,12 +341,12 @@ private fun TopNavItem(
         modifier = modifier.clip(RoundedCornerShape(22.dp))
             .background(
                 when {
-                    focused -> Color(0xD92E3A43)
-                    selected -> Color(0x663D5963)
+                    focused -> skin.surface.copy(alpha = .92f)
+                    selected -> skin.accent.copy(alpha = .18f)
                     else -> Color.Transparent
                 }
             )
-            .then(if (focused) Modifier.border(1.5.dp, Color(0xFFB7D4D2), RoundedCornerShape(22.dp)) else Modifier)
+            .then(if (focused) Modifier.border(1.5.dp, skin.accent, RoundedCornerShape(22.dp)) else Modifier)
             .clickable(onClick = onClick)
             .focusable()
             .onFocusChanged { focused = it.isFocused }
@@ -242,7 +354,7 @@ private fun TopNavItem(
     ) {
         Text(
             item.title,
-            color = if (focused || selected) Color(0xFFF4F7F5) else DeckMuted,
+            color = if (focused || selected) skin.text else skin.dim,
             fontSize = 12.sp,
             fontWeight = if (focused || selected) FontWeight.SemiBold else FontWeight.Medium
         )
@@ -250,17 +362,17 @@ private fun TopNavItem(
 }
 
 @Composable
-private fun DockAppCard(app: InstalledApp, onClick: () -> Unit) {
+private fun DockAppCard(app: InstalledApp, skin: Skin, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier.width(132.dp).height(164.dp)
             .scale(if (focused) 1.08f else 1f)
             .onFocusChanged { focused = it.isFocused }
             .clip(RoundedCornerShape(22.dp))
-            .background(if (focused) Color(0xB83A4A52) else Color(0x42252F36))
+            .background(if (focused) skin.accent.copy(alpha = if (focused) .28f else .08f))
             .then(
-                if (focused) Modifier.border(2.dp, Color(0xFFC4DEDA), RoundedCornerShape(22.dp))
-                else Modifier.border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(22.dp))
+                if (focused) Modifier.border(2.dp, skin.accent, RoundedCornerShape(22.dp))
+                else Modifier.border(1.dp, skin.line, RoundedCornerShape(22.dp))
             )
             .clickable(onClick = onClick)
             .focusable()
@@ -275,7 +387,7 @@ private fun DockAppCard(app: InstalledApp, onClick: () -> Unit) {
         )
         Text(
             app.label,
-            color = if (focused) Color.White else DeckText,
+            color = skin.text,
             fontSize = 12.sp,
             fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
@@ -366,6 +478,7 @@ private fun FeaturedAppCard(app: InstalledApp, onClick: () -> Unit) {
 private fun AppGrid(
     apps: List<InstalledApp>,
     pinnedPackages: Set<String>,
+    skin: Skin,
     onLaunch: (InstalledApp) -> Unit,
     onTogglePin: (InstalledApp) -> Unit,
     compact: Boolean = false
@@ -381,6 +494,7 @@ private fun AppGrid(
             DeckAppCard(
                 app = app,
                 pinned = app.packageName in pinnedPackages,
+                skin = skin,
                 compact = compact,
                 onClick = { onLaunch(app) },
                 onLongClick = { onTogglePin(app) }
@@ -393,6 +507,7 @@ private fun AppGrid(
 private fun DeckAppCard(
     app: InstalledApp,
     pinned: Boolean,
+    skin: Skin,
     compact: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit
@@ -408,10 +523,10 @@ private fun DeckAppCard(
             .onFocusChanged { focused = it.isFocused }
             .clip(RoundedCornerShape(17.dp))
             .background(
-                if (focused) Brush.linearGradient(listOf(Color(0xFF34383D), Color(0xFF24282E)))
-                else Brush.linearGradient(listOf(DeckSurfaceAlt, DeckSurface))
+                if (focused) Brush.linearGradient(listOf(skin.surface.copy(alpha = .98f), skin.accent.copy(alpha = .22f)))
+                else Brush.linearGradient(listOf(skin.surface, skin.bg.copy(alpha = .92f)))
             )
-            .then(if (focused) Modifier.border(2.dp, DeckAccent, RoundedCornerShape(17.dp)) else Modifier.border(1.dp, DeckLine, RoundedCornerShape(17.dp)))
+            .then(if (focused) Modifier.border(2.dp, skin.accent, skin.shape()) else Modifier.border(1.dp, skin.line, skin.shape()))
             .focusable()
             .onKeyEvent { event ->
                 if (event.key != Key.DirectionCenter && event.key != Key.Enter && event.key != Key.NumPadEnter) {
@@ -449,18 +564,18 @@ private fun DeckAppCard(
             Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(if (compact) 40.dp else 46.dp))
             Spacer(Modifier.height(9.dp))
             Text(
-                app.label, color = DeckText, fontSize = if (compact) 12.sp else 13.sp,
+                app.label, color = skin.text, fontSize = if (compact) 12.sp else 13.sp,
                 fontWeight = if (focused) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }
         if (pinned) {
             Box(Modifier.align(Alignment.TopEnd).clip(CircleShape).background(Color(0xFF3A352A)).padding(horizontal = 7.dp, vertical = 3.dp)) {
-                Text("★", color = DeckAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("★", color = skin.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
         if (focused) {
-            Text("OK · ОТКРЫТЬ", color = DeckAccent, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp, modifier = Modifier.align(Alignment.BottomCenter))
+            Text("OK · ОТКРЫТЬ", color = skin.accent, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp, modifier = Modifier.align(Alignment.BottomCenter))
         }
     }
 }
