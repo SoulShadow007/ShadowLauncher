@@ -112,9 +112,9 @@ fun ShadowDeckSystemStatusBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        StatusItem("CPU", temp, skin)
-        StatusItem("RAM", ram, skin)
-        StatusItem("СЕТЬ", network.kind, skin)
+        DeckStatusItem("CPU", temp, skin)
+        DeckStatusItem("RAM", ram, skin)
+        DeckStatusItem("СЕТЬ", network.kind, skin)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(6.dp).clip(CircleShape).background(if (network.vpn) Color(0xFF56D6A5) else skin.faint))
             Spacer(Modifier.width(6.dp))
@@ -124,7 +124,7 @@ fun ShadowDeckSystemStatusBar(
 }
 
 @Composable
-private fun StatusItem(label: String, value: String, skin: Skin) {
+private fun DeckStatusItem(label: String, value: String, skin: Skin) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = skin.faint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
         Spacer(Modifier.width(6.dp))
