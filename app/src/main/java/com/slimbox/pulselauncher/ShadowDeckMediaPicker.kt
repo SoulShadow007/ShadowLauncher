@@ -13,6 +13,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +23,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -73,6 +76,8 @@ fun ShadowDeckMediaPicker(
     var loading by remember(kind) { mutableStateOf(true) }
     var hasPermission by remember(kind) { mutableStateOf(false) }
     var focusedTab by remember { mutableStateOf(false) }
+    var previewEntry by remember { mutableStateOf<ShadowDeckMediaEntry?>(null) }
+    var previewFrame by remember { mutableStateOf<Bitmap?>(null) }
 
     val permission = remember(kind) {
         when {
@@ -98,6 +103,15 @@ fun ShadowDeckMediaPicker(
             entries = emptyList()
             loading = false
         }
+    }
+
+    LaunchedEffect(entries, kind) {
+        if (previewEntry == null || entries.none { it.uri == previewEntry?.uri }) previewEntry = entries.firstOrNull()
+    }
+    LaunchedEffect(previewEntry, kind) {
+        previewFrame = if (kind == ShadowDeckMediaKind.VIDEO && previewEntry != null) {
+            withContext(Dispatchers.IO) { extractVideoFrame(context, previewEntry!!.uri) }
+        } else null
     }
 
     Dialog(
@@ -137,44 +151,73 @@ fun ShadowDeckMediaPicker(
                 entries.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text("Файлы этого типа не найдены на устройстве", color = Color(0xFF9CA3AD), fontSize = 14.sp)
                 }
-                else -> LazyVerticalGrid(
-                    columns = GridCells.Fixed(5),
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(entries, key = { it.uri.toString() }) { entry ->
-                        var focused by remember(entry.uri) { mutableStateOf(false) }
-                        val videoFrame = remember(entry.uri, kind) { mutableStateOf<Bitmap?>(null) }
-                        LaunchedEffect(entry.uri, kind) {
-                            if (kind == ShadowDeckMediaKind.VIDEO) videoFrame.value = withContext(Dispatchers.IO) { extractVideoFrame(context, entry.uri) }
-                        }
-                        Column(
-                            Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color.White.copy(alpha = if (focused) .12f else .045f))
-                                .clickable { onSelect(entry.uri, kind) }
-                                .focusable()
-                                .padding(7.dp)
-                        ) {
-                            Box(Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF202630))) {
-                                if (kind == ShadowDeckMediaKind.VIDEO && videoFrame.value != null) {
-                                    Image(bitmap = videoFrame.value!!.asImageBitmap(), contentDescription = entry.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                                } else if (kind == ShadowDeckMediaKind.VIDEO) {
-                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                        Text("ПРЕВЬЮ", color = Color(0xFF9CA3AD), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                                    }
-                                } else {
-                                    AsyncImage(model = entry.uri, contentDescription = entry.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                                }
-                                if (kind == ShadowDeckMediaKind.VIDEO) {
-                                    Text("▶", color = Color.White, fontSize = 17.sp, modifier = Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = .48f), RoundedCornerShape(20.dp)).padding(horizontal = 9.dp, vertical = 4.dp))
-                                    Text(formatMediaDuration(entry.durationMs), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomEnd).padding(5.dp).background(Color.Black.copy(alpha = .72f), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 2.dp))
-                                }
+                else -> Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(4),
+                        modifier = Modifier.weight(1.7f).fillMaxHeight(),
+                        contentPadding = PaddingValues(bottom = 8.dp, end = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(9.dp),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        items(entries, key = { it.uri.toString() }) { entry ->
+                            var focused by remember(entry.uri) { mutableStateOf(false) }
+                            val videoFrame = remember(entry.uri, kind) { mutableStateOf<Bitmap?>(null) }
+                            LaunchedEffect(entry.uri, kind) {
+                                if (kind == ShadowDeckMediaKind.VIDEO) videoFrame.value = withContext(Dispatchers.IO) { extractVideoFrame(context, entry.uri) }
                             }
-                            Text(entry.name, color = Color.White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 7.dp, start = 2.dp, end = 2.dp))
+                            Column(
+                                Modifier.fillMaxWidth().onFocusChanged {
+                                    focused = it.isFocused
+                                    if (it.isFocused) previewEntry = entry
+                                }
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Color.White.copy(alpha = if (focused) .055f else .025f))
+                                    .then(if (focused || previewEntry?.uri == entry.uri) Modifier.border(1.5.dp, accent.copy(alpha = .85f), RoundedCornerShape(12.dp)) else Modifier)
+                                    .clickable { previewEntry = entry; onSelect(entry.uri, kind) }
+                                    .focusable()
+                                    .padding(7.dp)
+                            ) {
+                                Box(Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF202630))) {
+                                    if (kind == ShadowDeckMediaKind.VIDEO && videoFrame.value != null) {
+                                        Image(bitmap = videoFrame.value!!.asImageBitmap(), contentDescription = entry.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                    } else {
+                                        AsyncImage(model = entry.uri, contentDescription = entry.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                    }
+                                    if (kind == ShadowDeckMediaKind.VIDEO) {
+                                        Text("▶", color = Color.White, fontSize = 14.sp, modifier = Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = .50f), RoundedCornerShape(20.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
+                                        Text(formatMediaDuration(entry.durationMs), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomEnd).padding(5.dp).background(Color.Black.copy(alpha = .72f), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 2.dp))
+                                    }
+                                }
+                                Text(entry.name, color = Color.White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp))
+                            }
                         }
+                    }
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xFF171D26)).padding(12.dp)
+                    ) {
+                        Text(if (kind == ShadowDeckMediaKind.VIDEO) "ПРЕДПРОСМОТР ВИДЕО" else "ПРЕДПРОСМОТР ФОТО",
+                            color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Spacer(Modifier.height(10.dp))
+                        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(10.dp)).background(Color(0xFF0D1117)),
+                            contentAlignment = Alignment.Center) {
+                            val selected = previewEntry
+                            if (selected == null) Text("Выберите файл", color = Color(0xFF9CA3AD), fontSize = 12.sp)
+                            else if (kind == ShadowDeckMediaKind.VIDEO) {
+                                if (previewFrame != null) Image(bitmap = previewFrame!!.asImageBitmap(), contentDescription = selected.name,
+                                    contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(4.dp))
+                                else Text("Кадр загружается…", color = Color(0xFF9CA3AD), fontSize = 11.sp)
+                                Text("▶", color = Color.White, fontSize = 18.sp,
+                                    modifier = Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = .55f), RoundedCornerShape(30.dp)).padding(horizontal = 12.dp, vertical = 7.dp))
+                            } else AsyncImage(model = selected.uri, contentDescription = selected.name,
+                                contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(4.dp))
+                        }
+                        Text(previewEntry?.name ?: "Файл не выбран", color = Color.White, fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 10.dp))
+                        if (kind == ShadowDeckMediaKind.VIDEO && previewEntry != null) Text(formatMediaDuration(previewEntry!!.durationMs),
+                            color = Color(0xFF9CA3AD), fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
+                        Text("OK — выбрать файл", color = accent, fontSize = 10.sp, modifier = Modifier.padding(top = 12.dp))
                     }
                 }
             }

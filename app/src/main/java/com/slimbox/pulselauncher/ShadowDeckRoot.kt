@@ -309,7 +309,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                             pinnedApps.isEmpty() -> EmptyState("Здесь пока пусто", "Откройте «Приложения» и удерживайте OK на нужной карточке.")
                             else -> LazyRow(
                                 modifier = Modifier.fillMaxWidth().height(188.dp).focusGroup(),
-                                contentPadding = PaddingValues(start = 34.dp, end = 42.dp, top = 10.dp, bottom = 14.dp),
+                                contentPadding = PaddingValues(start = 54.dp, end = 64.dp, top = 10.dp, bottom = 16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -642,7 +642,7 @@ private fun AppGrid(apps: List<InstalledApp>, pinnedPackages: Set<String>, showL
             Text("Удерживайте OK — избранное", color = skin.dim, fontSize = 10.sp)
         }
         LazyRow(Modifier.fillMaxWidth().weight(1f).focusGroup(),
-            contentPadding = PaddingValues(start = 28.dp, end = 44.dp, top = 12.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 42.dp, end = 64.dp, top = 14.dp, bottom = 26.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             items(apps, key = { it.packageName }) { app ->
                 DeckAppCard(app, app.packageName in pinnedPackages, showLabels, skin, tileSize, compact,
@@ -674,7 +674,7 @@ private fun DeckAppCard(
             .clip(RoundedCornerShape(17.dp))
             .graphicsLayer { val scale = if (focused) 1.018f else 1f; scaleX = scale; scaleY = scale }
             .background(
-                Brush.linearGradient(listOf(skin.surface.copy(alpha = if (focused) .045f else .20f), skin.bg.copy(alpha = .28f)))
+                Brush.linearGradient(listOf(skin.surface.copy(alpha = if (focused) .025f else .16f), skin.bg.copy(alpha = .22f)))
             )
             .then(if (focused) Modifier.border(2.dp, skin.accent, skin.shape()) else Modifier.border(1.dp, skin.line, skin.shape()))
             .focusable()

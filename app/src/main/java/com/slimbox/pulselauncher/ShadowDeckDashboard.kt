@@ -127,10 +127,10 @@ fun ShadowDeckSystemStatusBar(context: Context, skin: Skin, modifier: Modifier =
                 Spacer(Modifier.width(6.dp)); Text(network.kind, color = skin.dim, fontSize = 10.sp, maxLines = 1)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("↓", color = Color(0xFF75C9A7), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text("↓", color = Color(0xFF75C9A7), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.width(4.dp)); Text(fmtMbps(downMbps), color = skin.text, fontSize = 10.sp, maxLines = 1)
                 Spacer(Modifier.width(8.dp))
-                Text("↑", color = Color(0xFF78BCEB), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text("↑", color = Color(0xFF78BCEB), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.width(4.dp)); Text(fmtMbps(upMbps), color = skin.text, fontSize = 10.sp, maxLines = 1)
             }
         }
@@ -300,7 +300,7 @@ fun ShadowDeckSettingsDialog(
                 .border(1.dp, Color(0x42FFFFFF), RoundedCornerShape(22.dp))
                 .padding(16.dp)
         ) {
-            Column(Modifier.width(42.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.width(48.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                 DeckSettingsSection.entries.forEach { item ->
                     val active = section == item
                     var focused by remember(item) { mutableStateOf(false) }
@@ -308,7 +308,7 @@ fun ShadowDeckSettingsDialog(
                         Modifier.padding(bottom = 6.dp).size(34.dp)
                             .onFocusChanged { focused = it.isFocused }
                             .clip(RoundedCornerShape(13.dp))
-                            .background(if (active || focused) skin.accent.copy(alpha = if (focused) .28f else .17f) else Color.White.copy(alpha = .035f))
+                            .background(if (active || focused) skin.accent.copy(alpha = if (focused) .10f else .06f) else Color.White.copy(alpha = .018f))
                             .border(if (focused) 2.dp else if (active) 1.dp else .5.dp,
                                 if (focused || active) skin.accent.copy(alpha = .9f) else Color.White.copy(alpha = .10f),
                                 RoundedCornerShape(13.dp))
@@ -418,7 +418,7 @@ private fun SettingsToggleRow(title: String, description: String, enabled: Boole
         Modifier.fillMaxWidth().padding(bottom = 6.dp)
             .onFocusChanged { focused = it.isFocused }
             .clip(RoundedCornerShape(12.dp))
-            .background(Color.White.copy(alpha = if (focused) .035f else .018f))
+            .background(Color.White.copy(alpha = if (focused) .022f else .010f))
             .border(if (focused) 2.dp else 1.dp, if (focused) accent else if (enabled) accent.copy(alpha = .48f) else Color.White.copy(alpha = .10f), RoundedCornerShape(12.dp))
             .clickable(onClick = onToggle).focusable()
             .padding(horizontal = 11.dp, vertical = 6.dp),
@@ -475,7 +475,7 @@ private fun SettingsAction(
     Box(
         modifier.height(38.dp).onFocusChanged { focused = it.isFocused }
             .clip(RoundedCornerShape(11.dp))
-            .background(accent.copy(alpha = if (active) .08f else .03f))
+            .background(accent.copy(alpha = if (active) .035f else .012f))
             .border(if (focused) 2.dp else 1.dp, accent.copy(alpha = if (active) 1f else .42f), RoundedCornerShape(11.dp))
             .clickable(onClick = onClick)
             .focusable()
