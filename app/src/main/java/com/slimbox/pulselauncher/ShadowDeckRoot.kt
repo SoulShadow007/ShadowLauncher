@@ -248,7 +248,7 @@ fun ShadowDeckRoot(homeTick: Int) {
             Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
             when (destination) {
                 ShadowDeckDestination.HOME -> {
-                    Column(modifier = Modifier.fillMaxSize()) {
+                    Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
                         Box(
                             modifier = Modifier.fillMaxWidth().weight(1f),
                             contentAlignment = when (skin.shell) {
@@ -317,7 +317,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                             loadError -> EmptyState("Не удалось загрузить приложения", "Попробуйте вернуться на главный экран.")
                             pinnedApps.isEmpty() -> EmptyState("Здесь пока пусто", "Откройте «Приложения» и удерживайте OK на нужной карточке.")
                             else -> LazyRow(
-                                modifier = Modifier.fillMaxWidth().height(136.dp),
+                                modifier = Modifier.fillMaxWidth().height(142.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 contentPadding = PaddingValues(start = 10.dp, end = 30.dp, top = 5.dp, bottom = 7.dp)
                             ) {
