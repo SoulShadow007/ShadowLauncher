@@ -306,7 +306,7 @@ fun ShadowDeckRoot(homeTick: Int) {
     ) {
         if (displayedVideoUri.isNotBlank()) {
             AndroidView(
-                modifier = Modifier.fillMaxSize().graphicsLayer(alpha = mediaAlpha),
+                modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
                     VideoView(ctx).also { view ->
                         view.tag = displayedVideoUri
@@ -321,7 +321,12 @@ fun ShadowDeckRoot(homeTick: Int) {
             )
         } else if (displayedWallpaperUri.isNotBlank()) {
             AsyncImage(model = displayedWallpaperUri, contentDescription = null, contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().graphicsLayer(alpha = mediaAlpha))
+                modifier = Modifier.fillMaxSize())
+        }
+        // Fade a single overlay instead of the VideoView itself: Android's SurfaceView
+        // does not reliably composite alpha on every supported TV firmware.
+        if (smoothWallpaperTransitions) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 1f - mediaAlpha)))
         }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
             listOf(
