@@ -283,10 +283,10 @@ fun ShadowDeckSettingsDialog(
     showAppLabels: Boolean,
     weatherPosition: String,
     appSortMode: String,
-    showPinnedOnly: Boolean, fahrenheit: Boolean, animateWeather: Boolean, clock24Hour: Boolean, focusEffects: Boolean,
+    showPinnedOnly: Boolean, showSystemApps: Boolean, fahrenheit: Boolean, animateWeather: Boolean, clock24Hour: Boolean, focusEffects: Boolean,
     showThermals: Boolean, showTraffic: Boolean, showVpnStatus: Boolean,
     onAppSortMode: (String) -> Unit,
-    onTogglePinnedOnly: (Boolean) -> Unit, onToggleFahrenheit: (Boolean) -> Unit, onToggleWeatherAnimation: (Boolean) -> Unit,
+    onTogglePinnedOnly: (Boolean) -> Unit, onToggleSystemApps: (Boolean) -> Unit, onToggleFahrenheit: (Boolean) -> Unit, onToggleWeatherAnimation: (Boolean) -> Unit,
     onToggleClock24Hour: (Boolean) -> Unit, onToggleFocusEffects: (Boolean) -> Unit,
     onToggleThermals: (Boolean) -> Unit, onToggleTraffic: (Boolean) -> Unit, onToggleVpnStatus: (Boolean) -> Unit,
     onWeatherPosition: (String) -> Unit,
@@ -399,13 +399,14 @@ fun ShadowDeckSettingsDialog(
                     DeckSettingsSection.APPS -> {
                         SettingsToggleRow("Названия приложений", "Показывать подписи на избранных карточках", showAppLabels, skin.accent) { onToggleAppLabels(!showAppLabels) }
                         SettingsToggleRow("Только избранные", "Скрывать остальные приложения в библиотеке", showPinnedOnly, skin.accent) { onTogglePinnedOnly(!showPinnedOnly) }
+                        SettingsToggleRow("Системные приложения", "Показывать системные приложения в библиотеке", showSystemApps, skin.accent) { onToggleSystemApps(!showSystemApps) }
                         SettingsGroupTitle("ПОРЯДОК В БИБЛИОТЕКЕ")
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             SettingsAction("ПО ИМЕНИ ↑", skin.accent, { onAppSortMode("AZ") }, Modifier.weight(1f), selected = appSortMode == "AZ")
                             SettingsAction("ПО ИМЕНИ ↓", skin.accent, { onAppSortMode("ZA") }, Modifier.weight(1f), selected = appSortMode == "ZA")
                             SettingsAction("СИСТЕМНЫЙ", skin.accent, { onAppSortMode("DEFAULT") }, Modifier.weight(1f), selected = appSortMode == "DEFAULT")
                         }
-                        Text("Порядок применяется сразу к карусели приложений.", color = Color(0xFF9CA3AD), fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
+                        Text("Порядок применяется сразу к сетке приложений.", color = Color(0xFF9CA3AD), fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
                     }
                     DeckSettingsSection.SYSTEM -> {
                         SettingsToggleRow("Системные показатели", "Показывать или скрывать нижнюю панель целиком", showSystemStats, skin.accent) { onToggleSystemStats(!showSystemStats) }
