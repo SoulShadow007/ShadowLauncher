@@ -113,6 +113,7 @@ fun ShadowDeckRoot(homeTick: Int) {
     var showDimOverlay by remember { mutableStateOf(prefs.getBoolean("shadowdeck_dim_overlay", true)) }
     var showAppLabels by remember { mutableStateOf(prefs.getBoolean("shadowdeck_show_app_labels", true)) }
     var showWeatherDialog by remember { mutableStateOf(false) }
+    var weatherRefreshTick by remember { mutableStateOf(0) }
     var city by remember { mutableStateOf(loadCity(prefs)) }
     var weather by remember { mutableStateOf(loadWeatherCache(prefs, city)) }
     var wallpaperUri by remember { mutableStateOf(prefs.getString("shadowdeck_wallpaper_uri", "") ?: "") }
@@ -166,7 +167,7 @@ fun ShadowDeckRoot(homeTick: Int) {
     LaunchedEffect(showSystemStats) { prefs.edit().putBoolean("shadowdeck_show_system_stats", showSystemStats).apply() }
     LaunchedEffect(showDimOverlay) { prefs.edit().putBoolean("shadowdeck_dim_overlay", showDimOverlay).apply() }
     LaunchedEffect(showAppLabels) { prefs.edit().putBoolean("shadowdeck_show_app_labels", showAppLabels).apply() }
-    LaunchedEffect(city) {
+    LaunchedEffect(city, weatherRefreshTick) {
         saveCity(prefs, city)
         while (true) {
             try {
@@ -363,12 +364,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                 speed = 1f,
                 onChangeCity = { showWeatherDialog = false; showCityPicker = true },
                 onRefresh = {
-                    kotlinx.coroutines.MainScope().launch {
-                        runCatching { WeatherRepo.fetch(city) }.onSuccess { fresh ->
-                            weather = fresh
-                            prefs.edit().putString("w_cache", fresh.toJson()).apply()
-                        }
-                    }
+                    weatherRefreshTick++
                 },
                 onDismiss = { showWeatherDialog = false }
             )
@@ -467,9 +463,6 @@ private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showL
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)
             )
-        }
-        if (focused) {
-            Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(6.dp).clip(CircleShape).background(skin.accent))
         }
     }
 }
