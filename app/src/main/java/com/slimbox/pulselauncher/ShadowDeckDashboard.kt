@@ -322,9 +322,12 @@ fun ShadowDeckSettingsDialog(
     ) {
         Row(
             Modifier.width(680.dp).height(470.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(Color(0xFF10141B))
-                .border(1.dp, Color(0x42FFFFFF), RoundedCornerShape(22.dp))
+                .clip(skin.shape(22))
+                .background(
+                    if (skin.bgTop != null) Brush.verticalGradient(listOf(skin.bgTop, skin.bgBottom ?: skin.bg))
+                    else Brush.verticalGradient(listOf(skin.surface, skin.bg))
+                )
+                .border(1.dp, skin.line.copy(alpha = .9f), skin.shape(22))
                 .padding(13.dp)
         ) {
             Column(Modifier.width(40.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -348,10 +351,10 @@ fun ShadowDeckSettingsDialog(
                 }
                 Spacer(Modifier.weight(1f))
             }
-            Box(Modifier.padding(horizontal = 9.dp).width(1.dp).fillMaxHeight().background(Color.White.copy(alpha = .10f)))
+            Box(Modifier.padding(horizontal = 9.dp).width(1.dp).fillMaxHeight().background(skin.line.copy(alpha = .75f)))
             Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(end = 5.dp)) {
                 Text(section.title.uppercase(), color = skin.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
-                Text(section.subtitle, color = Color(0xFFF5F3EE), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 3.dp, bottom = 10.dp))
+                Text(section.subtitle, color = skin.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 3.dp, bottom = 10.dp))
                 when (section) {
                     DeckSettingsSection.APPEARANCE -> {
                         SettingsGroupTitle("ТЕМЫ")
@@ -372,16 +375,16 @@ fun ShadowDeckSettingsDialog(
                             SettingsAction("MONO", skin.accent, { onSelectFont("MONO") }, Modifier.weight(1f), selected = selectedFont == "MONO")
                         }
                         SettingsGroupTitle("ФОНОВОЕ ИЗОБРАЖЕНИЕ И ВИДЕО")
-                        Text(wallpaperLabel, color = Color(0xFFB8C0CB), fontSize = 12.sp, modifier = Modifier.padding(top = 7.dp, bottom = 12.dp))
+                        Text(wallpaperLabel, color = skin.dim, fontSize = 12.sp, modifier = Modifier.padding(top = 7.dp, bottom = 12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                             SettingsAction("ВЫБРАТЬ ОБОИ", skin.accent, onPickImage, Modifier.weight(1f))
                             SettingsAction("ВЫБРАТЬ ВИДЕО", skin.accent, onPickVideo, Modifier.weight(1f))
                             SettingsAction("СБРОСИТЬ", Color(0xFF9CA3AD), onClearWallpaper, Modifier.weight(1f))
                         }
                         SettingsGroupTitle("СЛАЙД-ШОУ ИЗ ПАПКИ")
-                        Text(folderLabel, color = Color(0xFFB8C0CB), fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp, bottom = 8.dp))
+                        Text(folderLabel, color = skin.dim, fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp, bottom = 8.dp))
                         SettingsAction("ВЫБРАТЬ ПАПКУ С МЕДИА", skin.accent, onPickFolder, Modifier.fillMaxWidth())
-                        Text("Автоматически чередует изображения и видео из выбранной папки.", color = Color(0xFF929AA7), fontSize = 10.sp, modifier = Modifier.padding(top = 7.dp, bottom = 8.dp))
+                        Text("Автоматически чередует изображения и видео из выбранной папки.", color = skin.faint, fontSize = 10.sp, modifier = Modifier.padding(top = 7.dp, bottom = 8.dp))
                         SettingsGroupTitle("ИНТЕРВАЛ СМЕНЫ")
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             listOf(1, 5, 10, 30).forEach { minutes ->
@@ -414,7 +417,7 @@ fun ShadowDeckSettingsDialog(
                         SettingsToggleRow("Температура в Фаренгейтах", "Переключение между °C и °F", fahrenheit, skin.accent) { onToggleFahrenheit(!fahrenheit) }
                         SettingsToggleRow("Анимация погодных иконок", "Ненавязчивое движение погодных символов", animateWeather, skin.accent) { onToggleWeatherAnimation(!animateWeather) }
                         SettingsToggleRow("24-часовой формат", "Например, 18:45 вместо 6:45 PM", clock24Hour, skin.accent) { onToggleClock24Hour(!clock24Hour) }
-                        Text("Нажмите на виджет погоды на главном экране, чтобы открыть подробный прогноз на 7 дней.", color = Color(0xFF9CA3AD), fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
+                        Text("Нажмите на виджет погоды на главном экране, чтобы открыть подробный прогноз на 7 дней.", color = skin.faint, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
                     }
                     DeckSettingsSection.APPS -> {
                         SettingsToggleRow("Баннеры в избранном", "Показывать широкие изображения приложений на главной", showFavoriteBanners, skin.accent) { onToggleFavoriteBanners(!showFavoriteBanners) }
@@ -427,9 +430,9 @@ fun ShadowDeckSettingsDialog(
                             SettingsAction("ПО ИМЕНИ ↓", skin.accent, { onAppSortMode("ZA") }, Modifier.weight(1f), selected = appSortMode == "ZA")
                             SettingsAction("СИСТЕМНЫЙ", skin.accent, { onAppSortMode("DEFAULT") }, Modifier.weight(1f), selected = appSortMode == "DEFAULT")
                         }
-                        Text("Порядок применяется сразу к сетке приложений.", color = Color(0xFF9CA3AD), fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp, bottom = 8.dp))
+                        Text("Порядок применяется сразу к сетке приложений.", color = skin.faint, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp, bottom = 8.dp))
                         SettingsAction("ОБНОВИТЬ СПИСОК ПРИЛОЖЕНИЙ", skin.accent, onRefreshApps, Modifier.fillMaxWidth())
-                        Text("Повторно просканировать установленные приложения и обновить иконки после установки или удаления.", color = Color(0xFF929AA7), fontSize = 9.sp, modifier = Modifier.padding(top = 5.dp))
+                        Text("Повторно просканировать установленные приложения и обновить иконки после установки или удаления.", color = skin.faint, fontSize = 9.sp, modifier = Modifier.padding(top = 5.dp))
                     }
                     DeckSettingsSection.SYSTEM -> {
                         SettingsToggleRow("Системные показатели", "Показывать или скрывать нижнюю панель целиком", showSystemStats, skin.accent) { onToggleSystemStats(!showSystemStats) }
@@ -438,7 +441,7 @@ fun ShadowDeckSettingsDialog(
                         SettingsToggleRow("Сеть и скорость", "Тип подключения и входящий/исходящий трафик", showTraffic, skin.accent) { onToggleTraffic(!showTraffic) }
                         SettingsToggleRow("VPN", "Отображать состояние VPN-подключения", showVpnStatus, skin.accent) { onToggleVpnStatus(!showVpnStatus) }
                         SettingsAction("ЛАУНЧЕР ПО УМОЛЧАНИЮ", skin.accent, onSetDefaultLauncher, Modifier.fillMaxWidth())
-                        Text("Android откроет системный экран выбора приложения «Главный экран». Подтвердите ShadowDeck на телевизоре.", color = Color(0xFF9CA3AD), fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp))
+                        Text("Android откроет системный экран выбора приложения «Главный экран». Подтвердите ShadowDeck на телевизоре.", color = skin.faint, fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp))
                     }
                 }
             }
@@ -448,28 +451,30 @@ fun ShadowDeckSettingsDialog(
 
 @Composable
 private fun SettingsGroupTitle(title: String) {
-    Text(title, color = Color(0xFF9CA3AD), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, modifier = Modifier.padding(bottom = 7.dp, top = 2.dp))
+    val skin = LocalSkin.current
+    Text(title, color = skin.dim, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, modifier = Modifier.padding(bottom = 7.dp, top = 2.dp))
 }
 
 @Composable
 private fun SettingsToggleRow(title: String, description: String, enabled: Boolean, accent: Color, onToggle: () -> Unit) {
+    val skin = LocalSkin.current
     var focused by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().padding(bottom = 6.dp)
             .onFocusChanged { focused = it.isFocused }
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color.White.copy(alpha = if (focused) .022f else .010f))
-            .border(if (focused) 2.dp else 1.dp, if (focused) accent else if (enabled) accent.copy(alpha = .48f) else Color.White.copy(alpha = .10f), RoundedCornerShape(12.dp))
+            .clip(skin.shape(12))
+            .background(skin.surface.copy(alpha = if (focused) .72f else .42f))
+            .border(if (focused) 2.dp else 1.dp, if (focused) accent else if (enabled) accent.copy(alpha = .62f) else skin.line, skin.shape(12))
             .clickable(onClick = onToggle).focusable()
             .padding(horizontal = 11.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = Color(0xFFF5F3EE), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Text(description, color = Color(0xFF929AA7), fontSize = 9.sp, modifier = Modifier.padding(top = 2.dp))
+            Text(title, color = skin.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(description, color = skin.dim, fontSize = 9.sp, modifier = Modifier.padding(top = 2.dp))
         }
         Box(Modifier.width(40.dp).height(22.dp).clip(RoundedCornerShape(20.dp))
-            .background(if (enabled) accent.copy(alpha = .85f) else Color(0xFF454B55)).padding(3.dp),
+            .background(if (enabled) accent.copy(alpha = .85f) else skin.line).padding(3.dp),
             contentAlignment = if (enabled) Alignment.CenterEnd else Alignment.CenterStart) {
             Box(Modifier.size(16.dp).clip(CircleShape).background(Color.White))
         }
@@ -510,18 +515,19 @@ private fun SettingsAction(
     modifier: Modifier = Modifier,
     selected: Boolean = false
 ) {
+    val skin = LocalSkin.current
     var focused by remember { mutableStateOf(false) }
     val active = focused || selected
     Box(
         modifier.height(38.dp).onFocusChanged { focused = it.isFocused }
-            .clip(RoundedCornerShape(11.dp))
-            .background(accent.copy(alpha = if (active) .035f else .012f))
-            .border(if (focused) 2.dp else 1.dp, accent.copy(alpha = if (active) 1f else .42f), RoundedCornerShape(11.dp))
+            .clip(skin.shape(11))
+            .background(if (active) accent.copy(alpha = .12f) else skin.surface.copy(alpha = .48f))
+            .border(if (focused) 2.dp else 1.dp, accent.copy(alpha = if (active) 1f else .58f), skin.shape(11))
             .clickable(onClick = onClick)
             .focusable()
             .padding(horizontal = 13.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = Color(0xFFF5F3EE), fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, color = skin.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
