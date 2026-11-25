@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -52,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -390,18 +393,31 @@ fun ShadowDeckRoot(homeTick: Int) {
                             loading -> Box(Modifier.fillMaxWidth().height(112.dp), contentAlignment = Alignment.Center) { LoadingState() }
                             loadError -> EmptyState("Не удалось загрузить приложения", "Попробуйте вернуться на главный экран.")
                             pinnedApps.isEmpty() -> EmptyState("Здесь пока пусто", "Откройте «Приложения» и удерживайте OK на нужной карточке.")
-                            else -> BoxWithConstraints(Modifier.fillMaxWidth().height(126.dp)) {
+                            else -> BoxWithConstraints(
+                                Modifier.requiredWidth(maxWidth + 60.dp)
+                                    .offset(x = (-30).dp)
+                                    .height(126.dp)
+                                    .clipToBounds()
+                            ) {
                                 LazyRow(
                                     state = favoritesListState,
-                                    modifier = Modifier.width(maxWidth + 60.dp).offset(x = (-30).dp).height(126.dp),
-                                    contentPadding = PaddingValues(start = 38.dp, end = 38.dp, top = 4.dp, bottom = 4.dp),
+                                    modifier = Modifier.fillMaxSize().focusGroup(),
+                                    contentPadding = PaddingValues(start = 30.dp, end = 30.dp, top = 4.dp, bottom = 4.dp),
                                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                                     verticalAlignment = Alignment.Bottom
                                 ) {
                                     items(pinnedApps, key = { it.packageName }) { app ->
-                                        DockAppCard(app = app, skin = skin, tileSize = selectedTileSize, showLabel = showAppLabels, showBanner = showFavoriteBanners, focusEffects = focusEffects,
+                                        DockAppCard(
+                                            app = app,
+                                            skin = skin,
+                                            tileSize = selectedTileSize,
+                                            showLabel = showAppLabels,
+                                            showBanner = showFavoriteBanners,
+                                            focusEffects = focusEffects,
+                                            isLast = app.packageName == pinnedApps.lastOrNull()?.packageName,
                                             onClick = { launchPackage(context, app.packageName) },
-                                            onLongClick = { contextMenuApp = app; contextMenuFromHome = true; contextMenuIndex = pinnedPackages.indexOf(app.packageName) })
+                                            onLongClick = { contextMenuApp = app; contextMenuFromHome = true; contextMenuIndex = pinnedPackages.indexOf(app.packageName) }
+                                        )
                                     }
                                 }
                             }
@@ -617,7 +633,7 @@ private fun TopNavItem(
 }
 
 @Composable
-private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showLabel: Boolean, showBanner: Boolean, focusEffects: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showLabel: Boolean, showBanner: Boolean, focusEffects: Boolean, isLast: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     var centerDownAt by remember { mutableStateOf(0L) }
     var longPressHandled by remember { mutableStateOf(false) }
@@ -650,7 +666,11 @@ private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showL
             .then(if (focused) Modifier.border(2.dp, skin.accent, shape) else Modifier.border(1.dp, skin.line, shape))
             .focusable()
             .onKeyEvent { event ->
-                if (event.key != Key.DirectionCenter && event.key != Key.Enter && event.key != Key.NumPadEnter) false else when (event.type) {
+                if (isLast && event.key == Key.DirectionRight) {
+                    true
+                } else if (event.key != Key.DirectionCenter && event.key != Key.Enter && event.key != Key.NumPadEnter) {
+                    false
+                } else when (event.type) {
                     KeyEventType.KeyDown -> { if (centerDownAt == 0L) { longPressHandled = false; centerDownAt = SystemClock.elapsedRealtime() }; true }
                     KeyEventType.KeyUp -> { if (!longPressHandled) onClick(); centerDownAt = 0L; longPressHandled = false; true }
                     else -> false
