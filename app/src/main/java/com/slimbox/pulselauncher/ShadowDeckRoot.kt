@@ -57,7 +57,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -671,7 +670,6 @@ private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showL
             }
             .background(tileBrush)
             .then(if (focused) Modifier.border(2.dp, skin.accent, shape) else Modifier.border(1.dp, skin.line.copy(alpha = .9f), shape))
-            .focusProperties { if (isLast) right = FocusRequester.Cancel }
             .focusable()
             .onKeyEvent { event ->
                 if (isLast && event.key == Key.DirectionRight) {
