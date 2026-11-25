@@ -832,7 +832,7 @@ private fun AppGrid(apps: List<InstalledApp>, pinnedPackages: Set<String>, showL
             Spacer(Modifier.weight(1f))
             Text("OK — открыть · удержать — действия", color = skin.dim, fontSize = 10.sp)
         }
-        LazyVerticalGrid(columns = GridCells.Adaptive(minSize = when (tileSize) { TileSize.S -> 112.dp; TileSize.M -> 128.dp; TileSize.L -> 144.dp }), modifier = Modifier.fillMaxWidth().weight(1f),
+        LazyVerticalGrid(columns = GridCells.Adaptive(minSize = when (tileSize) { TileSize.S -> 216.dp; TileSize.M -> 236.dp; TileSize.L -> 256.dp }), modifier = Modifier.fillMaxWidth().weight(1f),
             contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 10.dp, bottom = 64.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             gridItems(apps, key = { it.packageName }) { app ->
@@ -858,7 +858,30 @@ private fun DeckAppCard(
     var focused by remember { mutableStateOf(false) }
     var centerDownAt by remember { mutableStateOf(0L) }
     var longPressHandled by remember { mutableStateOf(false) }
-    val cardHeight = if (compact) 94.dp else 104.dp
+    val cardHeight = when {
+        compact -> 68.dp
+        tileSize == TileSize.S -> 72.dp
+        tileSize == TileSize.L -> 86.dp
+        else -> 78.dp
+    }
+    val cardShape = when (skin.shell) {
+        Shell.DECO -> CutCornerShape(11.dp)
+        Shell.CINEMA -> RoundedCornerShape(8.dp)
+        Shell.REELO_CINEMA -> RoundedCornerShape(12.dp)
+        Shell.OCEAN -> RoundedCornerShape(22.dp)
+        Shell.PLAYSTATION -> RoundedCornerShape(16.dp)
+        Shell.TVOS -> RoundedCornerShape(20.dp)
+        Shell.GRAPHITE -> RoundedCornerShape(13.dp)
+    }
+    val cardBrush = when (skin.shell) {
+        Shell.DECO -> Brush.linearGradient(listOf(Color(0xFF302317), Color(0xFF1C1711), Color(0xFF100D09)))
+        Shell.CINEMA -> Brush.verticalGradient(listOf(Color(0xFF451321), Color(0xFF241019), Color(0xFF160A10)))
+        Shell.REELO_CINEMA -> Brush.linearGradient(listOf(Color(0xFF302832), Color(0xFF1B1920), Color(0xFF111014)))
+        Shell.OCEAN -> Brush.linearGradient(listOf(Color(0xFF14546A), Color(0xFF0D3547), Color(0xFF071F2B)))
+        Shell.PLAYSTATION -> Brush.linearGradient(listOf(Color(0xFF203F88), Color(0xFF182B5A), Color(0xFF101B38)))
+        Shell.TVOS -> Brush.verticalGradient(listOf(Color(0xFF3C465F).copy(alpha = .96f), Color(0xFF202A40), Color(0xFF151B2A)))
+        Shell.GRAPHITE -> Brush.linearGradient(listOf(Color(0xFF252D38), Color(0xFF191F29), Color(0xFF11151C)))
+    }
     LaunchedEffect(centerDownAt) {
         if (centerDownAt != 0L) {
             delay(550L)
@@ -870,66 +893,128 @@ private fun DeckAppCard(
         }
     }
 
-    Box(
+    Row(
         modifier = Modifier.fillMaxWidth().height(cardHeight)
             .onFocusChanged { focused = it.isFocused }
-            .clip(skin.shape())
-            .graphicsLayer { val scale = if (focused && focusEffects) 1.012f else 1f; scaleX = scale; scaleY = scale }
-            .background(when (skin.shell) {
-                Shell.DECO -> Brush.linearGradient(listOf(Color(0xFF332719), skin.surface, Color(0xFF17110B)))
-                Shell.CINEMA -> Brush.verticalGradient(listOf(Color(0xFF421522), skin.surface, Color(0xFF14070D)))
-                Shell.REELO_CINEMA -> Brush.linearGradient(listOf(Color(0xFF302630), skin.surface, Color(0xFF111014)))
-                Shell.OCEAN -> Brush.linearGradient(listOf(Color(0xFF14546A), skin.surface, Color(0xFF061D2A)))
-                Shell.PLAYSTATION -> Brush.linearGradient(listOf(Color(0xFF1C3977), skin.surface, Color(0xFF0B1530)))
-                Shell.TVOS -> Brush.linearGradient(listOf(Color(0xFF3C465F), skin.surface, Color(0xFF151B2A)))
-                Shell.GRAPHITE -> Brush.linearGradient(listOf(Color(0xFF28313E), skin.surface, skin.bg))
-            })
-            .then(if (focused) Modifier.border(2.dp, skin.accent, skin.shape()) else Modifier.border(1.dp, skin.line, skin.shape()))
+            .graphicsLayer {
+                val scale = if (focused && focusEffects) when (skin.shell) {
+                    Shell.TVOS -> 1.045f
+                    Shell.PLAYSTATION -> 1.035f
+                    Shell.OCEAN -> 1.025f
+                    else -> 1.02f
+                } else 1f
+                scaleX = scale
+                scaleY = scale
+            }
+            .shadow(if (focused) (skin.shadowDp + if (skin.shell == Shell.TVOS) 12 else 7).dp else 0.dp,
+                cardShape, ambientColor = skin.accent, spotColor = skin.accent)
+            .clip(cardShape)
+            .background(cardBrush)
+            .then(
+                if (focused) Modifier.border(
+                    when (skin.shell) {
+                        Shell.DECO -> 3.dp
+                        Shell.CINEMA -> 2.dp
+                        Shell.PLAYSTATION -> 2.5.dp
+                        else -> 2.dp
+                    },
+                    skin.accent,
+                    cardShape
+                ) else Modifier.border(1.dp, skin.line.copy(alpha = .9f), cardShape)
+            )
             .focusable()
             .onKeyEvent { event ->
                 if (event.key != Key.DirectionCenter && event.key != Key.Enter && event.key != Key.NumPadEnter) {
                     false
-                } else {
-                    when (event.type) {
-                        KeyEventType.KeyDown -> {
-                            if (centerDownAt == 0L) {
-                                longPressHandled = false
-                                centerDownAt = SystemClock.elapsedRealtime()
-                            }
-                            true
-                        }
-                        KeyEventType.KeyUp -> {
-                            if (!longPressHandled) onClick()
-                            centerDownAt = 0L
+                } else when (event.type) {
+                    KeyEventType.KeyDown -> {
+                        if (centerDownAt == 0L) {
                             longPressHandled = false
-                            true
+                            centerDownAt = SystemClock.elapsedRealtime()
                         }
-                        else -> false
+                        true
                     }
+                    KeyEventType.KeyUp -> {
+                        if (!longPressHandled) onClick()
+                        centerDownAt = 0L
+                        longPressHandled = false
+                        true
+                    }
+                    else -> false
                 }
             }
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Box(
-                Modifier.size(if (compact) 54.dp else 60.dp)
-                    .clip(skin.shape(if (skin.shell == Shell.DECO) 7 else skin.corner))
-                    .background(skin.accent.copy(alpha = if (focused) .18f else .09f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(if (compact) 46.dp else 52.dp))
-            }
-            Spacer(Modifier.height(9.dp))
+        // Theme identity is expressed through geometry, material and ornament,
+        // while the app icon remains large and immediately recognizable.
+        when (skin.shell) {
+            Shell.DECO -> Box(Modifier.fillMaxHeight().width(3.dp).background(skin.accent))
+            Shell.CINEMA -> Box(Modifier.fillMaxHeight().width(if (focused) 4.dp else 2.dp)
+                .background(Brush.verticalGradient(listOf(Color(0xFFFFD078), skin.accent, Color(0xFF8D3B46))))
+            Shell.REELO_CINEMA -> Box(Modifier.fillMaxHeight().width(3.dp).background(skin.accent.copy(alpha = .9f)))
+            Shell.OCEAN -> Box(Modifier.size(46.dp).background(Brush.radialGradient(listOf(skin.accent.copy(alpha = .25f), Color.Transparent))))
+            Shell.PLAYSTATION -> Box(Modifier.fillMaxHeight().width(3.dp).background(Brush.verticalGradient(listOf(Color(0xFF68B7FF), skin.accent, Color(0xFF263EAA)))))
+            Shell.TVOS -> Box(Modifier.fillMaxHeight().width(2.dp).background(Color.White.copy(alpha = if (focused) .75f else .25f)))
+            Shell.GRAPHITE -> Box(Modifier.fillMaxHeight().width(2.dp).background(skin.accent.copy(alpha = if (focused) 1f else .55f)))
+        }
+        Spacer(Modifier.width(10.dp))
+        Box(
+            Modifier.size(if (compact) 48.dp else 52.dp)
+                .clip(when (skin.shell) {
+                    Shell.DECO -> CutCornerShape(7.dp)
+                    Shell.CINEMA -> RoundedCornerShape(7.dp)
+                    Shell.OCEAN -> CircleShape
+                    Shell.TVOS -> RoundedCornerShape(13.dp)
+                    Shell.PLAYSTATION -> RoundedCornerShape(11.dp)
+                    Shell.REELO_CINEMA -> RoundedCornerShape(9.dp)
+                    Shell.GRAPHITE -> RoundedCornerShape(8.dp)
+                })
+                .background(skin.accent.copy(alpha = when (skin.shell) {
+                    Shell.DECO -> .22f
+                    Shell.CINEMA -> .16f
+                    Shell.OCEAN -> .13f
+                    Shell.TVOS -> .20f
+                    else -> .12f
+                })),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(if (compact) 40.dp else 44.dp))
+        }
+        Spacer(Modifier.width(13.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
             if (showLabel) Text(
-                app.label, color = skin.text, fontSize = if (compact || tileSize == TileSize.S) 12.sp else if (tileSize == TileSize.L) 14.sp else 13.sp,
-                fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Medium,
-                maxLines = 1, overflow = TextOverflow.Ellipsis
+                app.label,
+                color = skin.text,
+                fontSize = when {
+                    compact -> 12.sp
+                    tileSize == TileSize.L -> 15.sp
+                    else -> 13.sp
+                },
+                fontWeight = if (focused) FontWeight.Bold else if (skin.shell == Shell.CINEMA || skin.shell == Shell.DECO) FontWeight.SemiBold else FontWeight.Medium,
+                fontFamily = if (skin.shell == Shell.DECO || skin.shell == Shell.CINEMA) skin.heading else skin.body,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (focused) Text(
+                when (skin.shell) {
+                    Shell.DECO -> "ВЫБРАТЬ · ОТКРЫТЬ"
+                    Shell.CINEMA -> "ПЕРЕЙТИ К ПРОСМОТРУ"
+                    Shell.PLAYSTATION -> "НАЖМИТЕ X / OK"
+                    Shell.OCEAN -> "ОТКРЫТЬ ПРИЛОЖЕНИЕ"
+                    Shell.TVOS -> "ОТКРЫТЬ"
+                    Shell.REELO_CINEMA -> "ЗАПУСТИТЬ"
+                    Shell.GRAPHITE -> "OK · ОТКРЫТЬ"
+                },
+                color = skin.accent,
+                fontSize = 8.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = if (skin.shell == Shell.DECO) 1.2.sp else .5.sp,
+                maxLines = 1
             )
         }
-
-        if (focused) {
-            Text("OK · ОТКРЫТЬ", color = skin.accent, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp, modifier = Modifier.align(Alignment.BottomCenter))
+        if (pinned) {
+            Text("★", color = skin.accent, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
         }
     }
 }
