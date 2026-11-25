@@ -15,6 +15,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -172,12 +174,13 @@ fun ShadowDeckRoot(homeTick: Int) {
     var pinnedPackages by remember { mutableStateOf(loadPinned(prefs)) }
     var loading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf(false) }
+    var appsRefreshTick by remember { mutableStateOf(0) }
     var contextMenuApp by remember { mutableStateOf<InstalledApp?>(null) }
     var contextMenuFromHome by remember { mutableStateOf(false) }
     var contextMenuIndex by remember { mutableStateOf(-1) }
 
     LaunchedEffect(Unit) { initialFocus.requestFocus() }
-    LaunchedEffect(homeTick) {
+    LaunchedEffect(homeTick, appsRefreshTick) {
         loading = true
         loadError = false
         try {
@@ -385,17 +388,19 @@ fun ShadowDeckRoot(homeTick: Int) {
                             loading -> Box(Modifier.fillMaxWidth().height(112.dp), contentAlignment = Alignment.Center) { LoadingState() }
                             loadError -> EmptyState("Не удалось загрузить приложения", "Попробуйте вернуться на главный экран.")
                             pinnedApps.isEmpty() -> EmptyState("Здесь пока пусто", "Откройте «Приложения» и удерживайте OK на нужной карточке.")
-                            else -> LazyRow(
-                                state = favoritesListState,
-                                modifier = Modifier.fillMaxWidth().height(126.dp),
-                                contentPadding = PaddingValues(start = 8.dp, end = 20.dp, top = 2.dp, bottom = 2.dp),
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                verticalAlignment = Alignment.Bottom
-                            ) {
-                                items(pinnedApps, key = { it.packageName }) { app ->
-                                    DockAppCard(app = app, skin = skin, tileSize = selectedTileSize, showLabel = showAppLabels, focusEffects = focusEffects,
-                                        onClick = { launchPackage(context, app.packageName) },
-                                        onLongClick = { contextMenuApp = app; contextMenuFromHome = true; contextMenuIndex = pinnedPackages.indexOf(app.packageName) })
+                            else -> BoxWithConstraints(Modifier.fillMaxWidth().height(126.dp)) {
+                                LazyRow(
+                                    state = favoritesListState,
+                                    modifier = Modifier.width(maxWidth + 60.dp).offset(x = (-30).dp).height(126.dp),
+                                    contentPadding = PaddingValues(start = 38.dp, end = 38.dp, top = 4.dp, bottom = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                    verticalAlignment = Alignment.Bottom
+                                ) {
+                                    items(pinnedApps, key = { it.packageName }) { app ->
+                                        DockAppCard(app = app, skin = skin, tileSize = selectedTileSize, showLabel = showAppLabels, focusEffects = focusEffects,
+                                            onClick = { launchPackage(context, app.packageName) },
+                                            onLongClick = { contextMenuApp = app; contextMenuFromHome = true; contextMenuIndex = pinnedPackages.indexOf(app.packageName) })
+                                    }
                                 }
                             }
                         }
@@ -468,6 +473,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                 showTraffic = showTraffic,
                 showVpnStatus = showVpnStatus,
                 onAppSortMode = { appSortMode = it },
+                onRefreshApps = { appsRefreshTick++ },
                 onTogglePinnedOnly = { showPinnedOnly = it },
                 onToggleSystemApps = { showSystemApps = it; prefs.edit().putBoolean("shadowdeck_show_system_apps", it).apply() },
                 onToggleFahrenheit = { fahrenheit = it },
@@ -611,6 +617,15 @@ private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showL
     var focused by remember { mutableStateOf(false) }
     var centerDownAt by remember { mutableStateOf(0L) }
     var longPressHandled by remember { mutableStateOf(false) }
+    LaunchedEffect(centerDownAt) {
+        if (centerDownAt != 0L) {
+            delay(550L)
+            if (centerDownAt != 0L && !longPressHandled) {
+                longPressHandled = true
+                onLongClick()
+            }
+        }
+    }
     val dimensions = when (tileSize) {
         TileSize.S -> 154.dp to 80.dp
         TileSize.M -> 174.dp to 88.dp
@@ -631,9 +646,8 @@ private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showL
             .focusable()
             .onKeyEvent { event ->
                 if (event.key != Key.DirectionCenter && event.key != Key.Enter && event.key != Key.NumPadEnter) false else when (event.type) {
-                    KeyEventType.KeyDown -> { if (centerDownAt == 0L) { centerDownAt = SystemClock.elapsedRealtime(); longPressHandled = false }; // Defer modal creation until the OK key is released.
-                        true }
-                    KeyEventType.KeyUp -> { val held = if (centerDownAt == 0L) 0L else SystemClock.elapsedRealtime() - centerDownAt; if (!longPressHandled && held >= 550L) onLongClick() else if (!longPressHandled) onClick(); centerDownAt = 0L; longPressHandled = false; true }
+                    KeyEventType.KeyDown -> { if (centerDownAt == 0L) { longPressHandled = false; centerDownAt = SystemClock.elapsedRealtime() }; true }
+                    KeyEventType.KeyUp -> { if (!longPressHandled) onClick(); centerDownAt = 0L; longPressHandled = false; true }
                     else -> false
                 }
             }
@@ -757,7 +771,7 @@ private fun AppGrid(apps: List<InstalledApp>, pinnedPackages: Set<String>, showL
             Text("OK — открыть · удержать — действия", color = skin.dim, fontSize = 10.sp)
         }
         LazyVerticalGrid(columns = GridCells.Adaptive(minSize = when (tileSize) { TileSize.S -> 122.dp; TileSize.M -> 142.dp; TileSize.L -> 160.dp }), modifier = Modifier.fillMaxWidth().weight(1f),
-            contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 10.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 14.dp, bottom = 44.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             gridItems(apps, key = { it.packageName }) { app ->
                 DeckAppCard(app, app.packageName in pinnedPackages, showLabels, focusEffects, skin, tileSize, compact,
@@ -782,17 +796,26 @@ private fun DeckAppCard(
     var focused by remember { mutableStateOf(false) }
     var centerDownAt by remember { mutableStateOf(0L) }
     var longPressHandled by remember { mutableStateOf(false) }
-    val cardHeight = if (compact) 96.dp else 108.dp
+    val cardHeight = if (compact) 104.dp else 116.dp
+    LaunchedEffect(centerDownAt) {
+        if (centerDownAt != 0L) {
+            delay(550L)
+            if (centerDownAt != 0L && !longPressHandled) {
+                longPressHandled = true
+                onLongClick()
+            }
+        }
+    }
 
     Box(
         modifier = Modifier.fillMaxWidth().height(cardHeight)
             .onFocusChanged { focused = it.isFocused }
-            .clip(RoundedCornerShape(17.dp))
+            .clip(RoundedCornerShape(20.dp))
             .graphicsLayer { val scale = if (focused && focusEffects) 1.018f else 1f; scaleX = scale; scaleY = scale }
             .background(
                 Brush.linearGradient(listOf(skin.surface.copy(alpha = if (focused) .025f else .16f), skin.bg.copy(alpha = .22f)))
             )
-            .then(if (focused) Modifier.border(2.dp, skin.accent, skin.shape()) else Modifier.border(1.dp, skin.line, skin.shape()))
+            .then(if (focused) Modifier.border(2.dp, skin.accent, RoundedCornerShape(20.dp)) else Modifier.border(1.dp, skin.line, RoundedCornerShape(20.dp)))
             .focusable()
             .onKeyEvent { event ->
                 if (event.key != Key.DirectionCenter && event.key != Key.Enter && event.key != Key.NumPadEnter) {
@@ -801,18 +824,13 @@ private fun DeckAppCard(
                     when (event.type) {
                         KeyEventType.KeyDown -> {
                             if (centerDownAt == 0L) {
-                                centerDownAt = SystemClock.elapsedRealtime()
                                 longPressHandled = false
+                                centerDownAt = SystemClock.elapsedRealtime()
                             }
-                            val heldFor = SystemClock.elapsedRealtime() - centerDownAt
-                            // Open the modal only after KeyUp: otherwise the release event
-                            // can be delivered to the newly focused first menu item.
                             true
                         }
                         KeyEventType.KeyUp -> {
-                            val heldFor = if (centerDownAt == 0L) 0L else SystemClock.elapsedRealtime() - centerDownAt
-                            if (!longPressHandled && heldFor >= 550L) onLongClick()
-                            else if (!longPressHandled) onClick()
+                            if (!longPressHandled) onClick()
                             centerDownAt = 0L
                             longPressHandled = false
                             true
