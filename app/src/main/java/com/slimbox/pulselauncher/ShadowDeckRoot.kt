@@ -644,6 +644,7 @@ private fun TopNavItem(
 private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showLabel: Boolean, showBanner: Boolean, focusEffects: Boolean, isLast: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     var centerDownAt by remember { mutableStateOf(0L) }
+    var pressCancelled by remember { mutableStateOf(false) }
     val dimensions = when (tileSize) {
         TileSize.S -> 154.dp to 80.dp
         TileSize.M -> 174.dp to 88.dp
@@ -661,7 +662,13 @@ private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showL
     }
     Box(
         modifier = Modifier.width(dimensions.first).height(dimensions.second)
-            .onFocusChanged { focused = it.isFocused; if (!it.isFocused) centerDownAt = 0L }
+            .onFocusChanged {
+                focused = it.isFocused
+                if (!it.isFocused && centerDownAt != 0L) {
+                    centerDownAt = 0L
+                    pressCancelled = true
+                }
+            }
             .graphicsLayer {
                 val scale = if (focused && focusEffects) 1.07f else 1f
                 scaleX = scale
@@ -678,11 +685,21 @@ private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showL
                 } else if (event.key != Key.DirectionCenter && event.key != Key.Enter && event.key != Key.NumPadEnter) {
                     false
                 } else when (event.type) {
-                    KeyEventType.KeyDown -> { if (centerDownAt == 0L) centerDownAt = SystemClock.elapsedRealtime(); true }
+                    KeyEventType.KeyDown -> {
+                        if (centerDownAt == 0L) {
+                            pressCancelled = false
+                            centerDownAt = SystemClock.elapsedRealtime()
+                        }
+                        true
+                    }
                     KeyEventType.KeyUp -> {
                         val heldFor = if (centerDownAt == 0L) 0L else SystemClock.elapsedRealtime() - centerDownAt
+                        val cancelled = pressCancelled
                         centerDownAt = 0L
-                        if (heldFor >= 550L) onLongClick() else onClick()
+                        pressCancelled = false
+                        if (!cancelled) {
+                            if (heldFor >= 550L) onLongClick() else onClick()
+                        }
                         true
                     }
                     else -> false
@@ -859,6 +876,7 @@ private fun DeckAppCard(
     var focused by remember { mutableStateOf(false) }
     var centerDownAt by remember { mutableStateOf(0L) }
     var longPressHandled by remember { mutableStateOf(false) }
+    var pressCancelled by remember { mutableStateOf(false) }
     val cardHeight = when {
         compact -> 68.dp
         tileSize == TileSize.S -> 72.dp
@@ -896,7 +914,13 @@ private fun DeckAppCard(
 
     Row(
         modifier = Modifier.fillMaxWidth().height(cardHeight)
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged {
+                focused = it.isFocused
+                if (!it.isFocused && centerDownAt != 0L) {
+                    centerDownAt = 0L
+                    pressCancelled = true
+                }
+            }
             .graphicsLayer {
                 val scale = if (focused && focusEffects) when (skin.shell) {
                     Shell.TVOS -> 1.045f
@@ -931,14 +955,16 @@ private fun DeckAppCard(
                     KeyEventType.KeyDown -> {
                         if (centerDownAt == 0L) {
                             longPressHandled = false
+                            pressCancelled = false
                             centerDownAt = SystemClock.elapsedRealtime()
                         }
                         true
                     }
                     KeyEventType.KeyUp -> {
-                        if (!longPressHandled) onClick()
+                        if (!longPressHandled && !pressCancelled) onClick()
                         centerDownAt = 0L
                         longPressHandled = false
+                        pressCancelled = false
                         true
                     }
                     else -> false
