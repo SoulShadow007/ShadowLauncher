@@ -39,6 +39,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalTextStyle
@@ -951,9 +952,9 @@ private fun DeckAppCard(
         when (skin.shell) {
             Shell.DECO -> Box(Modifier.fillMaxHeight().width(3.dp).background(skin.accent))
             Shell.CINEMA -> Box(Modifier.fillMaxHeight().width(if (focused) 4.dp else 2.dp)
-                .background(Brush.verticalGradient(listOf(Color(0xFFFFD078), skin.accent, Color(0xFF8D3B46))))
+                .background(Brush.verticalGradient(listOf(Color(0xFFFFD078), skin.accent, Color(0xFF8D3B46)))))
             Shell.REELO_CINEMA -> Box(Modifier.fillMaxHeight().width(3.dp).background(skin.accent.copy(alpha = .9f)))
-            Shell.OCEAN -> Box(Modifier.size(46.dp).background(Brush.radialGradient(listOf(skin.accent.copy(alpha = .25f), Color.Transparent))))
+            Shell.OCEAN -> Box(Modifier.fillMaxHeight().width(3.dp).background(Brush.verticalGradient(listOf(Color(0xFF70E7E0), skin.accent, Color(0xFF0B3448)))))
             Shell.PLAYSTATION -> Box(Modifier.fillMaxHeight().width(3.dp).background(Brush.verticalGradient(listOf(Color(0xFF68B7FF), skin.accent, Color(0xFF263EAA)))))
             Shell.TVOS -> Box(Modifier.fillMaxHeight().width(2.dp).background(Color.White.copy(alpha = if (focused) .75f else .25f)))
             Shell.GRAPHITE -> Box(Modifier.fillMaxHeight().width(2.dp).background(skin.accent.copy(alpha = if (focused) 1f else .55f)))
