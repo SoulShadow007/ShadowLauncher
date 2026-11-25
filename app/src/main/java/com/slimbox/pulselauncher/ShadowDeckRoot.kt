@@ -212,7 +212,13 @@ fun ShadowDeckRoot(homeTick: Int) {
         if (showPinnedOnly) filtered.filter { it.packageName in pinnedPackages } else filtered
     }
     val favoritesListState = rememberLazyListState()
-    LaunchedEffect(destination, pinnedApps.size) { if (destination == ShadowDeckDestination.HOME) favoritesListState.scrollToItem(0, 0) }
+    // The first real app is always item 0. Keeping decorative spacers out of the
+    // lazy list prevents focus-driven bring-into-view from changing the start inset.
+    LaunchedEffect(destination, pinnedPackages) {
+        if (destination == ShadowDeckDestination.HOME) {
+            favoritesListState.scrollToItem(0, 0)
+        }
+    }
 
     LaunchedEffect(wallpaperFolderUri) {
         val discovered = if (wallpaperFolderUri.isBlank()) emptyList() else runCatching {
@@ -402,16 +408,12 @@ fun ShadowDeckRoot(homeTick: Int) {
                             else -> LazyRow(
                                 state = favoritesListState,
                                 modifier = Modifier.fillMaxWidth().height(126.dp).focusGroup().clipToBounds(),
-                                // Keep the first card's inset inside the viewport. No oversized
-                                // translated parent: that was shifting the scroll origin and
-                                // clipping the first card after a full round-trip.
-                                contentPadding = PaddingValues(vertical = 4.dp),
+                                // Insets belong to the viewport, not to synthetic list items.
+                                // This keeps item 0 anchored identically before and after scrolling.
+                                contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = 4.dp, bottom = 4.dp),
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 verticalAlignment = Alignment.Bottom
                             ) {
-                                // Fixed spacer items keep the first and last tile inset stable
-                                // even when focus-driven scrolling returns from the far edge.
-                                item(key = "favorites-start-inset") { Spacer(Modifier.width(12.dp)) }
                                 items(pinnedApps, key = { it.packageName }) { app ->
                                     DockAppCard(
                                         app = app,
@@ -425,7 +427,6 @@ fun ShadowDeckRoot(homeTick: Int) {
                                         onLongClick = { contextMenuApp = app; contextMenuFromHome = true; contextMenuIndex = pinnedPackages.indexOf(app.packageName) }
                                     )
                                 }
-                                item(key = "favorites-end-inset") { Spacer(Modifier.width(12.dp)) }
                             }
                         }
                     }
