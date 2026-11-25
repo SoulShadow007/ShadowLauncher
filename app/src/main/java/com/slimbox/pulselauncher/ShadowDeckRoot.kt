@@ -833,7 +833,7 @@ private fun AppGrid(apps: List<InstalledApp>, pinnedPackages: Set<String>, showL
             Spacer(Modifier.weight(1f))
             Text("OK — открыть · удержать — действия", color = skin.dim, fontSize = 10.sp)
         }
-        LazyVerticalGrid(columns = GridCells.Adaptive(minSize = when (tileSize) { TileSize.S -> 216.dp; TileSize.M -> 236.dp; TileSize.L -> 256.dp }), modifier = Modifier.fillMaxWidth().weight(1f),
+        LazyVerticalGrid(columns = GridCells.Adaptive(minSize = when (tileSize) { TileSize.S -> 216.dp; TileSize.M -> 236.dp; TileSize.L -> 256.dp }), modifier = Modifier.fillMaxWidth().weight(1f).focusGroup(),
             contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 10.dp, bottom = 64.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             gridItems(apps, key = { it.packageName }) { app ->
