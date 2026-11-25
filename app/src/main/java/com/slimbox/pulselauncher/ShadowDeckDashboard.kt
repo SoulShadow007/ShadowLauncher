@@ -285,6 +285,7 @@ fun ShadowDeckSettingsDialog(
     showSystemStats: Boolean,
     showDimOverlay: Boolean,
     showAppLabels: Boolean,
+    showFavoriteBanners: Boolean,
     weatherPosition: String,
     appSortMode: String,
     showPinnedOnly: Boolean, showSystemApps: Boolean, fahrenheit: Boolean, animateWeather: Boolean, clock24Hour: Boolean, focusEffects: Boolean,
@@ -302,6 +303,7 @@ fun ShadowDeckSettingsDialog(
     onToggleSystemStats: (Boolean) -> Unit,
     onToggleDimOverlay: (Boolean) -> Unit,
     onToggleAppLabels: (Boolean) -> Unit,
+    onToggleFavoriteBanners: (Boolean) -> Unit,
     onSetDefaultLauncher: () -> Unit,
     onOpenWeatherSettings: () -> Unit,
     onPickImage: () -> Unit,
@@ -319,7 +321,7 @@ fun ShadowDeckSettingsDialog(
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Row(
-            Modifier.width(720.dp).height(510.dp)
+            Modifier.width(680.dp).height(470.dp)
                 .clip(RoundedCornerShape(22.dp))
                 .background(Color(0xFF10141B))
                 .border(1.dp, Color(0x42FFFFFF), RoundedCornerShape(22.dp))
@@ -415,6 +417,7 @@ fun ShadowDeckSettingsDialog(
                         Text("Нажмите на виджет погоды на главном экране, чтобы открыть подробный прогноз на 7 дней.", color = Color(0xFF9CA3AD), fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
                     }
                     DeckSettingsSection.APPS -> {
+                        SettingsToggleRow("Баннеры в избранном", "Показывать широкие изображения приложений на главной", showFavoriteBanners, skin.accent) { onToggleFavoriteBanners(!showFavoriteBanners) }
                         SettingsToggleRow("Названия приложений", "Показывать подписи на избранных карточках", showAppLabels, skin.accent) { onToggleAppLabels(!showAppLabels) }
                         SettingsToggleRow("Только избранные", "Скрывать остальные приложения в библиотеке", showPinnedOnly, skin.accent) { onTogglePinnedOnly(!showPinnedOnly) }
                         SettingsToggleRow("Системные приложения", "Показывать системные приложения в библиотеке", showSystemApps, skin.accent) { onToggleSystemApps(!showSystemApps) }
