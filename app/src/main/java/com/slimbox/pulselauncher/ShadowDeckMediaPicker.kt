@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,6 +59,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 
 enum class ShadowDeckMediaKind { IMAGE, VIDEO }
@@ -87,13 +89,20 @@ fun ShadowDeckMediaPicker(
             else -> Manifest.permission.READ_EXTERNAL_STORAGE
         }
     }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        hasPermission = granted
+    val requestedPermissions = remember(kind) {
+        if (Build.VERSION.SDK_INT >= 34) arrayOf(permission, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+        else arrayOf(permission)
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        hasPermission = grants[permission] == true ||
+            ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED ||
+            (Build.VERSION.SDK_INT >= 34 && ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == PackageManager.PERMISSION_GRANTED)
     }
 
     LaunchedEffect(kind) {
-        hasPermission = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
-        if (!hasPermission) permissionLauncher.launch(permission)
+        hasPermission = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED ||
+            (Build.VERSION.SDK_INT >= 34 && ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == PackageManager.PERMISSION_GRANTED)
+        if (!hasPermission) permissionLauncher.launch(requestedPermissions)
     }
     LaunchedEffect(kind, hasPermission) {
         if (hasPermission) {
@@ -175,8 +184,8 @@ fun ShadowDeckMediaPicker(
                                     .padding(7.dp)
                             ) {
                                 Box(Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF202630))) {
-                                    if (kind == ShadowDeckMediaKind.VIDEO && previewEntry?.uri == entry.uri && previewFrame != null) {
-                                        Image(bitmap = previewFrame!!.asImageBitmap(), contentDescription = entry.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                    if (kind == ShadowDeckMediaKind.VIDEO) {
+                                        VideoThumbnailCard(context, entry.uri, entry.name)
                                     } else {
                                         AsyncImage(model = entry.uri, contentDescription = entry.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                     }
@@ -236,37 +245,69 @@ private fun MediaPickerTab(label: String, selected: Boolean, accent: Color, onCl
 }
 
 private fun queryShadowDeckMedia(context: Context, kind: ShadowDeckMediaKind): List<ShadowDeckMediaEntry> {
-    val collection = if (kind == ShadowDeckMediaKind.IMAGE) {
-        MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-    } else {
-        MediaStore.Video.Media.EXTERNAL_CONTENT_URI
-    }
-    val projection = if (kind == ShadowDeckMediaKind.VIDEO) arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.Video.VideoColumns.DURATION) else arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME)
-    val result = ArrayList<ShadowDeckMediaEntry>()
-    try {
-        context.contentResolver.query(
-            collection,
-            projection,
-            null,
-            null,
-            "${MediaStore.MediaColumns.DATE_ADDED} DESC"
-        )?.use { cursor ->
-            val idColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
-            val nameColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
-            val durationColumn = if (kind == ShadowDeckMediaKind.VIDEO) cursor.getColumnIndex(MediaStore.Video.VideoColumns.DURATION) else -1
-            while (cursor.moveToNext()) {
-                val id = cursor.getLong(idColumn)
-                val name = cursor.getString(nameColumn) ?: if (kind == ShadowDeckMediaKind.IMAGE) "Изображение" else "Видео"
-                val duration = if (durationColumn >= 0) cursor.getLong(durationColumn) else 0L
-                result.add(ShadowDeckMediaEntry(ContentUris.withAppendedId(collection, id), name, duration))
-            }
+    val volumes = if (Build.VERSION.SDK_INT >= 29) {
+        runCatching { MediaStore.getExternalVolumeNames(context).toList().ifEmpty { listOf(MediaStore.VOLUME_EXTERNAL) } }
+            .getOrDefault(listOf(MediaStore.VOLUME_EXTERNAL))
+    } else listOf(MediaStore.VOLUME_EXTERNAL)
+
+    val result = LinkedHashMap<String, ShadowDeckMediaEntry>()
+    for (volume in volumes) {
+        val collection = if (Build.VERSION.SDK_INT >= 29) {
+            if (kind == ShadowDeckMediaKind.IMAGE) MediaStore.Images.Media.getContentUri(volume)
+            else MediaStore.Video.Media.getContentUri(volume)
+        } else if (kind == ShadowDeckMediaKind.IMAGE) {
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        } else MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+
+        val projection = if (kind == ShadowDeckMediaKind.VIDEO) {
+            arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.Video.VideoColumns.DURATION)
+        } else {
+            arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME)
         }
-    } catch (_: SecurityException) {
-        return emptyList()
-    } catch (_: Exception) {
-        return emptyList()
+        try {
+            context.contentResolver.query(
+                collection,
+                projection,
+                null,
+                null,
+                "${MediaStore.MediaColumns.DATE_ADDED} DESC"
+            )?.use { cursor ->
+                val idColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+                val nameColumn = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
+                val durationColumn = if (kind == ShadowDeckMediaKind.VIDEO) cursor.getColumnIndex(MediaStore.Video.VideoColumns.DURATION) else -1
+                while (cursor.moveToNext()) {
+                    val id = cursor.getLong(idColumn)
+                    val name = if (nameColumn >= 0) cursor.getString(nameColumn) else null
+                    val duration = if (durationColumn >= 0) cursor.getLong(durationColumn) else 0L
+                    val uri = ContentUris.withAppendedId(collection, id)
+                    result[uri.toString()] = ShadowDeckMediaEntry(uri, name?.takeIf { it.isNotBlank() } ?: if (kind == ShadowDeckMediaKind.IMAGE) "Изображение" else "Видео", duration)
+                }
+            }
+        } catch (_: SecurityException) {
+            // Частичный доступ Android 14: оставляем элементы, к которым система дала доступ.
+        } catch (_: Exception) {
+            // Один недоступный том не должен скрывать медиатеку остальных томов.
+        }
     }
-    return result
+    return result.values.sortedByDescending { entry ->
+        runCatching { entry.uri.lastPathSegment?.toLongOrNull() ?: 0L }.getOrDefault(0L)
+    }
+}
+
+@Composable
+private fun VideoThumbnailCard(context: Context, uri: Uri, name: String) {
+    val frame by produceState<Bitmap?>(initialValue = null, key1 = uri) {
+        value = withContext(Dispatchers.IO) {
+            withTimeoutOrNull(8_000L) { extractVideoFrame(context, uri) }
+        }
+    }
+    if (frame != null) {
+        Image(bitmap = frame!!.asImageBitmap(), contentDescription = name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+    } else {
+        Box(Modifier.fillMaxSize().background(Color(0xFF252D38)), contentAlignment = Alignment.Center) {
+            Text("ВИДЕО", color = Color(0xFF9CA3AD), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        }
+    }
 }
 
 private fun extractVideoFrame(context: Context, uri: Uri): Bitmap? {
