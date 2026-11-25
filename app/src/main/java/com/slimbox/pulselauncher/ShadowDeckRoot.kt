@@ -393,12 +393,13 @@ fun ShadowDeckRoot(homeTick: Int) {
                             loading -> Box(Modifier.fillMaxWidth().height(112.dp), contentAlignment = Alignment.Center) { LoadingState() }
                             loadError -> EmptyState("Не удалось загрузить приложения", "Попробуйте вернуться на главный экран.")
                             pinnedApps.isEmpty() -> EmptyState("Здесь пока пусто", "Откройте «Приложения» и удерживайте OK на нужной карточке.")
-                            else -> BoxWithConstraints(
-                                Modifier.requiredWidth(maxWidth + 60.dp)
-                                    .offset(x = (-30).dp)
-                                    .height(126.dp)
-                                    .clipToBounds()
-                            ) {
+                            else -> BoxWithConstraints(Modifier.fillMaxWidth().height(126.dp)) {
+                                Box(
+                                    Modifier.requiredWidth(maxWidth + 60.dp)
+                                        .offset(x = (-30).dp)
+                                        .fillMaxHeight()
+                                        .clipToBounds()
+                                ) {
                                 LazyRow(
                                     state = favoritesListState,
                                     modifier = Modifier.fillMaxSize().focusGroup(),
@@ -419,6 +420,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                                             onLongClick = { contextMenuApp = app; contextMenuFromHome = true; contextMenuIndex = pinnedPackages.indexOf(app.packageName) }
                                         )
                                     }
+                                }
                                 }
                             }
                         }
