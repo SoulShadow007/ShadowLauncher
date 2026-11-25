@@ -289,9 +289,7 @@ private fun queryShadowDeckMedia(context: Context, kind: ShadowDeckMediaKind): L
             // Один недоступный том не должен скрывать медиатеку остальных томов.
         }
     }
-    return result.values.sortedByDescending { entry ->
-        runCatching { entry.uri.lastPathSegment?.toLongOrNull() ?: 0L }.getOrDefault(0L)
-    }
+    return result.values.toList()
 }
 
 @Composable
