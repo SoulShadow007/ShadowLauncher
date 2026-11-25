@@ -57,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -394,34 +395,28 @@ fun ShadowDeckRoot(homeTick: Int) {
                             loading -> Box(Modifier.fillMaxWidth().height(112.dp), contentAlignment = Alignment.Center) { LoadingState() }
                             loadError -> EmptyState("Не удалось загрузить приложения", "Попробуйте вернуться на главный экран.")
                             pinnedApps.isEmpty() -> EmptyState("Здесь пока пусто", "Откройте «Приложения» и удерживайте OK на нужной карточке.")
-                            else -> BoxWithConstraints(Modifier.fillMaxWidth().height(126.dp)) {
-                                Box(
-                                    Modifier.requiredWidth(maxWidth + 60.dp)
-                                        .offset(x = (-30).dp)
-                                        .fillMaxHeight()
-                                        .clipToBounds()
-                                ) {
-                                LazyRow(
-                                    state = favoritesListState,
-                                    modifier = Modifier.fillMaxSize().focusGroup(),
-                                    contentPadding = PaddingValues(start = 30.dp, end = 30.dp, top = 4.dp, bottom = 4.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                    verticalAlignment = Alignment.Bottom
-                                ) {
-                                    items(pinnedApps, key = { it.packageName }) { app ->
-                                        DockAppCard(
-                                            app = app,
-                                            skin = skin,
-                                            tileSize = selectedTileSize,
-                                            showLabel = showAppLabels,
-                                            showBanner = showFavoriteBanners,
-                                            focusEffects = focusEffects,
-                                            isLast = app.packageName == pinnedApps.lastOrNull()?.packageName,
-                                            onClick = { launchPackage(context, app.packageName) },
-                                            onLongClick = { contextMenuApp = app; contextMenuFromHome = true; contextMenuIndex = pinnedPackages.indexOf(app.packageName) }
-                                        )
-                                    }
-                                }
+                            else -> LazyRow(
+                                state = favoritesListState,
+                                modifier = Modifier.fillMaxWidth().height(126.dp).focusGroup().clipToBounds(),
+                                // Keep the first card's inset inside the viewport. No oversized
+                                // translated parent: that was shifting the scroll origin and
+                                // clipping the first card after a full round-trip.
+                                contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = 4.dp, bottom = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                verticalAlignment = Alignment.Bottom
+                            ) {
+                                items(pinnedApps, key = { it.packageName }) { app ->
+                                    DockAppCard(
+                                        app = app,
+                                        skin = skin,
+                                        tileSize = selectedTileSize,
+                                        showLabel = showAppLabels,
+                                        showBanner = showFavoriteBanners,
+                                        focusEffects = focusEffects,
+                                        isLast = app.packageName == pinnedApps.lastOrNull()?.packageName,
+                                        onClick = { launchPackage(context, app.packageName) },
+                                        onLongClick = { contextMenuApp = app; contextMenuFromHome = true; contextMenuIndex = pinnedPackages.indexOf(app.packageName) }
+                                    )
                                 }
                             }
                         }
@@ -655,7 +650,16 @@ private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showL
         TileSize.M -> 174.dp to 88.dp
         TileSize.L -> 188.dp to 94.dp
     }
-    val shape = RoundedCornerShape(if (skin.shell == Shell.REELO_CINEMA) 12.dp else skin.corner.dp)
+    val shape = skin.shape(if (skin.shell == Shell.REELO_CINEMA) 13 else skin.corner)
+    val tileBrush = when (skin.shell) {
+        Shell.DECO -> Brush.linearGradient(listOf(Color(0xFF3A2A18), skin.surface, Color(0xFF17110B)))
+        Shell.CINEMA -> Brush.verticalGradient(listOf(Color(0xFF5A1725), Color(0xFF29101A), Color(0xFF13070D)))
+        Shell.REELO_CINEMA -> Brush.linearGradient(listOf(Color(0xFF29232C), Color(0xFF17151C), Color(0xFF101014)))
+        Shell.OCEAN -> Brush.linearGradient(listOf(Color(0xFF12627A), Color(0xFF0B3448), Color(0xFF061D2A)))
+        Shell.PLAYSTATION -> Brush.linearGradient(listOf(Color(0xFF173A83), Color(0xFF15254F), Color(0xFF0B1530)))
+        Shell.TVOS -> Brush.linearGradient(listOf(Color(0xFF48516D), Color(0xFF252D42), Color(0xFF151B2A)))
+        Shell.GRAPHITE -> Brush.linearGradient(listOf(Color(0xFF29313C), Color(0xFF1B2029), Color(0xFF11151C)))
+    }
     Box(
         modifier = Modifier.width(dimensions.first).height(dimensions.second)
             .onFocusChanged { focused = it.isFocused }
@@ -665,8 +669,9 @@ private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showL
                 scaleX = scale
                 scaleY = scale
             }
-            .background(Brush.linearGradient(listOf(skin.surface.copy(alpha = if (focused) .035f else .16f), skin.surface.copy(alpha = .025f))))
-            .then(if (focused) Modifier.border(2.dp, skin.accent, shape) else Modifier.border(1.dp, skin.line, shape))
+            .background(tileBrush)
+            .then(if (focused) Modifier.border(2.dp, skin.accent, shape) else Modifier.border(1.dp, skin.line.copy(alpha = .9f), shape))
+            .focusProperties { if (isLast) right = FocusRequester.Cancel }
             .focusable()
             .onKeyEvent { event ->
                 if (isLast && event.key == Key.DirectionRight) {
@@ -680,6 +685,32 @@ private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showL
                 }
             }
     ) {
+        // Each shell gets its own card language, not merely a different accent color.
+        when (skin.shell) {
+            Shell.DECO -> {
+                Box(Modifier.fillMaxWidth().height(2.dp).background(skin.accent.copy(alpha = .85f)).align(Alignment.TopCenter))
+                Box(Modifier.width(26.dp).height(2.dp).background(skin.accent.copy(alpha = .7f)).align(Alignment.BottomEnd).padding(end = 8.dp))
+            }
+            Shell.CINEMA -> {
+                Box(Modifier.fillMaxWidth().height(4.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, skin.accent, Color.Transparent))).align(Alignment.TopCenter))
+                Box(Modifier.fillMaxWidth().height(22.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .48f)))).align(Alignment.BottomCenter))
+            }
+            Shell.REELO_CINEMA -> {
+                Box(Modifier.fillMaxHeight().width(3.dp).background(skin.accent.copy(alpha = .9f)).align(Alignment.CenterStart))
+            }
+            Shell.OCEAN -> {
+                Box(Modifier.size(70.dp).background(Brush.radialGradient(listOf(skin.accent.copy(alpha = .18f), Color.Transparent))).align(Alignment.CenterEnd))
+            }
+            Shell.PLAYSTATION -> {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, skin.accent.copy(alpha = .8f), Color.Transparent))).align(Alignment.BottomCenter))
+            }
+            Shell.TVOS -> {
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .08f), Color.Transparent, Color.Black.copy(alpha = .20f)))))
+            }
+            Shell.GRAPHITE -> {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .10f)).align(Alignment.TopCenter))
+            }
+        }
         // Only genuine banner artwork is used as a tile background. App icons are
         // deliberately not overlaid or stretched into a false banner.
         if (showBanner) app.banner?.let { banner ->
@@ -798,8 +829,8 @@ private fun AppGrid(apps: List<InstalledApp>, pinnedPackages: Set<String>, showL
             Spacer(Modifier.weight(1f))
             Text("OK — открыть · удержать — действия", color = skin.dim, fontSize = 10.sp)
         }
-        LazyVerticalGrid(columns = GridCells.Adaptive(minSize = when (tileSize) { TileSize.S -> 122.dp; TileSize.M -> 142.dp; TileSize.L -> 160.dp }), modifier = Modifier.fillMaxWidth().weight(1f),
-            contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 14.dp, bottom = 44.dp),
+        LazyVerticalGrid(columns = GridCells.Adaptive(minSize = when (tileSize) { TileSize.S -> 112.dp; TileSize.M -> 128.dp; TileSize.L -> 144.dp }), modifier = Modifier.fillMaxWidth().weight(1f),
+            contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 10.dp, bottom = 64.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             gridItems(apps, key = { it.packageName }) { app ->
                 DeckAppCard(app, app.packageName in pinnedPackages, showLabels, focusEffects, skin, tileSize, compact,
@@ -824,7 +855,7 @@ private fun DeckAppCard(
     var focused by remember { mutableStateOf(false) }
     var centerDownAt by remember { mutableStateOf(0L) }
     var longPressHandled by remember { mutableStateOf(false) }
-    val cardHeight = if (compact) 104.dp else 116.dp
+    val cardHeight = if (compact) 94.dp else 104.dp
     LaunchedEffect(centerDownAt) {
         if (centerDownAt != 0L) {
             delay(550L)
@@ -839,12 +870,18 @@ private fun DeckAppCard(
     Box(
         modifier = Modifier.fillMaxWidth().height(cardHeight)
             .onFocusChanged { focused = it.isFocused }
-            .clip(RoundedCornerShape(20.dp))
-            .graphicsLayer { val scale = if (focused && focusEffects) 1.018f else 1f; scaleX = scale; scaleY = scale }
-            .background(
-                Brush.linearGradient(listOf(skin.surface.copy(alpha = if (focused) .025f else .16f), skin.bg.copy(alpha = .22f)))
-            )
-            .then(if (focused) Modifier.border(2.dp, skin.accent, RoundedCornerShape(20.dp)) else Modifier.border(1.dp, skin.line, RoundedCornerShape(20.dp)))
+            .clip(skin.shape())
+            .graphicsLayer { val scale = if (focused && focusEffects) 1.012f else 1f; scaleX = scale; scaleY = scale }
+            .background(when (skin.shell) {
+                Shell.DECO -> Brush.linearGradient(listOf(Color(0xFF332719), skin.surface, Color(0xFF17110B)))
+                Shell.CINEMA -> Brush.verticalGradient(listOf(Color(0xFF421522), skin.surface, Color(0xFF14070D)))
+                Shell.REELO_CINEMA -> Brush.linearGradient(listOf(Color(0xFF302630), skin.surface, Color(0xFF111014)))
+                Shell.OCEAN -> Brush.linearGradient(listOf(Color(0xFF14546A), skin.surface, Color(0xFF061D2A)))
+                Shell.PLAYSTATION -> Brush.linearGradient(listOf(Color(0xFF1C3977), skin.surface, Color(0xFF0B1530)))
+                Shell.TVOS -> Brush.linearGradient(listOf(Color(0xFF3C465F), skin.surface, Color(0xFF151B2A)))
+                Shell.GRAPHITE -> Brush.linearGradient(listOf(Color(0xFF28313E), skin.surface, skin.bg))
+            })
+            .then(if (focused) Modifier.border(2.dp, skin.accent, skin.shape()) else Modifier.border(1.dp, skin.line, skin.shape()))
             .focusable()
             .onKeyEvent { event ->
                 if (event.key != Key.DirectionCenter && event.key != Key.Enter && event.key != Key.NumPadEnter) {
@@ -868,11 +905,18 @@ private fun DeckAppCard(
                     }
                 }
             }
-            .padding(horizontal = 12.dp, vertical = 11.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(if (compact) 58.dp else 68.dp))
+            Box(
+                Modifier.size(if (compact) 54.dp else 60.dp)
+                    .clip(skin.shape(if (skin.shell == Shell.DECO) 7 else skin.corner))
+                    .background(skin.accent.copy(alpha = if (focused) .18f else .09f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(if (compact) 46.dp else 52.dp))
+            }
             Spacer(Modifier.height(9.dp))
             if (showLabel) Text(
                 app.label, color = skin.text, fontSize = if (compact || tileSize == TileSize.S) 12.sp else if (tileSize == TileSize.L) 14.sp else 13.sp,
