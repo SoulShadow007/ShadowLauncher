@@ -56,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -211,7 +212,7 @@ fun ShadowDeckRoot(homeTick: Int) {
         if (showPinnedOnly) filtered.filter { it.packageName in pinnedPackages } else filtered
     }
     val favoritesListState = rememberLazyListState()
-    LaunchedEffect(destination, pinnedApps.size) { if (destination == ShadowDeckDestination.HOME) favoritesListState.scrollToItem(0) }
+    LaunchedEffect(destination, pinnedApps.size) { if (destination == ShadowDeckDestination.HOME) favoritesListState.scrollToItem(0, 0) }
 
     LaunchedEffect(wallpaperFolderUri) {
         val discovered = if (wallpaperFolderUri.isBlank()) emptyList() else runCatching {
@@ -298,11 +299,15 @@ fun ShadowDeckRoot(homeTick: Int) {
             delay(30 * 60 * 1000L)
         }
     }
-    BackHandler(enabled = showCityPicker || showSettings || showMediaPicker) {
+    BackHandler(enabled = true) {
         when {
+            contextMenuApp != null -> contextMenuApp = null
             showMediaPicker -> showMediaPicker = false
             showCityPicker -> showCityPicker = false
-            else -> showSettings = false
+            showWeatherDialog -> showWeatherDialog = false
+            showSettings -> showSettings = false
+            destination != ShadowDeckDestination.HOME -> destination = ShadowDeckDestination.HOME
+            else -> Unit // A launcher must remain at Home instead of finishing and being recreated.
         }
     }
 
@@ -311,7 +316,7 @@ fun ShadowDeckRoot(homeTick: Int) {
         LocalTextStyle provides TextStyle(fontFamily = skin.body)
     ) {
     Box(
-        modifier = Modifier.fillMaxSize().background(skin.bg)
+        modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(skin.bgTop ?: skin.bg, skin.bgBottom ?: skin.bg)))
     ) {
         if (displayedVideoUri.isNotBlank()) {
             AndroidView(
@@ -400,10 +405,13 @@ fun ShadowDeckRoot(homeTick: Int) {
                                 // Keep the first card's inset inside the viewport. No oversized
                                 // translated parent: that was shifting the scroll origin and
                                 // clipping the first card after a full round-trip.
-                                contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = 4.dp, bottom = 4.dp),
+                                contentPadding = PaddingValues(vertical = 4.dp),
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 verticalAlignment = Alignment.Bottom
                             ) {
+                                // Fixed spacer items keep the first and last tile inset stable
+                                // even when focus-driven scrolling returns from the far edge.
+                                item(key = "favorites-start-inset") { Spacer(Modifier.width(12.dp)) }
                                 items(pinnedApps, key = { it.packageName }) { app ->
                                     DockAppCard(
                                         app = app,
@@ -417,6 +425,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                                         onLongClick = { contextMenuApp = app; contextMenuFromHome = true; contextMenuIndex = pinnedPackages.indexOf(app.packageName) }
                                     )
                                 }
+                                item(key = "favorites-end-inset") { Spacer(Modifier.width(12.dp)) }
                             }
                         }
                     }
@@ -444,8 +453,8 @@ fun ShadowDeckRoot(homeTick: Int) {
                 }
                 ShadowDeckDestination.SETTINGS -> {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        Text("Настройки", color = DeckText, fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Ваш ShadowDeck", color = DeckMuted, fontSize = 13.sp, modifier = Modifier.padding(top = 5.dp, bottom = 18.dp))
+                        Text("Настройки", color = skin.text, fontSize = 32.sp, fontFamily = skin.heading, fontWeight = skin.headingWeight)
+                        Text("Ваш ShadowDeck", color = skin.dim, fontSize = 13.sp, modifier = Modifier.padding(top = 5.dp, bottom = 18.dp))
                         SettingsOverview(appCount = apps.size, pinnedCount = pinnedApps.size, loading = loading)
                     }
                 }
@@ -600,18 +609,18 @@ private fun TopNavItem(
         modifier = modifier.clip(RoundedCornerShape(22.dp))
             .background(
                 when {
-                    focused -> skin.accent.copy(alpha = .035f)
-                    selected -> skin.accent.copy(alpha = .065f)
+                    focused -> skin.accent.copy(alpha = .20f)
+                    selected -> skin.accent.copy(alpha = .12f)
                     else -> skin.surface.copy(alpha = .22f)
                 }
             )
             .graphicsLayer {
-                val scale = if (focused && focusEffects) 1.018f else 1f
+                val scale = if (focused && focusEffects) 1.06f else 1f
                 scaleX = scale
                 scaleY = scale
             }
             .border(
-                width = if (focused) 1.8.dp else if (selected) 1.3.dp else 1.dp,
+                width = if (focused) 3.dp else if (selected) 2.dp else 1.dp,
                 color = when { focused -> skin.accent; selected -> skin.accent.copy(alpha = .88f); else -> skin.line.copy(alpha = .95f) },
                 shape = RoundedCornerShape(22.dp)
             )
@@ -633,17 +642,6 @@ private fun TopNavItem(
 private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showLabel: Boolean, showBanner: Boolean, focusEffects: Boolean, isLast: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     var centerDownAt by remember { mutableStateOf(0L) }
-    var longPressHandled by remember { mutableStateOf(false) }
-    LaunchedEffect(centerDownAt) {
-        if (centerDownAt != 0L) {
-            delay(550L)
-            if (centerDownAt != 0L && !longPressHandled) {
-                longPressHandled = true
-                onLongClick()
-                centerDownAt = 0L
-            }
-        }
-    }
     val dimensions = when (tileSize) {
         TileSize.S -> 154.dp to 80.dp
         TileSize.M -> 174.dp to 88.dp
@@ -661,15 +659,16 @@ private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showL
     }
     Box(
         modifier = Modifier.width(dimensions.first).height(dimensions.second)
-            .onFocusChanged { focused = it.isFocused }
-            .clip(shape)
+            .onFocusChanged { focused = it.isFocused; if (!it.isFocused) centerDownAt = 0L }
             .graphicsLayer {
-                val scale = if (focused && focusEffects) 1.018f else 1f
+                val scale = if (focused && focusEffects) 1.07f else 1f
                 scaleX = scale
                 scaleY = scale
             }
+            .shadow(if (focused) 22.dp else 0.dp, shape, ambientColor = skin.accent, spotColor = skin.accent)
+            .clip(shape)
             .background(tileBrush)
-            .then(if (focused) Modifier.border(2.dp, skin.accent, shape) else Modifier.border(1.dp, skin.line.copy(alpha = .9f), shape))
+            .then(if (focused) Modifier.border(3.dp, skin.accent, shape) else Modifier.border(1.dp, skin.line.copy(alpha = .9f), shape))
             .focusable()
             .onKeyEvent { event ->
                 if (isLast && event.key == Key.DirectionRight) {
@@ -677,8 +676,13 @@ private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showL
                 } else if (event.key != Key.DirectionCenter && event.key != Key.Enter && event.key != Key.NumPadEnter) {
                     false
                 } else when (event.type) {
-                    KeyEventType.KeyDown -> { if (centerDownAt == 0L) { longPressHandled = false; centerDownAt = SystemClock.elapsedRealtime() }; true }
-                    KeyEventType.KeyUp -> { if (!longPressHandled) onClick(); centerDownAt = 0L; longPressHandled = false; true }
+                    KeyEventType.KeyDown -> { if (centerDownAt == 0L) centerDownAt = SystemClock.elapsedRealtime(); true }
+                    KeyEventType.KeyUp -> {
+                        val heldFor = if (centerDownAt == 0L) 0L else SystemClock.elapsedRealtime() - centerDownAt
+                        centerDownAt = 0L
+                        if (heldFor >= 550L) onLongClick() else onClick()
+                        true
+                    }
                     else -> false
                 }
             }
