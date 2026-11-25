@@ -155,7 +155,7 @@ fun ShadowDeckMediaPicker(
                         Text("Нет доступа к медиатеке", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                         Text("Разрешите ShadowDeck читать фото или видео в системном запросе", color = Color(0xFF9CA3AD), fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
                         Text("ЗАПРОСИТЬ ДОСТУП", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(top = 18.dp).clickable { permissionLauncher.launch(permission) }.focusable().padding(10.dp))
+                            modifier = Modifier.padding(top = 18.dp).clickable { permissionLauncher.launch(requestedPermissions) }.focusable().padding(10.dp))
                     }
                 }
                 entries.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
