@@ -290,6 +290,7 @@ fun ShadowDeckSettingsDialog(
     showPinnedOnly: Boolean, showSystemApps: Boolean, fahrenheit: Boolean, animateWeather: Boolean, clock24Hour: Boolean, focusEffects: Boolean,
     showThermals: Boolean, showTraffic: Boolean, showVpnStatus: Boolean,
     onAppSortMode: (String) -> Unit,
+    onRefreshApps: () -> Unit,
     onTogglePinnedOnly: (Boolean) -> Unit, onToggleSystemApps: (Boolean) -> Unit, onToggleFahrenheit: (Boolean) -> Unit, onToggleWeatherAnimation: (Boolean) -> Unit,
     onToggleClock24Hour: (Boolean) -> Unit, onToggleFocusEffects: (Boolean) -> Unit,
     onToggleThermals: (Boolean) -> Unit, onToggleTraffic: (Boolean) -> Unit, onToggleVpnStatus: (Boolean) -> Unit,
@@ -318,18 +319,18 @@ fun ShadowDeckSettingsDialog(
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Row(
-            Modifier.width(800.dp).heightIn(max = 630.dp)
+            Modifier.width(720.dp).height(510.dp)
                 .clip(RoundedCornerShape(22.dp))
                 .background(Color(0xFF10141B))
                 .border(1.dp, Color(0x42FFFFFF), RoundedCornerShape(22.dp))
-                .padding(16.dp)
+                .padding(13.dp)
         ) {
-            Column(Modifier.width(48.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.width(40.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                 DeckSettingsSection.entries.forEach { item ->
                     val active = section == item
                     var focused by remember(item) { mutableStateOf(false) }
                     Box(
-                        Modifier.padding(bottom = 6.dp).size(34.dp)
+                        Modifier.padding(bottom = 7.dp).size(30.dp)
                             .onFocusChanged { focused = it.isFocused }
                             .clip(RoundedCornerShape(13.dp))
                             .background(if (active || focused) skin.accent.copy(alpha = if (focused) .10f else .06f) else Color.White.copy(alpha = .018f))
@@ -345,10 +346,10 @@ fun ShadowDeckSettingsDialog(
                 }
                 Spacer(Modifier.weight(1f))
             }
-            Box(Modifier.padding(horizontal = 10.dp).width(1.dp).height(580.dp).background(Color.White.copy(alpha = .10f)))
+            Box(Modifier.padding(horizontal = 9.dp).width(1.dp).fillMaxHeight().background(Color.White.copy(alpha = .10f)))
             Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(end = 5.dp)) {
                 Text(section.title.uppercase(), color = skin.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
-                Text(section.subtitle, color = Color(0xFFF5F3EE), fontSize = 19.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp, bottom = 13.dp))
+                Text(section.subtitle, color = Color(0xFFF5F3EE), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 3.dp, bottom = 10.dp))
                 when (section) {
                     DeckSettingsSection.APPEARANCE -> {
                         SettingsGroupTitle("ТЕМЫ")
@@ -423,7 +424,9 @@ fun ShadowDeckSettingsDialog(
                             SettingsAction("ПО ИМЕНИ ↓", skin.accent, { onAppSortMode("ZA") }, Modifier.weight(1f), selected = appSortMode == "ZA")
                             SettingsAction("СИСТЕМНЫЙ", skin.accent, { onAppSortMode("DEFAULT") }, Modifier.weight(1f), selected = appSortMode == "DEFAULT")
                         }
-                        Text("Порядок применяется сразу к сетке приложений.", color = Color(0xFF9CA3AD), fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
+                        Text("Порядок применяется сразу к сетке приложений.", color = Color(0xFF9CA3AD), fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp, bottom = 8.dp))
+                        SettingsAction("ОБНОВИТЬ СПИСОК ПРИЛОЖЕНИЙ", skin.accent, onRefreshApps, Modifier.fillMaxWidth())
+                        Text("Повторно просканировать установленные приложения и обновить иконки после установки или удаления.", color = Color(0xFF929AA7), fontSize = 9.sp, modifier = Modifier.padding(top = 5.dp))
                     }
                     DeckSettingsSection.SYSTEM -> {
                         SettingsToggleRow("Системные показатели", "Показывать или скрывать нижнюю панель целиком", showSystemStats, skin.accent) { onToggleSystemStats(!showSystemStats) }
