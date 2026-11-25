@@ -623,6 +623,7 @@ private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showL
             if (centerDownAt != 0L && !longPressHandled) {
                 longPressHandled = true
                 onLongClick()
+                centerDownAt = 0L
             }
         }
     }
@@ -803,6 +804,7 @@ private fun DeckAppCard(
             if (centerDownAt != 0L && !longPressHandled) {
                 longPressHandled = true
                 onLongClick()
+                centerDownAt = 0L
             }
         }
     }
