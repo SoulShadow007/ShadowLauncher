@@ -997,22 +997,8 @@ private fun DeckAppCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            if (focused) Text(
-                when (skin.shell) {
-                    Shell.DECO -> "ВЫБРАТЬ · ОТКРЫТЬ"
-                    Shell.CINEMA -> "ПЕРЕЙТИ К ПРОСМОТРУ"
-                    Shell.PLAYSTATION -> "НАЖМИТЕ X / OK"
-                    Shell.OCEAN -> "ОТКРЫТЬ ПРИЛОЖЕНИЕ"
-                    Shell.TVOS -> "ОТКРЫТЬ"
-                    Shell.REELO_CINEMA -> "ЗАПУСТИТЬ"
-                    Shell.GRAPHITE -> "OK · ОТКРЫТЬ"
-                },
-                color = skin.accent,
-                fontSize = 8.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = if (skin.shell == Shell.DECO) 1.2.sp else .5.sp,
-                maxLines = 1
-            )
+            // Keep library tiles close to native Android TV app rows:
+            // app name only; focus is communicated by the themed card treatment.
         }
         if (pinned) {
             Text("★", color = skin.accent, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
