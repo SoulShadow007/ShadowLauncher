@@ -131,6 +131,7 @@ fun ShadowDeckRoot(homeTick: Int) {
     var showSystemStats by remember { mutableStateOf(prefs.getBoolean("shadowdeck_show_system_stats", true)) }
     var showDimOverlay by remember { mutableStateOf(prefs.getBoolean("shadowdeck_dim_overlay", true)) }
     var showAppLabels by remember { mutableStateOf(prefs.getBoolean("shadowdeck_show_app_labels", true)) }
+    var showFavoriteBanners by remember { mutableStateOf(prefs.getBoolean("shadowdeck_favorite_banners", true)) }
     var appSortMode by remember { mutableStateOf(prefs.getString("shadowdeck_app_sort", "DEFAULT") ?: "DEFAULT") }
     var weatherPosition by remember { mutableStateOf(prefs.getString("shadowdeck_weather_position", "RIGHT") ?: "RIGHT") }
     var showPinnedOnly by remember { mutableStateOf(prefs.getBoolean("shadowdeck_pinned_only", false)) }
@@ -269,6 +270,7 @@ fun ShadowDeckRoot(homeTick: Int) {
     LaunchedEffect(showSystemStats) { prefs.edit().putBoolean("shadowdeck_show_system_stats", showSystemStats).apply() }
     LaunchedEffect(showDimOverlay) { prefs.edit().putBoolean("shadowdeck_dim_overlay", showDimOverlay).apply() }
     LaunchedEffect(showAppLabels) { prefs.edit().putBoolean("shadowdeck_show_app_labels", showAppLabels).apply() }
+    LaunchedEffect(showFavoriteBanners) { prefs.edit().putBoolean("shadowdeck_favorite_banners", showFavoriteBanners).apply() }
     LaunchedEffect(appSortMode) { prefs.edit().putString("shadowdeck_app_sort", appSortMode).apply() }
     LaunchedEffect(weatherPosition) { prefs.edit().putString("shadowdeck_weather_position", weatherPosition).apply() }
     LaunchedEffect(showPinnedOnly) { prefs.edit().putBoolean("shadowdeck_pinned_only", showPinnedOnly).apply() }
@@ -397,7 +399,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                                     verticalAlignment = Alignment.Bottom
                                 ) {
                                     items(pinnedApps, key = { it.packageName }) { app ->
-                                        DockAppCard(app = app, skin = skin, tileSize = selectedTileSize, showLabel = showAppLabels, focusEffects = focusEffects,
+                                        DockAppCard(app = app, skin = skin, tileSize = selectedTileSize, showLabel = showAppLabels, showBanner = showFavoriteBanners, focusEffects = focusEffects,
                                             onClick = { launchPackage(context, app.packageName) },
                                             onLongClick = { contextMenuApp = app; contextMenuFromHome = true; contextMenuIndex = pinnedPackages.indexOf(app.packageName) })
                                     }
@@ -461,6 +463,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                 showSystemStats = showSystemStats,
                 showDimOverlay = showDimOverlay,
                 showAppLabels = showAppLabels,
+                showFavoriteBanners = showFavoriteBanners,
                 weatherPosition = weatherPosition,
                 appSortMode = appSortMode,
                 showPinnedOnly = showPinnedOnly,
@@ -502,6 +505,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                 onToggleSystemStats = { showSystemStats = it },
                 onToggleDimOverlay = { showDimOverlay = it },
                 onToggleAppLabels = { showAppLabels = it },
+                onToggleFavoriteBanners = { showFavoriteBanners = it },
                 onWeatherPosition = { weatherPosition = it },
                 onSetDefaultLauncher = { context.startActivity(Intent(android.provider.Settings.ACTION_HOME_SETTINGS)) },
                 onOpenWeatherSettings = { showCityPicker = true; showSettings = false },
@@ -613,7 +617,7 @@ private fun TopNavItem(
 }
 
 @Composable
-private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showLabel: Boolean, focusEffects: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showLabel: Boolean, showBanner: Boolean, focusEffects: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     var centerDownAt by remember { mutableStateOf(0L) }
     var longPressHandled by remember { mutableStateOf(false) }
@@ -655,7 +659,7 @@ private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showL
     ) {
         // Only genuine banner artwork is used as a tile background. App icons are
         // deliberately not overlaid or stretched into a false banner.
-        app.banner?.let { banner ->
+        if (showBanner) app.banner?.let { banner ->
             Image(
                 bitmap = banner,
                 contentDescription = null,
