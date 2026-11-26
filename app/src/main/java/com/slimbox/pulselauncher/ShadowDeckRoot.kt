@@ -659,6 +659,7 @@ private fun AppCarousel(
     onAppLongClick: (InstalledApp) -> Unit
 ) {
     val scope = rememberCoroutineScope()
+    var focusedIndex by remember(apps) { mutableStateOf(-1) }
     val items = remember(apps) {
         apps.map { app ->
             AppItem(app.packageName, app.label, app.icon, app.banner, app.dominantColor, app)
@@ -666,8 +667,15 @@ private fun AppCarousel(
     }
     LazyRow(
         state = listState,
-        modifier = Modifier.fillMaxWidth().height(158.dp).focusGroup(),
-        contentPadding = PaddingValues(start = 44.dp, end = 44.dp, top = 22.dp, bottom = 22.dp),
+        modifier = Modifier.fillMaxWidth().height(158.dp).focusGroup()
+            .onKeyEvent { event ->
+                // Keep D-pad focus inside the favorites row at its right edge.
+                // Without this guard Android may move focus to the weather widget.
+                event.key == Key.DirectionRight &&
+                    event.type == KeyEventType.KeyDown &&
+                    focusedIndex == items.lastIndex
+            },
+        contentPadding = PaddingValues(start = 30.dp, end = 44.dp, top = 22.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -680,6 +688,7 @@ private fun AppCarousel(
                 showBanner = showBanners,
                 focusEffects = focusEffects,
                 onFocused = {
+                    focusedIndex = index
                     scope.launch {
                         val viewport = listState.layoutInfo.viewportSize.width
                         val itemWidth = listState.layoutInfo.visibleItemsInfo
