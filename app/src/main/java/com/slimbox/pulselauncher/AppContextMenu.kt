@@ -222,7 +222,9 @@ fun AppContextMenuDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
-            dismissOnBackPress = true,
+            // BACK is handled by ShadowDeckRoot to avoid competing Dialog
+            // and Activity callbacks on Android TV remotes.
+            dismissOnBackPress = false,
             dismissOnClickOutside = true
         )
     ) {
