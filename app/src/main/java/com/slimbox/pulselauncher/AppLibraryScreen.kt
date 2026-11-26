@@ -93,7 +93,7 @@ fun AppLibraryScreen(
     skin: Skin,
     focusEffects: Boolean,
     onLaunch: (InstalledApp) -> Unit,
-    onOpenMenu: (InstalledApp, FocusRequester) -> Unit
+    onOpenMenu: (InstalledApp, FocusRequester, Boolean) -> Unit
 ) {
     var filter by remember { mutableStateOf(LibraryFilter.ALL) }
     var sort by remember { mutableStateOf(LibrarySort.AZ) }
@@ -167,7 +167,7 @@ fun AppLibraryScreen(
                 verticalArrangement = Arrangement.spacedBy(22.dp)
             ) {
                 items(visibleItems, key = { it.packageName }) { item ->
-                    AppGridTile(item, skin, focusEffects, onClick = { onLaunch(item.source) }, onLongClick = { requester -> onOpenMenu(item.source, requester) })
+                    AppGridTile(item, skin, focusEffects, onClick = { onLaunch(item.source) }, onLongClick = { requester, fromKeyHold -> onOpenMenu(item.source, requester, fromKeyHold) })
                 }
             }
         }
@@ -243,7 +243,7 @@ private fun LibraryChip(text: String, selected: Boolean, accent: Color, textColo
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AppGridTile(item: LibraryAppItem, skin: Skin, focusEffects: Boolean, onClick: () -> Unit, onLongClick: (FocusRequester) -> Unit) {
+private fun AppGridTile(item: LibraryAppItem, skin: Skin, focusEffects: Boolean, onClick: () -> Unit, onLongClick: (FocusRequester, Boolean) -> Unit) {
     var focused by remember(item.packageName) { mutableStateOf(false) }
     val focusRequester = remember(item.packageName) { FocusRequester() }
     val scale by animateFloatAsState(
@@ -275,7 +275,7 @@ private fun AppGridTile(item: LibraryAppItem, skin: Skin, focusEffects: Boolean,
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .focusRequester(focusRequester)
             .onFocusChanged { focused = it.isFocused }
-            .tvLongClickable(onClick = onClick, onLongClick = { onLongClick(focusRequester) })
+            .tvLongClickable(onClick = onClick, onLongClick = { fromKeyHold -> onLongClick(focusRequester, fromKeyHold) })
             .focusable()
             .padding(horizontal = 5.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally
