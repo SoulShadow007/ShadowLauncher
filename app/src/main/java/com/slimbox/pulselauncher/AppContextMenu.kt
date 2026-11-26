@@ -112,9 +112,9 @@ fun Modifier.tvLongClickable(
             if (!state.isFocused && keyPressed) {
                 longPressJob?.cancel()
                 longPressJob = null
-                // Keep the long-press latch until the original key-up is consumed.
-                // The menu takes focus as soon as it appears.
-                if (!longPressTriggered) keyPressed = false
+                // The menu takes focus immediately. Preserve only the suppression latch;
+                // the tile itself must be ready for the next press after the menu closes.
+                keyPressed = false
             }
         }
         .onPreviewKeyEvent { event ->
@@ -148,7 +148,7 @@ fun Modifier.tvLongClickable(
                     true
                 }
                 centerKey && event.type == KeyEventType.KeyUp -> {
-                    if (keyPressed) {
+                    if (keyPressed || longPressTriggered) {
                         longPressJob?.cancel()
                         longPressJob = null
                         keyPressed = false
