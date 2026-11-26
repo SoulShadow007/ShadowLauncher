@@ -812,7 +812,6 @@ private fun AppCarousel(
         }
     }
 }
-}
 
 @Composable
 private fun AppTileCard(
