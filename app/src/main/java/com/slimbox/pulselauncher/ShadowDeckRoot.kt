@@ -245,7 +245,7 @@ fun ShadowDeckRoot(homeTick: Int) {
     val favoritesListState = rememberLazyListState()
     // The first real app is always item 0. Keeping decorative spacers out of the
     // lazy list prevents focus-driven bring-into-view from changing the start inset.
-    LaunchedEffect(destination, pinnedPackages) {
+    LaunchedEffect(destination) {
         if (destination == ShadowDeckDestination.HOME) {
             favoritesListState.scrollToItem(0, 0)
         }
