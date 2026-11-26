@@ -201,6 +201,7 @@ fun ShadowDeckRoot(homeTick: Int) {
     var contextMenuApp by remember { mutableStateOf<InstalledApp?>(null) }
     var contextMenuFromHome by remember { mutableStateOf(false) }
     var contextMenuIndex by remember { mutableStateOf(-1) }
+    var favoriteReorderMode by remember { mutableStateOf(false) }
     var contextMenuFocusRequester by remember { mutableStateOf<FocusRequester?>(null) }
 
     LaunchedEffect(Unit) { initialFocus.requestFocus() }
@@ -338,6 +339,7 @@ fun ShadowDeckRoot(homeTick: Int) {
     BackHandler(enabled = true) {
         when {
             contextMenuApp != null -> contextMenuApp = null
+            favoriteReorderMode -> favoriteReorderMode = false
             showMediaPicker -> showMediaPicker = false
             showCityPicker -> showCityPicker = false
             showWeatherDialog -> showWeatherDialog = false
@@ -443,11 +445,24 @@ fun ShadowDeckRoot(homeTick: Int) {
                                 showLabels = showAppLabels,
                                 showBanners = showFavoriteBanners,
                                 focusEffects = focusEffects,
+                                reorderMode = favoriteReorderMode,
+                                onReorder = { fromIndex, delta ->
+                                    val toIndex = fromIndex + delta
+                                    if (fromIndex in pinnedPackages.indices && toIndex in pinnedPackages.indices) {
+                                        val updated = pinnedPackages.toMutableList().also { java.util.Collections.swap(it, fromIndex, toIndex) }
+                                        savePinned(prefs, updated)
+                                        pinnedPackages = updated
+                                    }
+                                },
                                 onAppClick = { app ->
-                                    val nextCount = (launchCounts[app.packageName] ?: 0) + 1
-                                    prefs.edit().putInt("shadowdeck_launch_count_" + app.packageName, nextCount).apply()
-                                    launchCounts = launchCounts + (app.packageName to nextCount)
-                                    launchPackage(context, app.packageName)
+                                    if (favoriteReorderMode) {
+                                        favoriteReorderMode = false
+                                    } else {
+                                        val nextCount = (launchCounts[app.packageName] ?: 0) + 1
+                                        prefs.edit().putInt("shadowdeck_launch_count_" + app.packageName, nextCount).apply()
+                                        launchCounts = launchCounts + (app.packageName to nextCount)
+                                        launchPackage(context, app.packageName)
+                                    }
                                 },
                                 onAppLongClick = { app, requester ->
                                     contextMenuFocusRequester = requester
@@ -531,15 +546,8 @@ fun ShadowDeckRoot(homeTick: Int) {
                     pinnedPackages = updated
                     contextMenuApp = null
                 },
-                onMove = { delta ->
-                    val nextIndex = contextMenuIndex + delta
-                    if (contextMenuIndex in pinnedPackages.indices && nextIndex in pinnedPackages.indices) {
-                        val updated = pinnedPackages.toMutableList().also {
-                            java.util.Collections.swap(it, contextMenuIndex, nextIndex)
-                        }
-                        savePinned(prefs, updated)
-                        pinnedPackages = updated
-                    }
+                onMove = {
+                    favoriteReorderMode = true
                     contextMenuApp = null
                 },
                 onAppInfo = {
@@ -732,6 +740,8 @@ private fun AppCarousel(
     showLabels: Boolean,
     showBanners: Boolean,
     focusEffects: Boolean,
+    reorderMode: Boolean,
+    onReorder: (Int, Int) -> Unit,
     onAppClick: (InstalledApp) -> Unit,
     onAppLongClick: (InstalledApp, FocusRequester) -> Unit
 ) {
@@ -742,15 +752,25 @@ private fun AppCarousel(
             HomeCarouselItem(app.packageName, app.label, app.icon, app.banner, app.dominantColor, app)
         }
     }
+    Box(Modifier.fillMaxWidth().height(158.dp)) {
     LazyRow(
         state = listState,
         modifier = Modifier.fillMaxWidth().height(158.dp).focusGroup()
             .onKeyEvent { event ->
-                // Keep D-pad focus inside the favorites row at its right edge.
-                // Without this guard Android may move focus to the weather widget.
-                event.key == Key.DirectionRight &&
-                    event.type == KeyEventType.KeyDown &&
-                    focusedIndex == items.lastIndex
+                if (reorderMode && event.type == KeyEventType.KeyDown &&
+                    (event.key == Key.DirectionLeft || event.key == Key.DirectionRight)) {
+                    val delta = if (event.key == Key.DirectionLeft) -1 else 1
+                    if (focusedIndex in items.indices && focusedIndex + delta in items.indices) {
+                        onReorder(focusedIndex, delta)
+                        focusedIndex += delta
+                    }
+                    true
+                } else {
+                    // Keep D-pad focus inside the favorites row at its right edge.
+                    event.key == Key.DirectionRight &&
+                        event.type == KeyEventType.KeyDown &&
+                        focusedIndex == items.lastIndex
+                }
             },
         contentPadding = PaddingValues(start = 30.dp, end = 44.dp, top = 22.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(18.dp),
@@ -780,6 +800,18 @@ private fun AppCarousel(
             )
         }
     }
+        if (reorderMode) {
+            Text(
+                "ПЕРЕМЕЩЕНИЕ · ← / → · OK — ГОТОВО · BACK — ОТМЕНА",
+                color = skin.accent,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+                modifier = Modifier.align(Alignment.TopStart).padding(start = 30.dp, top = 1.dp)
+            )
+        }
+    }
+}
 }
 
 @Composable
