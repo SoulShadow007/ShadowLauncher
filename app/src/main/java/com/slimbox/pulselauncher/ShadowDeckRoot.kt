@@ -784,7 +784,7 @@ private fun AppTileCard(
                 }
             }
     ) {
-        if (showBanners && item.banner != null) {
+        if (showBanner && item.banner != null) {
             Image(
                 bitmap = item.banner,
                 contentDescription = null,
