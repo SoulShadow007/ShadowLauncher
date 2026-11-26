@@ -195,7 +195,7 @@ private fun LibraryTopBar(
                 LibraryChip(option.title, filter == option, skin.accent, skin.text) { onFilter(option) }
             }
             Spacer(Modifier.weight(1f))
-            LibraryChip("Сортировка · \${sort.title}", false, skin.accent, skin.text, onSort)
+            LibraryChip("Сортировка · ${sort.title}", false, skin.accent, skin.text, onSort)
             LibraryChip(if (searchOpen) "Закрыть поиск" else "⌕ Поиск", searchOpen, skin.accent, skin.text, onToggleSearch)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
