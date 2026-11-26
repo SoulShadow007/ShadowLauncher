@@ -199,7 +199,7 @@ fun AppContextMenuDialog(
     accent: Color,
     onOpen: () -> Unit,
     onToggleFavorite: () -> Unit,
-    onMove: (Int) -> Unit,
+    onMove: () -> Unit,
     onAppInfo: () -> Unit,
     onHide: () -> Unit,
     onUninstall: () -> Unit,
@@ -208,8 +208,7 @@ fun AppContextMenuDialog(
     val actions = buildList {
         add(MenuAction("Открыть", "▶", false, onOpen))
         if (source == MenuSource.HOME_CAROUSEL) {
-            add(MenuAction("Переместить влево", "←", false) { onMove(-1) })
-            add(MenuAction("Переместить вправо", "→", false) { onMove(1) })
+            add(MenuAction("Переместить плитку", "↔", false, onMove))
             add(MenuAction("Убрать с главного экрана", "−", false, onToggleFavorite))
         } else {
             add(MenuAction(if (app.isFavorite) "Убрать с главного экрана" else "Добавить на главный экран",
