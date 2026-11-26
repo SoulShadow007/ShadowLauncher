@@ -275,8 +275,8 @@ private fun AppGridTile(item: LibraryAppItem, skin: Skin, focusEffects: Boolean,
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .focusRequester(focusRequester)
             .onFocusChanged { focused = it.isFocused }
-            .focusable()
             .tvLongClickable(onClick = onClick, onLongClick = { onLongClick(focusRequester) })
+            .focusable()
             .padding(horizontal = 5.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
