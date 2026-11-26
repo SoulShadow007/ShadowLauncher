@@ -769,11 +769,15 @@ private fun AppCarousel(
     }
     val spacingWidth = 18.dp * (visibleCardCount - 1)
     val availableCardWidth = maxWidth - 30.dp - 44.dp - spacingWidth
-    val baseRowWidth = baseCardWidth * visibleCardCount + spacingWidth
-    val carouselCardWidth = baseCardWidth * (availableCardWidth / (baseRowWidth - spacingWidth))
+    val cardScale = minOf(1f, availableCardWidth / (baseCardWidth * visibleCardCount))
+    val carouselCardWidth = baseCardWidth * cardScale
+    val carouselViewportWidth = minOf(
+        maxWidth,
+        30.dp + 44.dp + carouselCardWidth * visibleCardCount + spacingWidth
+    )
     LazyRow(
         state = listState,
-        modifier = Modifier.fillMaxWidth().height(158.dp).focusGroup()
+        modifier = Modifier.width(carouselViewportWidth).height(158.dp).focusGroup()
             .onKeyEvent { event ->
                 if (reorderMode && event.type == KeyEventType.KeyDown &&
                     (event.key == Key.DirectionLeft || event.key == Key.DirectionRight)) {
