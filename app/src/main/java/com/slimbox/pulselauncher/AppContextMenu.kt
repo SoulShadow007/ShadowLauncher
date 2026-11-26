@@ -141,7 +141,7 @@ fun Modifier.tvLongClickable(
                             delay(500L)
                             if (keyPressed && !longPressTriggered) {
                                 longPressTriggered = true
-                                latestLongClick()
+                                latestLongClick(true)
                             }
                         }
                     }
@@ -178,7 +178,7 @@ fun Modifier.tvLongClickable(
                     )
                 },
                 onTap = { latestClick() },
-                onLongPress = { latestLongClick() }
+                onLongPress = { latestLongClick(false) }
             )
         }
 
