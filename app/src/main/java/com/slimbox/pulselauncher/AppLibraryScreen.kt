@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -254,7 +255,24 @@ private fun AppGridTile(item: AppItem, skin: Skin, focusEffects: Boolean, onClic
         animationSpec = spring(dampingRatio = .72f, stiffness = 330f), label = "libraryTileScale"
     )
     val accent = item.accentColor ?: skin.accent
-    val shape = RoundedCornerShape(16.dp)
+    val shape = when (skin.shell) {
+        Shell.DECO -> CutCornerShape(13.dp)
+        Shell.CINEMA -> RoundedCornerShape(9.dp)
+        Shell.REELO_CINEMA -> RoundedCornerShape(16.dp)
+        Shell.OCEAN -> CircleShape
+        Shell.PLAYSTATION -> RoundedCornerShape(18.dp)
+        Shell.TVOS -> RoundedCornerShape(21.dp)
+        Shell.GRAPHITE -> RoundedCornerShape(14.dp)
+    }
+    val tileBackground = when (skin.shell) {
+        Shell.DECO -> Brush.linearGradient(listOf(Color(0xFF332719), Color(0xFF1C1711), Color(0xFF100D09)))
+        Shell.CINEMA -> Brush.verticalGradient(listOf(Color(0xFF451321), Color(0xFF241019), Color(0xFF160A10)))
+        Shell.REELO_CINEMA -> Brush.linearGradient(listOf(Color(0xFF302832), Color(0xFF1B1920), Color(0xFF111014)))
+        Shell.OCEAN -> Brush.linearGradient(listOf(Color(0xFF14546A), Color(0xFF0D3547), Color(0xFF071F2B)))
+        Shell.PLAYSTATION -> Brush.linearGradient(listOf(Color(0xFF203F88), Color(0xFF182B5A), Color(0xFF101B38)))
+        Shell.TVOS -> Brush.verticalGradient(listOf(Color(0xFF3C465F), Color(0xFF202A40), Color(0xFF151B2A)))
+        Shell.GRAPHITE -> Brush.linearGradient(listOf(Color(0xFF252D38), Color(0xFF191F29), Color(0xFF11151C)))
+    }
 
     LaunchedEffect(centerDownAt) {
         if (centerDownAt != 0L) {
@@ -306,7 +324,7 @@ private fun AppGridTile(item: AppItem, skin: Skin, focusEffects: Boolean, onClic
                 ambientColor = accent.copy(alpha = if (focused) .55f else .12f),
                 spotColor = accent.copy(alpha = if (focused) .62f else .10f)
             ).clip(shape)
-                .background(if (focused) Brush.linearGradient(listOf(accent.copy(alpha = .30f), Color(0xFF202630), Color(0xFF11161E))) else Color(0xD91A1F28))
+                .background(if (focused) Brush.linearGradient(listOf(accent.copy(alpha = .38f), Color(0xFF202630), Color(0xFF11161E))) else tileBackground)
                 .border(if (focused) 2.dp else 1.dp, if (focused) accent.copy(alpha = .98f) else Color.White.copy(alpha = .13f), shape),
             contentAlignment = Alignment.Center
         ) {
