@@ -399,7 +399,8 @@ data class InstalledApp(
     val banner: ImageBitmap?,
     val dominantColor: Color,
     val isSystemApp: Boolean,
-    val bannerBg: Color
+    val bannerBg: Color,
+    val firstInstallTime: Long = 0L
 )
 
 private data class AppVisualCacheEntry(
@@ -446,12 +447,14 @@ suspend fun scanDeviceApps(context: Context, fallbackAccent: Color): List<Instal
                 val label = info.loadLabel(pm).toString()
                 val isSys = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
                 // lastUpdateTime находится в PackageInfo, а не ApplicationInfo.
-                val packageUpdateTime = pm.getPackageInfo(pkg, 0).lastUpdateTime
+                val packageInfo = pm.getPackageInfo(pkg, 0)
+                val packageUpdateTime = packageInfo.lastUpdateTime
+                val firstInstallTime = packageInfo.firstInstallTime
                 val cached = synchronized(appVisualCache) {
                     appVisualCache[pkg]?.takeIf { it.lastUpdateTime == packageUpdateTime }
                 }
                 if (cached != null) {
-                    list.add(InstalledApp(label, pkg, cached.icon, cached.banner, cached.dominantColor, isSys, cached.bannerBg))
+                    list.add(InstalledApp(label, pkg, cached.icon, cached.banner, cached.dominantColor, isSys, cached.bannerBg, firstInstallTime))
                 } else {
                     val iconBitmap = renderDrawable(info.loadIcon(pm), 192, 192) ?: continue
                     val bannerDrawable = try { appInfo.loadBanner(pm) } catch (_: Exception) { null }
@@ -462,7 +465,7 @@ suspend fun scanDeviceApps(context: Context, fallbackAccent: Color): List<Instal
                     val bannerBg = if (bannerBitmap != null) edgeColor(bannerBitmap, color) else color
                     val visual = AppVisualCacheEntry(packageUpdateTime, icon, banner, color, bannerBg)
                     synchronized(appVisualCache) { appVisualCache[pkg] = visual }
-                    list.add(InstalledApp(label, pkg, icon, banner, color, isSys, bannerBg))
+                    list.add(InstalledApp(label, pkg, icon, banner, color, isSys, bannerBg, firstInstallTime))
                 }
             } catch (_: Exception) {
                 // пропускаем «битое» приложение
