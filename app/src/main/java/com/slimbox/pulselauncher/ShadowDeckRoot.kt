@@ -760,7 +760,11 @@ private fun AppCarousel(
             HomeCarouselItem(app.packageName, app.label, app.icon, app.banner, app.dominantColor, app)
         }
     }
-    Box(Modifier.fillMaxWidth().height(158.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().height(158.dp)) {
+    val visibleCardCount = if (tileSize == TileSize.S) 5 else 4
+    val carouselCardWidth = (
+        maxWidth - 30.dp - 44.dp - 18.dp * (visibleCardCount - 1)
+    ) / visibleCardCount
     LazyRow(
         state = listState,
         modifier = Modifier.fillMaxWidth().height(158.dp).focusGroup()
@@ -789,6 +793,7 @@ private fun AppCarousel(
                 item = item,
                 skin = skin,
                 tileSize = tileSize,
+                cardWidth = carouselCardWidth,
                 showLabel = showLabels,
                 showBanner = showBanners,
                 focusEffects = focusEffects,
@@ -826,6 +831,7 @@ private fun AppTileCard(
     item: HomeCarouselItem,
     skin: Skin,
     tileSize: TileSize,
+    cardWidth: androidx.compose.ui.unit.Dp,
     showLabel: Boolean,
     showBanner: Boolean,
     focusEffects: Boolean,
@@ -840,10 +846,10 @@ private fun AppTileCard(
         animationSpec = spring(dampingRatio = 0.72f, stiffness = 320f),
         label = "favoriteTileScale"
     )
-    val dimensions = when (tileSize) {
-        TileSize.S -> 154.dp to 80.dp
-        TileSize.M -> 174.dp to 88.dp
-        TileSize.L -> 188.dp to 94.dp
+    val cardHeight = when (tileSize) {
+        TileSize.S -> 80.dp
+        TileSize.M -> 88.dp
+        TileSize.L -> 94.dp
     }
     val shape = RoundedCornerShape(18.dp)
     val tileBrush = when (skin.shell) {
@@ -856,7 +862,7 @@ private fun AppTileCard(
         Shell.GRAPHITE -> Brush.linearGradient(listOf(Color(0xE6252D38), Color(0xE6191F29), Color(0xE611151C)))
     }
     Box(
-        modifier = Modifier.width(dimensions.first).height(dimensions.second)
+        modifier = Modifier.width(cardWidth).height(cardHeight)
             .zIndex(if (focused) 2f else 0f)
             .focusRequester(focusRequester)
             .onFocusChanged { state ->
