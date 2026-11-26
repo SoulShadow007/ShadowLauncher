@@ -760,24 +760,27 @@ private fun AppCarousel(
             HomeCarouselItem(app.packageName, app.label, app.icon, app.banner, app.dominantColor, app)
         }
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().height(158.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().height(158.dp).clipToBounds()) {
     val visibleCardCount = if (tileSize == TileSize.S) 5 else 4
     val baseCardWidth = when (tileSize) {
         TileSize.S -> 154.dp
         TileSize.M -> 174.dp
         TileSize.L -> 188.dp
     }
-    val spacingWidth = 18.dp * (visibleCardCount - 1)
-    val availableCardWidth = maxWidth - 30.dp - 44.dp - spacingWidth
-    val cardScale = minOf(1f, availableCardWidth / (baseCardWidth * visibleCardCount))
+    val itemSpacing = 18.dp
+    val spacingWidth = itemSpacing * (visibleCardCount - 1)
+    val availableCardWidth = maxWidth - 74.dp - spacingWidth
+    val cardScale = minOf(1f, (availableCardWidth / (baseCardWidth * visibleCardCount)).coerceAtLeast(0.5f))
     val carouselCardWidth = baseCardWidth * cardScale
-    val carouselViewportWidth = minOf(
-        maxWidth,
-        30.dp + 44.dp + carouselCardWidth * visibleCardCount + spacingWidth
-    )
+    val visibleGroupWidth = carouselCardWidth * visibleCardCount + spacingWidth
+    // Center the complete visible group, then expose only a small part of the next tile.
+    val carouselStartOffset = (maxWidth - visibleGroupWidth) / 2
+    val nextTilePeek = 34.dp
+    val carouselViewportWidth = visibleGroupWidth + itemSpacing + nextTilePeek
     LazyRow(
         state = listState,
-        modifier = Modifier.width(carouselViewportWidth).height(158.dp).focusGroup()
+        modifier = Modifier.offset(x = carouselStartOffset, y = 10.dp)
+            .requiredWidth(carouselViewportWidth).height(158.dp).clipToBounds().focusGroup()
             .onKeyEvent { event ->
                 if (reorderMode && event.type == KeyEventType.KeyDown &&
                     (event.key == Key.DirectionLeft || event.key == Key.DirectionRight)) {
@@ -794,8 +797,8 @@ private fun AppCarousel(
                         focusedIndex == items.lastIndex
                 }
             },
-        contentPadding = PaddingValues(start = 30.dp, end = 44.dp, top = 22.dp, bottom = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        contentPadding = PaddingValues(start = 0.dp, end = 0.dp, top = 22.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(itemSpacing),
         verticalAlignment = Alignment.CenterVertically
     ) {
         itemsIndexed(items, key = { _, item -> item.packageName }) { index, item ->
@@ -809,9 +812,7 @@ private fun AppCarousel(
                 focusEffects = focusEffects,
                 onFocused = {
                     focusedIndex = index
-                    // Let LazyRow reveal the focused item only when needed.
-                    // Centering every focused tile shifts the whole carousel and
-                    // breaks the fixed 5/4-card viewport requested for the home row.
+                    // LazyRow scrolls only when the focused tile leaves the clipped peek viewport.
                 },
                 onClick = { onAppClick(item.source) },
                 onLongClick = { requester, fromKeyHold -> onAppLongClick(item.source, requester, fromKeyHold) }
