@@ -86,7 +86,7 @@ data class AppItem(
 @OptIn(ExperimentalFoundationApi::class)
 fun Modifier.tvLongClickable(
     onClick: () -> Unit,
-    onLongClick: () -> Unit
+    onLongClick: (fromKeyHold: Boolean) -> Unit
 ): Modifier = composed {
     val scope = rememberCoroutineScope()
     val latestClick by rememberUpdatedState(onClick)
@@ -112,8 +112,9 @@ fun Modifier.tvLongClickable(
             if (!state.isFocused && keyPressed) {
                 longPressJob?.cancel()
                 longPressJob = null
-                keyPressed = false
-                longPressTriggered = false
+                // Keep the long-press latch until the original key-up is consumed.
+                // The menu takes focus as soon as it appears.
+                if (!longPressTriggered) keyPressed = false
             }
         }
         .onPreviewKeyEvent { event ->
@@ -127,7 +128,7 @@ fun Modifier.tvLongClickable(
                         longPressJob?.cancel()
                         keyPressed = false
                         longPressTriggered = true
-                        latestLongClick()
+                        latestLongClick(true)
                     }
                     true
                 }
@@ -194,8 +195,12 @@ fun AppContextMenuDialog(
     onAppInfo: () -> Unit,
     onHide: () -> Unit,
     onUninstall: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    suppressOpeningKeyUp: Boolean = false
 ) {
+    var suppressInitialKeyUp by remember(app.packageName, source) {
+        mutableStateOf(suppressOpeningKeyUp)
+    }
     val actions = buildList {
         add(MenuAction("Открыть", "▶", false, onOpen))
         if (source == MenuSource.HOME_CAROUSEL) {
@@ -223,6 +228,14 @@ fun AppContextMenuDialog(
     ) {
         Box(
             Modifier.fillMaxSize()
+                .onPreviewKeyEvent { event ->
+                    val centerKey = event.key == Key.DirectionCenter ||
+                        event.key == Key.Enter || event.key == Key.NumPadEnter
+                    if (suppressInitialKeyUp && centerKey && event.type == KeyEventType.KeyUp) {
+                        suppressInitialKeyUp = false
+                        true
+                    } else false
+                }
                 .background(Color.Black.copy(alpha = 0.62f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
