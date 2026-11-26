@@ -746,7 +746,8 @@ private fun AppCarousel(
     onAppLongClick: (InstalledApp, FocusRequester) -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    var focusedIndex by remember(apps) { mutableStateOf(-1) }
+    var focusedIndex by remember { mutableStateOf(-1) }
+    LaunchedEffect(apps.size) { if (focusedIndex > apps.lastIndex) focusedIndex = apps.lastIndex }
     val items = remember(apps) {
         apps.map { app ->
             HomeCarouselItem(app.packageName, app.label, app.icon, app.banner, app.dominantColor, app)
