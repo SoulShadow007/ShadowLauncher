@@ -1,6 +1,5 @@
 package com.slimbox.pulselauncher
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
@@ -12,7 +11,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -164,12 +166,20 @@ fun Modifier.tvLongClickable(
                 else -> false
             }
         }
-        .combinedClickable(
-            interactionSource = interactionSource,
-            indication = null,
-            onClick = { latestClick() },
-            onLongClick = { latestLongClick() }
-        )
+        .pointerInput(Unit) {
+            detectTapGestures(
+                onPress = { offset ->
+                    val press = PressInteraction.Press(offset)
+                    interactionSource.emit(press)
+                    val released = tryAwaitRelease()
+                    interactionSource.emit(
+                        if (released) PressInteraction.Release(press) else PressInteraction.Cancel(press)
+                    )
+                },
+                onTap = { latestClick() },
+                onLongPress = { latestLongClick() }
+            )
+        }
 
 }
 
@@ -203,12 +213,12 @@ fun AppContextMenuDialog(
         List(actions.size) { FocusRequester() }
     }
 
-    BackHandler(onBack = onDismiss)
-
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
-            usePlatformDefaultWidth = false
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true
         )
     ) {
         Box(
