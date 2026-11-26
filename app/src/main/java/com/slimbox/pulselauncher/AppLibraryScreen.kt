@@ -354,7 +354,7 @@ private fun AppLibraryScreenPreview() {
         skin = skinFor(Shell.GRAPHITE),
         focusEffects = true,
         onLaunch = {},
-        onOpenMenu = {}
+        onOpenMenu = { _, _ -> }
     )
 }
 
