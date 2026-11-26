@@ -16,6 +16,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -91,11 +92,12 @@ fun Modifier.tvLongClickable(
     var longPressTriggered by remember { mutableStateOf(false) }
     var longPressJob by remember { mutableStateOf<Job?>(null) }
     val pressScale by animateFloatAsState(
-        targetValue = if (keyPressed) 0.96f else 1f,
+        targetValue = if (keyPressed || pointerPressed) 0.96f else 1f,
         animationSpec = spring(dampingRatio = 0.78f, stiffness = 520f),
         label = "tvPressScale"
     )
     val interactionSource = remember { MutableInteractionSource() }
+    val pointerPressed by interactionSource.collectIsPressedAsState()
 
     DisposableEffect(Unit) {
         onDispose { longPressJob?.cancel() }
