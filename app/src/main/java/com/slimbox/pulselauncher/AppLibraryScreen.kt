@@ -52,7 +52,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.nativeKeyEvent
-import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -293,7 +293,7 @@ private fun AppGridTile(item: AppItem, skin: Skin, focusEffects: Boolean, onClic
                 if (!it.isFocused && centerDownAt != 0L) { centerDownAt = 0L; pressCancelled = true }
             }
             .focusable()
-            .onKeyEvent { event ->
+            .onPreviewKeyEvent { event ->
                 val keyCode = event.nativeKeyEvent.keyCode
                 if (keyCode == AndroidKeyEvent.KEYCODE_MENU && event.type == KeyEventType.KeyDown) {
                     onLongClick()
