@@ -193,6 +193,8 @@ fun ShadowDeckRoot(homeTick: Int) {
     var mediaPickerKind by remember { mutableStateOf(ShadowDeckMediaKind.IMAGE) }
     var apps by remember { mutableStateOf<List<InstalledApp>>(emptyList()) }
     var pinnedPackages by remember { mutableStateOf(loadPinned(prefs)) }
+    var hiddenPackages by remember { mutableStateOf(prefs.getStringSet("shadowdeck_hidden_apps", emptySet())?.toSet() ?: emptySet()) }
+    var launchCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var loading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf(false) }
     var appsRefreshTick by remember { mutableStateOf(0) }
@@ -207,6 +209,8 @@ fun ShadowDeckRoot(homeTick: Int) {
         try {
             apps = scanDeviceApps(context, DeckAccent)
             pinnedPackages = loadPinned(prefs)
+            hiddenPackages = prefs.getStringSet("shadowdeck_hidden_apps", emptySet())?.toSet() ?: emptySet()
+            launchCounts = apps.associate { it.packageName to prefs.getInt("shadowdeck_launch_count_" + it.packageName, 0) }
         } catch (_: Exception) {
             loadError = true
         } finally {
@@ -428,7 +432,12 @@ fun ShadowDeckRoot(homeTick: Int) {
                                 showLabels = showAppLabels,
                                 showBanners = showFavoriteBanners,
                                 focusEffects = focusEffects,
-                                onAppClick = { app -> launchPackage(context, app.packageName) },
+                                onAppClick = { app ->
+                                    val nextCount = (launchCounts[app.packageName] ?: 0) + 1
+                                    prefs.edit().putInt("shadowdeck_launch_count_" + app.packageName, nextCount).apply()
+                                    launchCounts = launchCounts + (app.packageName to nextCount)
+                                    launchPackage(context, app.packageName)
+                                },
                                 onAppLongClick = { app ->
                                     contextMenuApp = app
                                     contextMenuFromHome = true
@@ -439,24 +448,28 @@ fun ShadowDeckRoot(homeTick: Int) {
                     }
                 }
                 ShadowDeckDestination.APPS -> {
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        Text("Библиотека", color = skin.text, fontSize = 32.sp, fontFamily = skin.heading, fontWeight = skin.headingWeight)
-                        Text("Все установленные приложения", color = skin.dim, fontSize = 13.sp, modifier = Modifier.padding(top = 5.dp, bottom = 16.dp))
-                        when {
-                            loading -> LoadingState()
-                            loadError -> EmptyState("Не удалось получить список приложений", "Проверьте доступ к каталогу приложений.")
-                            visibleApps.isEmpty() -> if (showPinnedOnly) EmptyState("Избранное пока пусто", "Закрепите приложения удержанием OK на карточке в библиотеке.") else EmptyState("Приложения не найдены", "На устройстве пока нет доступных приложений для запуска.")
-                            else -> AppGrid(
-                                apps = visibleApps,
-                                pinnedPackages = pinnedPackages.toSet(),
-                                showLabels = showAppLabels,
-                                focusEffects = focusEffects,
-                                skin = skin,
-                                tileSize = selectedTileSize,
-                                onLaunch = { launchPackage(context, it.packageName) },
-                                onOpenMenu = { app -> contextMenuApp = app; contextMenuFromHome = false; contextMenuIndex = -1 }
-                            )
-                        }
+                    when {
+                        loading -> LoadingState()
+                        loadError -> EmptyState("Не удалось получить список приложений", "Проверьте доступ к каталогу приложений.")
+                        else -> AppLibraryScreen(
+                            apps = apps,
+                            pinnedPackages = pinnedPackages.toSet(),
+                            hiddenPackages = hiddenPackages,
+                            launchCounts = launchCounts,
+                            skin = skin,
+                            focusEffects = focusEffects,
+                            onLaunch = { app ->
+                                val nextCount = (launchCounts[app.packageName] ?: 0) + 1
+                                prefs.edit().putInt("shadowdeck_launch_count_" + app.packageName, nextCount).apply()
+                                launchCounts = launchCounts + (app.packageName to nextCount)
+                                launchPackage(context, app.packageName)
+                            },
+                            onOpenMenu = { app ->
+                                contextMenuApp = app
+                                contextMenuFromHome = false
+                                contextMenuIndex = -1
+                            }
+                        )
                     }
                 }
                 ShadowDeckDestination.SETTINGS -> {
@@ -474,14 +487,36 @@ fun ShadowDeckRoot(homeTick: Int) {
         }
         if (contextMenuApp != null) {
             val target = contextMenuApp!!
-            ShadowDeckAppActionDialog(app = target, fromHome = contextMenuFromHome, isPinned = target.packageName in pinnedPackages,
-                canMoveUp = contextMenuIndex > 0, canMoveDown = contextMenuIndex >= 0 && contextMenuIndex < pinnedPackages.lastIndex,
-                accent = skin.accent,
-                onToggleFavorite = { val updated = if (target.packageName in pinnedPackages) pinnedPackages.filterNot { it == target.packageName } else pinnedPackages + target.packageName; savePinned(prefs, updated); pinnedPackages = updated; contextMenuApp = null },
-                onMoveUp = { if (contextMenuIndex > 0) { val updated = pinnedPackages.toMutableList().also { java.util.Collections.swap(it, contextMenuIndex, contextMenuIndex - 1) }; savePinned(prefs, updated); pinnedPackages = updated }; contextMenuApp = null },
-                onMoveDown = { if (contextMenuIndex in 0 until pinnedPackages.lastIndex) { val updated = pinnedPackages.toMutableList().also { java.util.Collections.swap(it, contextMenuIndex, contextMenuIndex + 1) }; savePinned(prefs, updated); pinnedPackages = updated }; contextMenuApp = null },
-                onDetails = { contextMenuApp = null; openAppDetails(context, target.packageName) },
-                onUninstall = { contextMenuApp = null; uninstallApp(context, target.packageName) }, onDismiss = { contextMenuApp = null })
+            if (contextMenuFromHome) {
+                ShadowDeckAppActionDialog(app = target, fromHome = true, isPinned = target.packageName in pinnedPackages,
+                    canMoveUp = contextMenuIndex > 0, canMoveDown = contextMenuIndex >= 0 && contextMenuIndex < pinnedPackages.lastIndex,
+                    accent = skin.accent,
+                    onToggleFavorite = { val updated = pinnedPackages.filterNot { it == target.packageName }; savePinned(prefs, updated); pinnedPackages = updated; contextMenuApp = null },
+                    onMoveUp = { if (contextMenuIndex > 0) { val updated = pinnedPackages.toMutableList().also { java.util.Collections.swap(it, contextMenuIndex, contextMenuIndex - 1) }; savePinned(prefs, updated); pinnedPackages = updated }; contextMenuApp = null },
+                    onMoveDown = { if (contextMenuIndex in 0 until pinnedPackages.lastIndex) { val updated = pinnedPackages.toMutableList().also { java.util.Collections.swap(it, contextMenuIndex, contextMenuIndex + 1) }; savePinned(prefs, updated); pinnedPackages = updated }; contextMenuApp = null },
+                    onDetails = { contextMenuApp = null; openAppDetails(context, target.packageName) },
+                    onUninstall = { contextMenuApp = null; uninstallApp(context, target.packageName) }, onDismiss = { contextMenuApp = null })
+            } else {
+                AppContextMenuDialog(
+                    app = target,
+                    isFavorite = target.packageName in pinnedPackages,
+                    isHidden = target.packageName in hiddenPackages,
+                    accent = skin.accent,
+                    onToggleFavorite = {
+                        val updated = if (target.packageName in pinnedPackages) pinnedPackages.filterNot { it == target.packageName } else pinnedPackages + target.packageName
+                        savePinned(prefs, updated); pinnedPackages = updated; contextMenuApp = null
+                    },
+                    onToggleHidden = {
+                        val updated = if (target.packageName in hiddenPackages) hiddenPackages - target.packageName else hiddenPackages + target.packageName
+                        prefs.edit().putStringSet("shadowdeck_hidden_apps", updated).apply()
+                        hiddenPackages = updated
+                        contextMenuApp = null
+                    },
+                    onDetails = { contextMenuApp = null; openAppDetails(context, target.packageName) },
+                    onUninstall = { contextMenuApp = null; uninstallApp(context, target.packageName) },
+                    onDismiss = { contextMenuApp = null }
+                )
+            }
         }
         if (showSettings) {
             ShadowDeckSettingsDialog(
