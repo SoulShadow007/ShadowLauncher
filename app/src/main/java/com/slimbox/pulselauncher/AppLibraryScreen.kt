@@ -1,11 +1,11 @@
 package com.slimbox.pulselauncher
 
 import android.os.SystemClock
-import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -51,7 +51,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.nativeKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
@@ -64,7 +63,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
 
-private data class AppItem(
+private data class LibraryLibraryAppItem(
     val packageName: String,
     val label: String,
     val icon: ImageBitmap?,
@@ -140,7 +139,7 @@ fun AppLibraryScreen(
         when (sort) {
             LibrarySort.AZ -> filtered.sortedBy { it.label.lowercase(java.util.Locale.ROOT) }
             LibrarySort.INSTALLED -> filtered.sortedByDescending { it.firstInstallTime }
-            LibrarySort.FREQUENT -> filtered.sortedWith(compareByDescending<AppItem> { it.launchCount }.thenBy { it.label.lowercase(java.util.Locale.ROOT) })
+            LibrarySort.FREQUENT -> filtered.sortedWith(compareByDescending<LibraryAppItem> { it.launchCount }.thenBy { it.label.lowercase(java.util.Locale.ROOT) })
         }
     }
 
@@ -244,6 +243,7 @@ private fun LibraryChip(text: String, selected: Boolean, accent: Color, textColo
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AppGridTile(item: AppItem, skin: Skin, focusEffects: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     var focused by remember(item.packageName) { mutableStateOf(false) }
@@ -294,8 +294,7 @@ private fun AppGridTile(item: AppItem, skin: Skin, focusEffects: Boolean, onClic
             }
             .focusable()
             .onPreviewKeyEvent { event ->
-                val keyCode = event.nativeKeyEvent.keyCode
-                if (keyCode == AndroidKeyEvent.KEYCODE_MENU && event.type == KeyEventType.KeyDown) {
+                if (event.key == Key.Menu && event.type == KeyEventType.KeyDown) {
                     onLongClick()
                     true
                 } else if (event.key != Key.DirectionCenter && event.key != Key.Enter && event.key != Key.NumPadEnter) false
