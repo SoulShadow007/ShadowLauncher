@@ -1,6 +1,5 @@
 package com.slimbox.pulselauncher
 
-import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -23,6 +22,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -49,14 +49,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.nativeKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.awaitPointerEvent
-import androidx.compose.ui.input.pointer.awaitPointerEventScope
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -95,13 +91,13 @@ fun Modifier.tvLongClickable(
     var keyPressed by remember { mutableStateOf(false) }
     var longPressTriggered by remember { mutableStateOf(false) }
     var longPressJob by remember { mutableStateOf<Job?>(null) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val pointerPressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
         targetValue = if (keyPressed || pointerPressed) 0.96f else 1f,
         animationSpec = spring(dampingRatio = 0.78f, stiffness = 520f),
         label = "tvPressScale"
     )
-    val interactionSource = remember { MutableInteractionSource() }
-    val pointerPressed by interactionSource.collectIsPressedAsState()
 
     DisposableEffect(Unit) {
         onDispose { longPressJob?.cancel() }
@@ -118,14 +114,13 @@ fun Modifier.tvLongClickable(
             }
         }
         .onPreviewKeyEvent { event ->
-            val native = event.nativeKeyEvent
-            val centerKey = native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_CENTER ||
-                native.keyCode == AndroidKeyEvent.KEYCODE_ENTER ||
-                native.keyCode == AndroidKeyEvent.KEYCODE_NUMPAD_ENTER
+            val centerKey = event.key == Key.DirectionCenter ||
+                event.key == Key.Enter ||
+                event.key == Key.NumPadEnter
 
             when {
-                native.keyCode == AndroidKeyEvent.KEYCODE_MENU -> {
-                    if (event.type == KeyEventType.KeyDown && native.repeatCount == 0) {
+                event.key == Key.Menu -> {
+                    if (event.type == KeyEventType.KeyDown) {
                         longPressJob?.cancel()
                         keyPressed = false
                         longPressTriggered = true
@@ -134,7 +129,7 @@ fun Modifier.tvLongClickable(
                     true
                 }
                 centerKey && event.type == KeyEventType.KeyDown -> {
-                    if (native.repeatCount == 0 && !keyPressed) {
+                    if (!keyPressed) {
                         keyPressed = true
                         longPressTriggered = false
                         longPressJob?.cancel()
@@ -174,22 +169,7 @@ fun Modifier.tvLongClickable(
             onClick = { latestClick() },
             onLongClick = { latestLongClick() }
         )
-        .pointerInput(latestLongClick) {
-            var rightClickHandled = false
-            awaitPointerEventScope {
-                while (true) {
-                    val pointerEvent = awaitPointerEvent()
-                    if (pointerEvent.type == PointerEventType.Press && pointerEvent.buttons.isSecondaryPressed) {
-                        rightClickHandled = true
-                        latestLongClick()
-                        pointerEvent.changes.forEach { it.consume() }
-                    } else if (rightClickHandled) {
-                        pointerEvent.changes.forEach { it.consume() }
-                        if (pointerEvent.type == PointerEventType.Release) rightClickHandled = false
-                    }
-                }
-            }
-        }
+
 }
 
 @Composable
@@ -337,13 +317,11 @@ private fun ContextMenuActionRow(
             .background(if (focused) accent.copy(alpha = 0.17f) else Color.White.copy(alpha = 0.045f))
             .border(if (focused) 1.6.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = 0.09f), shape)
             .onPreviewKeyEvent { event ->
-                val keyCode = event.nativeKeyEvent.keyCode
                 if (event.type == KeyEventType.KeyDown) {
-                    when (keyCode) {
-                        AndroidKeyEvent.KEYCODE_DPAD_UP -> { onUp(); true }
-                        AndroidKeyEvent.KEYCODE_DPAD_DOWN -> { onDown(); true }
-                        AndroidKeyEvent.KEYCODE_DPAD_LEFT,
-                        AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> true
+                    when (event.key) {
+                        Key.DirectionUp -> { onUp(); true }
+                        Key.DirectionDown -> { onDown(); true }
+                        Key.DirectionLeft, Key.DirectionRight -> true
                         else -> false
                     }
                 } else false
