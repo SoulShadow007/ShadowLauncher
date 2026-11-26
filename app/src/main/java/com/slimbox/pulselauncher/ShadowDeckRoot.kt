@@ -103,7 +103,7 @@ private val DeckMuted = Color(0xFF9A9DA5)
 private val DeckAccent = Color(0xFFD6BD83)
 private val DeckLine = Color(0x24FFFFFF)
 
-private data class AppItem(
+private data class HomeCarouselItem(
     val packageName: String,
     val label: String,
     val icon: ImageBitmap?,
@@ -201,8 +201,19 @@ fun ShadowDeckRoot(homeTick: Int) {
     var contextMenuApp by remember { mutableStateOf<InstalledApp?>(null) }
     var contextMenuFromHome by remember { mutableStateOf(false) }
     var contextMenuIndex by remember { mutableStateOf(-1) }
+    var contextMenuFocusRequester by remember { mutableStateOf<FocusRequester?>(null) }
 
     LaunchedEffect(Unit) { initialFocus.requestFocus() }
+    LaunchedEffect(contextMenuApp) {
+        if (contextMenuApp == null) {
+            val requester = contextMenuFocusRequester
+            if (requester != null) {
+                delay(100L)
+                runCatching { requester.requestFocus() }
+                contextMenuFocusRequester = null
+            }
+        }
+    }
     LaunchedEffect(homeTick, appsRefreshTick) {
         loading = true
         loadError = false
@@ -438,7 +449,8 @@ fun ShadowDeckRoot(homeTick: Int) {
                                     launchCounts = launchCounts + (app.packageName to nextCount)
                                     launchPackage(context, app.packageName)
                                 },
-                                onAppLongClick = { app ->
+                                onAppLongClick = { app, requester ->
+                                    contextMenuFocusRequester = requester
                                     contextMenuApp = app
                                     contextMenuFromHome = true
                                     contextMenuIndex = pinnedPackages.indexOf(app.packageName)
@@ -464,7 +476,8 @@ fun ShadowDeckRoot(homeTick: Int) {
                                 launchCounts = launchCounts + (app.packageName to nextCount)
                                 launchPackage(context, app.packageName)
                             },
-                            onOpenMenu = { app ->
+                            onOpenMenu = { app, requester ->
+                                contextMenuFocusRequester = requester
                                 contextMenuApp = app
                                 contextMenuFromHome = false
                                 contextMenuIndex = -1
@@ -487,36 +500,65 @@ fun ShadowDeckRoot(homeTick: Int) {
         }
         if (contextMenuApp != null) {
             val target = contextMenuApp!!
-            if (contextMenuFromHome) {
-                ShadowDeckAppActionDialog(app = target, fromHome = true, isPinned = target.packageName in pinnedPackages,
-                    canMoveUp = contextMenuIndex > 0, canMoveDown = contextMenuIndex >= 0 && contextMenuIndex < pinnedPackages.lastIndex,
-                    accent = skin.accent,
-                    onToggleFavorite = { val updated = pinnedPackages.filterNot { it == target.packageName }; savePinned(prefs, updated); pinnedPackages = updated; contextMenuApp = null },
-                    onMoveUp = { if (contextMenuIndex > 0) { val updated = pinnedPackages.toMutableList().also { java.util.Collections.swap(it, contextMenuIndex, contextMenuIndex - 1) }; savePinned(prefs, updated); pinnedPackages = updated }; contextMenuApp = null },
-                    onMoveDown = { if (contextMenuIndex in 0 until pinnedPackages.lastIndex) { val updated = pinnedPackages.toMutableList().also { java.util.Collections.swap(it, contextMenuIndex, contextMenuIndex + 1) }; savePinned(prefs, updated); pinnedPackages = updated }; contextMenuApp = null },
-                    onDetails = { contextMenuApp = null; openAppDetails(context, target.packageName) },
-                    onUninstall = { contextMenuApp = null; uninstallApp(context, target.packageName) }, onDismiss = { contextMenuApp = null })
-            } else {
-                AppContextMenuDialog(
-                    app = target,
-                    isFavorite = target.packageName in pinnedPackages,
-                    isHidden = target.packageName in hiddenPackages,
-                    accent = skin.accent,
-                    onToggleFavorite = {
-                        val updated = if (target.packageName in pinnedPackages) pinnedPackages.filterNot { it == target.packageName } else pinnedPackages + target.packageName
-                        savePinned(prefs, updated); pinnedPackages = updated; contextMenuApp = null
-                    },
-                    onToggleHidden = {
-                        val updated = if (target.packageName in hiddenPackages) hiddenPackages - target.packageName else hiddenPackages + target.packageName
-                        prefs.edit().putStringSet("shadowdeck_hidden_apps", updated).apply()
-                        hiddenPackages = updated
-                        contextMenuApp = null
-                    },
-                    onDetails = { contextMenuApp = null; openAppDetails(context, target.packageName) },
-                    onUninstall = { contextMenuApp = null; uninstallApp(context, target.packageName) },
-                    onDismiss = { contextMenuApp = null }
-                )
-            }
+            val source = if (contextMenuFromHome) MenuSource.HOME_CAROUSEL else MenuSource.APP_LIBRARY
+            val menuApp = AppItem(
+                packageName = target.packageName,
+                label = target.label,
+                icon = target.icon,
+                isSystemApp = target.isSystemApp,
+                isFavorite = target.packageName in pinnedPackages,
+                isHidden = target.packageName in hiddenPackages,
+                installedApp = target
+            )
+            AppContextMenuDialog(
+                app = menuApp,
+                source = source,
+                accent = skin.accent,
+                onOpen = {
+                    val nextCount = (launchCounts[target.packageName] ?: 0) + 1
+                    prefs.edit().putInt("shadowdeck_launch_count_" + target.packageName, nextCount).apply()
+                    launchCounts = launchCounts + (target.packageName to nextCount)
+                    contextMenuApp = null
+                    launchPackage(context, target.packageName)
+                },
+                onToggleFavorite = {
+                    val updated = if (target.packageName in pinnedPackages) {
+                        pinnedPackages.filterNot { it == target.packageName }
+                    } else {
+                        pinnedPackages + target.packageName
+                    }
+                    savePinned(prefs, updated)
+                    pinnedPackages = updated
+                    contextMenuApp = null
+                },
+                onMove = { delta ->
+                    val nextIndex = contextMenuIndex + delta
+                    if (contextMenuIndex in pinnedPackages.indices && nextIndex in pinnedPackages.indices) {
+                        val updated = pinnedPackages.toMutableList().also {
+                            java.util.Collections.swap(it, contextMenuIndex, nextIndex)
+                        }
+                        savePinned(prefs, updated)
+                        pinnedPackages = updated
+                    }
+                    contextMenuApp = null
+                },
+                onAppInfo = {
+                    contextMenuApp = null
+                    openAppDetails(context, target.packageName)
+                },
+                onHide = {
+                    val updated = if (target.packageName in hiddenPackages) hiddenPackages - target.packageName
+                    else hiddenPackages + target.packageName
+                    prefs.edit().putStringSet("shadowdeck_hidden_apps", updated).apply()
+                    hiddenPackages = updated
+                    contextMenuApp = null
+                },
+                onUninstall = {
+                    contextMenuApp = null
+                    uninstallApp(context, target.packageName)
+                },
+                onDismiss = { contextMenuApp = null }
+            )
         }
         if (showSettings) {
             ShadowDeckSettingsDialog(
@@ -691,13 +733,13 @@ private fun AppCarousel(
     showBanners: Boolean,
     focusEffects: Boolean,
     onAppClick: (InstalledApp) -> Unit,
-    onAppLongClick: (InstalledApp) -> Unit
+    onAppLongClick: (InstalledApp, FocusRequester) -> Unit
 ) {
     val scope = rememberCoroutineScope()
     var focusedIndex by remember(apps) { mutableStateOf(-1) }
     val items = remember(apps) {
         apps.map { app ->
-            AppItem(app.packageName, app.label, app.icon, app.banner, app.dominantColor, app)
+            HomeCarouselItem(app.packageName, app.label, app.icon, app.banner, app.dominantColor, app)
         }
     }
     LazyRow(
@@ -734,7 +776,7 @@ private fun AppCarousel(
                     }
                 },
                 onClick = { onAppClick(item.source) },
-                onLongClick = { onAppLongClick(item.source) }
+                onLongClick = { requester -> onAppLongClick(item.source, requester) }
             )
         }
     }
@@ -742,7 +784,7 @@ private fun AppCarousel(
 
 @Composable
 private fun AppTileCard(
-    item: AppItem,
+    item: HomeCarouselItem,
     skin: Skin,
     tileSize: TileSize,
     showLabel: Boolean,
@@ -750,11 +792,10 @@ private fun AppTileCard(
     focusEffects: Boolean,
     onFocused: () -> Unit,
     onClick: () -> Unit,
-    onLongClick: () -> Unit
+    onLongClick: (FocusRequester) -> Unit
 ) {
     var focused by remember(item.packageName) { mutableStateOf(false) }
-    var centerDownAt by remember(item.packageName) { mutableStateOf(0L) }
-    var pressCancelled by remember(item.packageName) { mutableStateOf(false) }
+    val focusRequester = remember(item.packageName) { FocusRequester() }
     val focusScale by animateFloatAsState(
         targetValue = if (focused && focusEffects) 1.12f else 1f,
         animationSpec = spring(dampingRatio = 0.72f, stiffness = 320f),
@@ -778,13 +819,10 @@ private fun AppTileCard(
     Box(
         modifier = Modifier.width(dimensions.first).height(dimensions.second)
             .zIndex(if (focused) 2f else 0f)
+            .focusRequester(focusRequester)
             .onFocusChanged { state ->
                 focused = state.isFocused
                 if (state.isFocused) onFocused()
-                else if (centerDownAt != 0L) {
-                    centerDownAt = 0L
-                    pressCancelled = true
-                }
             }
             .graphicsLayer { scaleX = focusScale; scaleY = focusScale }
             .shadow(
@@ -800,33 +838,7 @@ private fun AppTileCard(
                 else Modifier.border(1.dp, Color.White.copy(alpha = .16f), shape)
             )
             .focusable()
-            .onKeyEvent { event ->
-                when {
-                    event.key == Key.Menu && event.type == KeyEventType.KeyDown -> {
-                        onLongClick()
-                        true
-                    }
-                    event.key != Key.DirectionCenter && event.key != Key.Enter && event.key != Key.NumPadEnter -> false
-                    event.type == KeyEventType.KeyDown -> {
-                        if (centerDownAt == 0L) {
-                            pressCancelled = false
-                            centerDownAt = SystemClock.elapsedRealtime()
-                        }
-                        true
-                    }
-                    event.type == KeyEventType.KeyUp -> {
-                        val heldFor = if (centerDownAt == 0L) 0L else SystemClock.elapsedRealtime() - centerDownAt
-                        val cancelled = pressCancelled
-                        centerDownAt = 0L
-                        pressCancelled = false
-                        if (!cancelled) {
-                            if (heldFor >= 550L) onLongClick() else onClick()
-                        }
-                        true
-                    }
-                    else -> false
-                }
-            }
+            .tvLongClickable(onClick = onClick, onLongClick = { onLongClick(focusRequester) })
     ) {
         if (showBanner && item.banner != null) {
             Image(
