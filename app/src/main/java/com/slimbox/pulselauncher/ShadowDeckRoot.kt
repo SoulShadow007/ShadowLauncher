@@ -762,9 +762,15 @@ private fun AppCarousel(
     }
     BoxWithConstraints(Modifier.fillMaxWidth().height(158.dp)) {
     val visibleCardCount = if (tileSize == TileSize.S) 5 else 4
-    val carouselCardWidth = (
-        maxWidth - 30.dp - 44.dp - 18.dp * (visibleCardCount - 1).toFloat()
-    ) / visibleCardCount.toFloat()
+    val baseCardWidth = when (tileSize) {
+        TileSize.S -> 154.dp
+        TileSize.M -> 174.dp
+        TileSize.L -> 188.dp
+    }
+    val spacingWidth = 18.dp * (visibleCardCount - 1)
+    val availableCardWidth = maxWidth - 30.dp - 44.dp - spacingWidth
+    val baseRowWidth = baseCardWidth * visibleCardCount + spacingWidth
+    val carouselCardWidth = baseCardWidth * (availableCardWidth / (baseRowWidth - spacingWidth))
     LazyRow(
         state = listState,
         modifier = Modifier.fillMaxWidth().height(158.dp).focusGroup()
@@ -799,14 +805,9 @@ private fun AppCarousel(
                 focusEffects = focusEffects,
                 onFocused = {
                     focusedIndex = index
-                    scope.launch {
-                        val viewport = listState.layoutInfo.viewportSize.width
-                        val itemWidth = listState.layoutInfo.visibleItemsInfo
-                            .firstOrNull { it.key == item.packageName }?.size ?: 0
-                        if (viewport > 0 && itemWidth > 0) {
-                            listState.animateScrollToItem(index, -((viewport - itemWidth) / 2))
-                        }
-                    }
+                    // Let LazyRow reveal the focused item only when needed.
+                    // Centering every focused tile shifts the whole carousel and
+                    // breaks the fixed 5/4-card viewport requested for the home row.
                 },
                 onClick = { onAppClick(item.source) },
                 onLongClick = { requester, fromKeyHold -> onAppLongClick(item.source, requester, fromKeyHold) }
