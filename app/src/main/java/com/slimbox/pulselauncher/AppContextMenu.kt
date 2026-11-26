@@ -53,6 +53,11 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.nativeKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.awaitPointerEvent
+import androidx.compose.ui.input.pointer.awaitPointerEventScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -170,6 +175,22 @@ fun Modifier.tvLongClickable(
             onClick = { latestClick() },
             onLongClick = { latestLongClick() }
         )
+        .pointerInput(latestLongClick) {
+            var rightClickHandled = false
+            awaitPointerEventScope {
+                while (true) {
+                    val pointerEvent = awaitPointerEvent()
+                    if (pointerEvent.type == PointerEventType.Press && pointerEvent.buttons.isSecondaryPressed) {
+                        rightClickHandled = true
+                        latestLongClick()
+                        pointerEvent.changes.forEach { it.consume() }
+                    } else if (rightClickHandled) {
+                        pointerEvent.changes.forEach { it.consume() }
+                        if (pointerEvent.type == PointerEventType.Release) rightClickHandled = false
+                    }
+                }
+            }
+        }
 }
 
 @Composable
