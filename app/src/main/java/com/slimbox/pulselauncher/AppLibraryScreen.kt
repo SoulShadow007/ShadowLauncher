@@ -63,7 +63,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
 
-private data class LibraryLibraryAppItem(
+private data class LibraryAppItem(
     val packageName: String,
     val label: String,
     val icon: ImageBitmap?,
@@ -109,7 +109,7 @@ fun AppLibraryScreen(
 
     val libraryItems = remember(apps, pinnedPackages, hiddenPackages, launchCounts) {
         apps.map { app ->
-            AppItem(
+            LibraryAppItem(
                 packageName = app.packageName,
                 label = app.label,
                 icon = app.icon,
@@ -245,7 +245,7 @@ private fun LibraryChip(text: String, selected: Boolean, accent: Color, textColo
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AppGridTile(item: AppItem, skin: Skin, focusEffects: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun AppGridTile(item: LibraryAppItem, skin: Skin, focusEffects: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     var focused by remember(item.packageName) { mutableStateOf(false) }
     var centerDownAt by remember(item.packageName) { mutableStateOf(0L) }
     var longPressHandled by remember(item.packageName) { mutableStateOf(false) }
