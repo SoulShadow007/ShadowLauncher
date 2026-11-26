@@ -747,7 +747,7 @@ private fun AppCarousel(
     reorderMode: Boolean,
     onReorder: (Int, Int) -> Unit,
     onAppClick: (InstalledApp) -> Unit,
-    onAppLongClick: (InstalledApp, FocusRequester) -> Unit
+    onAppLongClick: (InstalledApp, FocusRequester, Boolean) -> Unit
 ) {
     val scope = rememberCoroutineScope()
     var focusedIndex by remember { mutableStateOf(-1) }
