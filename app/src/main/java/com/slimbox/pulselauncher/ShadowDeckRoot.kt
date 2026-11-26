@@ -339,12 +339,10 @@ fun ShadowDeckRoot(homeTick: Int) {
     }
     // Keep BACK handling in one place. The app context dialog disables its
     // platform dismissal callback, so this handler closes it on the first press.
-    BackHandler(enabled = true) {
+    // The Dialog handles BACK in its own window while it is visible.
+    // Do not register a competing Activity-level handler in that state.
+    BackHandler(enabled = contextMenuApp == null) {
         when {
-            contextMenuApp != null -> {
-                contextMenuApp = null
-                contextMenuSuppressOpeningKeyUp = false
-            }
             favoriteReorderMode -> favoriteReorderMode = false
             showMediaPicker -> showMediaPicker = false
             showCityPicker -> showCityPicker = false
