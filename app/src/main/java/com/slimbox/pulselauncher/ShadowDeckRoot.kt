@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
@@ -45,6 +46,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -65,6 +67,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -97,6 +102,15 @@ private val DeckText = Color(0xFFF3F0E8)
 private val DeckMuted = Color(0xFF9A9DA5)
 private val DeckAccent = Color(0xFFD6BD83)
 private val DeckLine = Color(0x24FFFFFF)
+
+private data class AppItem(
+    val packageName: String,
+    val label: String,
+    val icon: ImageBitmap?,
+    val banner: ImageBitmap?,
+    val accentColor: Color?,
+    val source: InstalledApp
+)
 
 /**
  * ShadowDeck visual pass 1. Navigation remains deliberately isolated from legacy
@@ -406,29 +420,21 @@ fun ShadowDeckRoot(homeTick: Int) {
                             loading -> Box(Modifier.fillMaxWidth().height(112.dp), contentAlignment = Alignment.Center) { LoadingState() }
                             loadError -> EmptyState("Не удалось загрузить приложения", "Попробуйте вернуться на главный экран.")
                             pinnedApps.isEmpty() -> EmptyState("Здесь пока пусто", "Откройте «Приложения» и удерживайте OK на нужной карточке.")
-                            else -> LazyRow(
-                                state = favoritesListState,
-                                modifier = Modifier.fillMaxWidth().height(126.dp).focusGroup().clipToBounds(),
-                                // Insets belong to the viewport, not to synthetic list items.
-                                // This keeps item 0 anchored identically before and after scrolling.
-                                contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = 4.dp, bottom = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                verticalAlignment = Alignment.Bottom
-                            ) {
-                                items(pinnedApps, key = { it.packageName }) { app ->
-                                    DockAppCard(
-                                        app = app,
-                                        skin = skin,
-                                        tileSize = selectedTileSize,
-                                        showLabel = showAppLabels,
-                                        showBanner = showFavoriteBanners,
-                                        focusEffects = focusEffects,
-                                        isLast = app.packageName == pinnedApps.lastOrNull()?.packageName,
-                                        onClick = { launchPackage(context, app.packageName) },
-                                        onLongClick = { contextMenuApp = app; contextMenuFromHome = true; contextMenuIndex = pinnedPackages.indexOf(app.packageName) }
-                                    )
+                            else -> AppCarousel(
+                                apps = pinnedApps,
+                                listState = favoritesListState,
+                                skin = skin,
+                                tileSize = selectedTileSize,
+                                showLabels = showAppLabels,
+                                showBanners = showFavoriteBanners,
+                                focusEffects = focusEffects,
+                                onAppClick = { app -> launchPackage(context, app.packageName) },
+                                onAppLongClick = { app ->
+                                    contextMenuApp = app
+                                    contextMenuFromHome = true
+                                    contextMenuIndex = pinnedPackages.indexOf(app.packageName)
                                 }
-                            }
+                            )
                         }
                     }
                 }
@@ -641,58 +647,130 @@ private fun TopNavItem(
 }
 
 @Composable
-private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showLabel: Boolean, showBanner: Boolean, focusEffects: Boolean, isLast: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    var centerDownAt by remember { mutableStateOf(0L) }
-    var pressCancelled by remember { mutableStateOf(false) }
+private fun AppCarousel(
+    apps: List<InstalledApp>,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    skin: Skin,
+    tileSize: TileSize,
+    showLabels: Boolean,
+    showBanners: Boolean,
+    focusEffects: Boolean,
+    onAppClick: (InstalledApp) -> Unit,
+    onAppLongClick: (InstalledApp) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    val items = remember(apps) {
+        apps.map { app ->
+            AppItem(app.packageName, app.label, app.icon, app.banner, app.dominantColor, app)
+        }
+    }
+    LazyRow(
+        state = listState,
+        modifier = Modifier.fillMaxWidth().height(158.dp).focusGroup(),
+        contentPadding = PaddingValues(start = 44.dp, end = 44.dp, top = 22.dp, bottom = 22.dp),
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        itemsIndexed(items, key = { _, item -> item.packageName }) { index, item ->
+            AppTileCard(
+                item = item,
+                skin = skin,
+                tileSize = tileSize,
+                showLabel = showLabels,
+                showBanner = showBanners,
+                focusEffects = focusEffects,
+                onFocused = {
+                    scope.launch {
+                        val viewport = listState.layoutInfo.viewportSize.width
+                        val itemWidth = listState.layoutInfo.visibleItemsInfo
+                            .firstOrNull { it.key == item.packageName }?.size ?: 0
+                        if (viewport > 0 && itemWidth > 0) {
+                            listState.animateScrollToItem(index, -((viewport - itemWidth) / 2))
+                        }
+                    }
+                },
+                onClick = { onAppClick(item.source) },
+                onLongClick = { onAppLongClick(item.source) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppTileCard(
+    item: AppItem,
+    skin: Skin,
+    tileSize: TileSize,
+    showLabel: Boolean,
+    showBanner: Boolean,
+    focusEffects: Boolean,
+    onFocused: () -> Unit,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    var focused by remember(item.packageName) { mutableStateOf(false) }
+    var centerDownAt by remember(item.packageName) { mutableStateOf(0L) }
+    var pressCancelled by remember(item.packageName) { mutableStateOf(false) }
+    val focusScale by animateFloatAsState(
+        targetValue = if (focused && focusEffects) 1.12f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 320f),
+        label = "favoriteTileScale"
+    )
     val dimensions = when (tileSize) {
         TileSize.S -> 154.dp to 80.dp
         TileSize.M -> 174.dp to 88.dp
         TileSize.L -> 188.dp to 94.dp
     }
-    val shape = skin.shape(if (skin.shell == Shell.REELO_CINEMA) 13 else skin.corner)
+    val shape = RoundedCornerShape(18.dp)
     val tileBrush = when (skin.shell) {
-        Shell.DECO -> Brush.linearGradient(listOf(Color(0xFF3A2A18), skin.surface, Color(0xFF17110B)))
-        Shell.CINEMA -> Brush.verticalGradient(listOf(Color(0xFF5A1725), Color(0xFF29101A), Color(0xFF13070D)))
-        Shell.REELO_CINEMA -> Brush.linearGradient(listOf(Color(0xFF29232C), Color(0xFF17151C), Color(0xFF101014)))
-        Shell.OCEAN -> Brush.linearGradient(listOf(Color(0xFF12627A), Color(0xFF0B3448), Color(0xFF061D2A)))
-        Shell.PLAYSTATION -> Brush.linearGradient(listOf(Color(0xFF173A83), Color(0xFF15254F), Color(0xFF0B1530)))
-        Shell.TVOS -> Brush.linearGradient(listOf(Color(0xFF48516D), Color(0xFF252D42), Color(0xFF151B2A)))
-        Shell.GRAPHITE -> Brush.linearGradient(listOf(Color(0xFF29313C), Color(0xFF1B2029), Color(0xFF11151C)))
+        Shell.DECO -> Brush.linearGradient(listOf(Color(0xD9362A1B), Color(0xD91C1711), Color(0xE6100D09)))
+        Shell.CINEMA -> Brush.verticalGradient(listOf(Color(0xD9451321), Color(0xD9241019), Color(0xE6160A10)))
+        Shell.REELO_CINEMA -> Brush.linearGradient(listOf(Color(0xD9302832), Color(0xD91B1920), Color(0xE6111014)))
+        Shell.OCEAN -> Brush.linearGradient(listOf(Color(0xD914546A), Color(0xD90D3547), Color(0xE6071F2B)))
+        Shell.PLAYSTATION -> Brush.linearGradient(listOf(Color(0xD9203F88), Color(0xD9182B5A), Color(0xE6101B38)))
+        Shell.TVOS -> Brush.verticalGradient(listOf(Color(0xE63C465F), Color(0xE6202A40), Color(0xE6151B2A)))
+        Shell.GRAPHITE -> Brush.linearGradient(listOf(Color(0xE6252D38), Color(0xE6191F29), Color(0xE611151C)))
     }
     Box(
         modifier = Modifier.width(dimensions.first).height(dimensions.second)
-            .onFocusChanged {
-                focused = it.isFocused
-                if (!it.isFocused && centerDownAt != 0L) {
+            .zIndex(if (focused) 2f else 0f)
+            .onFocusChanged { state ->
+                focused = state.isFocused
+                if (state.isFocused) onFocused()
+                else if (centerDownAt != 0L) {
                     centerDownAt = 0L
                     pressCancelled = true
                 }
             }
-            .graphicsLayer {
-                val scale = if (focused && focusEffects) 1.07f else 1f
-                scaleX = scale
-                scaleY = scale
-            }
-            .shadow(if (focused) 22.dp else 0.dp, shape, ambientColor = skin.accent, spotColor = skin.accent)
+            .graphicsLayer { scaleX = focusScale; scaleY = focusScale }
+            .shadow(
+                elevation = if (focused && focusEffects) 25.dp else 2.dp,
+                shape = shape,
+                ambientColor = (item.accentColor ?: skin.accent).copy(alpha = if (focused) .72f else .12f),
+                spotColor = (item.accentColor ?: skin.accent).copy(alpha = if (focused) .58f else .08f)
+            )
             .clip(shape)
             .background(tileBrush)
-            .then(if (focused) Modifier.border(3.dp, skin.accent, shape) else Modifier.border(1.dp, skin.line.copy(alpha = .9f), shape))
+            .then(
+                if (focused) Modifier.border(2.dp, (item.accentColor ?: skin.accent), shape)
+                else Modifier.border(1.dp, Color.White.copy(alpha = .16f), shape)
+            )
             .focusable()
             .onKeyEvent { event ->
-                if (isLast && event.key == Key.DirectionRight) {
-                    true
-                } else if (event.key != Key.DirectionCenter && event.key != Key.Enter && event.key != Key.NumPadEnter) {
-                    false
-                } else when (event.type) {
-                    KeyEventType.KeyDown -> {
+                when {
+                    event.key == Key.Menu && event.type == KeyEventType.KeyDown -> {
+                        onLongClick()
+                        true
+                    }
+                    event.key != Key.DirectionCenter && event.key != Key.Enter && event.key != Key.NumPadEnter -> false
+                    event.type == KeyEventType.KeyDown -> {
                         if (centerDownAt == 0L) {
                             pressCancelled = false
                             centerDownAt = SystemClock.elapsedRealtime()
                         }
                         true
                     }
-                    KeyEventType.KeyUp -> {
+                    event.type == KeyEventType.KeyUp -> {
                         val heldFor = if (centerDownAt == 0L) 0L else SystemClock.elapsedRealtime() - centerDownAt
                         val cancelled = pressCancelled
                         centerDownAt = 0L
@@ -706,63 +784,38 @@ private fun DockAppCard(app: InstalledApp, skin: Skin, tileSize: TileSize, showL
                 }
             }
     ) {
-        // Each shell gets its own card language, not merely a different accent color.
-        when (skin.shell) {
-            Shell.DECO -> {
-                Box(Modifier.fillMaxWidth().height(2.dp).background(skin.accent.copy(alpha = .85f)).align(Alignment.TopCenter))
-                Box(Modifier.width(26.dp).height(2.dp).background(skin.accent.copy(alpha = .7f)).align(Alignment.BottomEnd).padding(end = 8.dp))
-            }
-            Shell.CINEMA -> {
-                Box(Modifier.fillMaxWidth().height(4.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, skin.accent, Color.Transparent))).align(Alignment.TopCenter))
-                Box(Modifier.fillMaxWidth().height(22.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .48f)))).align(Alignment.BottomCenter))
-            }
-            Shell.REELO_CINEMA -> {
-                Box(Modifier.fillMaxHeight().width(3.dp).background(skin.accent.copy(alpha = .9f)).align(Alignment.CenterStart))
-            }
-            Shell.OCEAN -> {
-                Box(Modifier.size(70.dp).background(Brush.radialGradient(listOf(skin.accent.copy(alpha = .18f), Color.Transparent))).align(Alignment.CenterEnd))
-            }
-            Shell.PLAYSTATION -> {
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, skin.accent.copy(alpha = .8f), Color.Transparent))).align(Alignment.BottomCenter))
-            }
-            Shell.TVOS -> {
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .08f), Color.Transparent, Color.Black.copy(alpha = .20f)))))
-            }
-            Shell.GRAPHITE -> {
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .10f)).align(Alignment.TopCenter))
-            }
-        }
-        // Only genuine banner artwork is used as a tile background. App icons are
-        // deliberately not overlaid or stretched into a false banner.
-        if (showBanner) app.banner?.let { banner ->
+        if (showBanners && item.banner != null) {
             Image(
-                bitmap = banner,
+                bitmap = item.banner,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
+            Box(Modifier.fillMaxSize().background(
+                Brush.verticalGradient(listOf(Color(0x22000000), Color(0xD9080B10)))
+            ))
+        } else {
+            Box(Modifier.fillMaxSize().background(tileBrush))
         }
         Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    0f to Color.Transparent,
-                    1f to Color.Transparent
-                )
-            )
+            Modifier.fillMaxWidth().height(1.dp).align(Alignment.TopCenter)
+                .background(Color.White.copy(alpha = if (focused) .34f else .12f))
         )
         if (showLabel) {
             Text(
-                app.label,
-                color = Color.White,
+                text = item.label,
+                color = if (focused) Color.White else Color.White.copy(alpha = .84f),
                 fontSize = if (tileSize == TileSize.L) 12.sp else 11.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = if (focused) FontWeight.Bold else FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)
+                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                    .padding(horizontal = 11.dp, vertical = 9.dp)
             )
         }
     }
 }
+
 
 @Composable
 private fun StatusPill(label: String, dot: Color) {
