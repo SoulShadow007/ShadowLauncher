@@ -869,8 +869,8 @@ private fun AppTileCard(
                 if (focused) Modifier.border(2.dp, (item.accentColor ?: skin.accent), shape)
                 else Modifier.border(1.dp, Color.White.copy(alpha = .16f), shape)
             )
-            .focusable()
             .tvLongClickable(onClick = onClick, onLongClick = { onLongClick(focusRequester) })
+            .focusable()
     ) {
         if (showBanner && item.banner != null) {
             Image(
