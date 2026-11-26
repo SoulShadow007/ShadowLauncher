@@ -337,9 +337,10 @@ fun ShadowDeckRoot(homeTick: Int) {
             delay(30 * 60 * 1000L)
         }
     }
-    BackHandler(enabled = true) {
+    // The context-menu Dialog owns BACK while it is visible. Keeping the
+    // root handler disabled prevents both windows from competing for one press.
+    BackHandler(enabled = contextMenuApp == null) {
         when {
-            contextMenuApp != null -> contextMenuApp = null
             favoriteReorderMode -> favoriteReorderMode = false
             showMediaPicker -> showMediaPicker = false
             showCityPicker -> showCityPicker = false
