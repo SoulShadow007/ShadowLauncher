@@ -222,9 +222,9 @@ fun AppContextMenuDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
-            // BACK is handled by ShadowDeckRoot to avoid competing Dialog
-            // and Activity callbacks on Android TV remotes.
-            dismissOnBackPress = false,
+            // Keep platform BACK dismissal enabled as a fallback; the
+            // dialog content also consumes remote BACK key events directly.
+            dismissOnBackPress = true,
             dismissOnClickOutside = true
         )
     ) {
@@ -233,10 +233,17 @@ fun AppContextMenuDialog(
                 .onPreviewKeyEvent { event ->
                     val centerKey = event.key == Key.DirectionCenter ||
                         event.key == Key.Enter || event.key == Key.NumPadEnter
-                    if (suppressInitialKeyUp && centerKey && event.type == KeyEventType.KeyUp) {
-                        suppressInitialKeyUp = false
-                        true
-                    } else false
+                    when {
+                        event.key == Key.Back || event.key == Key.Escape -> {
+                            if (event.type == KeyEventType.KeyDown) onDismiss()
+                            true
+                        }
+                        suppressInitialKeyUp && centerKey && event.type == KeyEventType.KeyUp -> {
+                            suppressInitialKeyUp = false
+                            true
+                        }
+                        else -> false
+                    }
                 }
                 .background(Color.Black.copy(alpha = 0.62f))
                 .clickable(
