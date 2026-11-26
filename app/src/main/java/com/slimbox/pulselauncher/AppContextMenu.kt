@@ -206,8 +206,7 @@ fun AppContextMenuDialog(
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
+            usePlatformDefaultWidth = false
         )
     ) {
         Box(
@@ -308,7 +307,7 @@ private fun ContextMenuActionRow(
         label = "contextMenuFocusScale"
     )
     Row(
-        Modifier.fillMaxSize()
+        Modifier.fillMaxWidth()
             .height(46.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .focusRequester(requester)
