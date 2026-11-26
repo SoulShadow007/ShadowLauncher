@@ -200,6 +200,7 @@ fun ShadowDeckRoot(homeTick: Int) {
     var appsRefreshTick by remember { mutableStateOf(0) }
     var contextMenuApp by remember { mutableStateOf<InstalledApp?>(null) }
     var contextMenuFromHome by remember { mutableStateOf(false) }
+    var contextMenuSuppressOpeningKeyUp by remember { mutableStateOf(false) }
     var contextMenuIndex by remember { mutableStateOf(-1) }
     var favoriteReorderMode by remember { mutableStateOf(false) }
     var contextMenuFocusRequester by remember { mutableStateOf<FocusRequester?>(null) }
@@ -464,7 +465,8 @@ fun ShadowDeckRoot(homeTick: Int) {
                                         launchPackage(context, app.packageName)
                                     }
                                 },
-                                onAppLongClick = { app, requester ->
+                                onAppLongClick = { app, requester, fromKeyHold ->
+                                    contextMenuSuppressOpeningKeyUp = fromKeyHold
                                     contextMenuFocusRequester = requester
                                     contextMenuApp = app
                                     contextMenuFromHome = true
@@ -491,7 +493,8 @@ fun ShadowDeckRoot(homeTick: Int) {
                                 launchCounts = launchCounts + (app.packageName to nextCount)
                                 launchPackage(context, app.packageName)
                             },
-                            onOpenMenu = { app, requester ->
+                            onOpenMenu = { app, requester, fromKeyHold ->
+                                contextMenuSuppressOpeningKeyUp = fromKeyHold
                                 contextMenuFocusRequester = requester
                                 contextMenuApp = app
                                 contextMenuFromHome = false
@@ -565,7 +568,8 @@ fun ShadowDeckRoot(homeTick: Int) {
                     contextMenuApp = null
                     uninstallApp(context, target.packageName)
                 },
-                onDismiss = { contextMenuApp = null }
+                onDismiss = { contextMenuApp = null; contextMenuSuppressOpeningKeyUp = false },
+                suppressOpeningKeyUp = contextMenuSuppressOpeningKeyUp
             )
         }
         if (showSettings) {
@@ -797,7 +801,7 @@ private fun AppCarousel(
                     }
                 },
                 onClick = { onAppClick(item.source) },
-                onLongClick = { requester -> onAppLongClick(item.source, requester) }
+                onLongClick = { requester, fromKeyHold -> onAppLongClick(item.source, requester, fromKeyHold) }
             )
         }
     }
@@ -824,7 +828,7 @@ private fun AppTileCard(
     focusEffects: Boolean,
     onFocused: () -> Unit,
     onClick: () -> Unit,
-    onLongClick: (FocusRequester) -> Unit
+    onLongClick: (FocusRequester, Boolean) -> Unit
 ) {
     var focused by remember(item.packageName) { mutableStateOf(false) }
     val focusRequester = remember(item.packageName) { FocusRequester() }
@@ -869,7 +873,7 @@ private fun AppTileCard(
                 if (focused) Modifier.border(2.dp, (item.accentColor ?: skin.accent), shape)
                 else Modifier.border(1.dp, Color.White.copy(alpha = .16f), shape)
             )
-            .tvLongClickable(onClick = onClick, onLongClick = { onLongClick(focusRequester) })
+            .tvLongClickable(onClick = onClick, onLongClick = { fromKeyHold -> onLongClick(focusRequester, fromKeyHold) })
             .focusable()
     ) {
         if (showBanner && item.banner != null) {
