@@ -57,6 +57,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
@@ -272,7 +274,7 @@ private fun AppGridTile(item: AppItem, skin: Skin, focusEffects: Boolean, onClic
                 focused = it.isFocused
                 if (!it.isFocused && centerDownAt != 0L) { centerDownAt = 0L; pressCancelled = true }
             }
-            .clickable(onClick = onClick).focusable()
+            .focusable()
             .onKeyEvent { event ->
                 val keyCode = event.nativeKeyEvent.keyCode
                 if (keyCode == AndroidKeyEvent.KEYCODE_MENU && event.type == KeyEventType.KeyDown) {
@@ -294,6 +296,7 @@ private fun AppGridTile(item: AppItem, skin: Skin, focusEffects: Boolean, onClic
                     else -> false
                 }
             }
+            .clickable(onClick = onClick)
             .padding(horizontal = 5.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -385,4 +388,66 @@ private fun ContextMenuAction(label: String, symbol: String, accent: Color, onCl
         Text(symbol, color = accent, fontSize = 17.sp, modifier = Modifier.width(30.dp))
         Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
+}
+
+
+@Preview(showBackground = true, widthDp = 1280, heightDp = 720)
+@Composable
+private fun AppLibraryScreenPreview() {
+    val icon = remember { ImageBitmap(96, 96) }
+    val demoApps = remember {
+        listOf(
+            "YouTube", "Kodi", "Настройки", "Play Маркет", "Браузер", "Файлы",
+            "Галерея", "Музыка", "Погода", "Камера", "Проводник", "Калькулятор"
+        ).mapIndexed { index, label ->
+            val pkg = "preview.app." + index
+            InstalledApp(
+                label = label,
+                packageName = pkg,
+                icon = icon,
+                banner = null,
+                dominantColor = Color(0xFFD6BD83),
+                isSystemApp = index % 3 == 0,
+                bannerBg = Color(0xFF252D38),
+                firstInstallTime = 1_700_000_000_000L + index * 1000L
+            )
+        }
+    }
+    AppLibraryScreen(
+        apps = demoApps,
+        pinnedPackages = setOf("preview.app.0", "preview.app.3"),
+        hiddenPackages = emptySet(),
+        launchCounts = mapOf("preview.app.0" to 12, "preview.app.1" to 4),
+        skin = skinFor(Shell.GRAPHITE),
+        focusEffects = true,
+        onLaunch = {},
+        onOpenMenu = {}
+    )
+}
+
+@Preview(showBackground = true, widthDp = 520, heightDp = 560)
+@Composable
+private fun AppContextMenuDialogPreview() {
+    val app = remember {
+        InstalledApp(
+            label = "YouTube",
+            packageName = "com.google.android.youtube.tv",
+            icon = ImageBitmap(96, 96),
+            banner = null,
+            dominantColor = Color(0xFFD6BD83),
+            isSystemApp = false,
+            bannerBg = Color(0xFF252D38)
+        )
+    }
+    AppContextMenuDialog(
+        app = app,
+        isFavorite = true,
+        isHidden = false,
+        accent = Color(0xFFD6BD83),
+        onToggleFavorite = {},
+        onToggleHidden = {},
+        onDetails = {},
+        onUninstall = {},
+        onDismiss = {}
+    )
 }
