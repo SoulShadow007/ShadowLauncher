@@ -1142,44 +1142,6 @@ private fun DeckAppCard(
 }
 
 @Composable
-private fun ShadowDeckAppActionDialog(app: InstalledApp, fromHome: Boolean, isPinned: Boolean, canMoveUp: Boolean, canMoveDown: Boolean, accent: Color,
-    onToggleFavorite: () -> Unit, onMoveUp: () -> Unit, onMoveDown: () -> Unit, onDetails: () -> Unit, onUninstall: () -> Unit, onDismiss: () -> Unit) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.width(420.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF151A22))
-            .border(1.dp, Color.White.copy(alpha = .12f), RoundedCornerShape(20.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(48.dp).clip(RoundedCornerShape(11.dp)))
-                Column(Modifier.weight(1f).padding(start = 13.dp)) {
-                    Text(app.label, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(app.packageName, color = Color(0xFF929AA7), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            Spacer(Modifier.height(3.dp))
-            if (fromHome) {
-                AppActionRow("Переместить влево", "←", accent, canMoveUp, onMoveUp)
-                AppActionRow("Переместить вправо", "→", accent, canMoveDown, onMoveDown)
-                AppActionRow("Убрать из избранного", "−", accent, true, onToggleFavorite)
-            } else AppActionRow(if (isPinned) "Убрать из избранного" else "Добавить в избранное", if (isPinned) "−" else "＋", accent, true, onToggleFavorite)
-            AppActionRow("О приложении", "ⓘ", accent, true, onDetails)
-            if (!app.isSystemApp) AppActionRow("Удалить приложение", "×", Color(0xFFFF7777), true, onUninstall)
-            AppActionRow("Отмена", "↩", accent, true, onDismiss)
-        }
-    }
-}
-@Composable
-private fun AppActionRow(label: String, symbol: String, accent: Color, enabled: Boolean, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().height(44.dp).onFocusChanged { focused = it.isFocused }.clip(RoundedCornerShape(11.dp))
-        .background(if (focused) accent.copy(alpha = .13f) else Color.White.copy(alpha = .035f))
-        .border(if (focused) 1.5.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .07f), RoundedCornerShape(11.dp))
-        .clickable(enabled = enabled, onClick = onClick).focusable(enabled = enabled).padding(horizontal = 13.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Text(symbol, color = if (enabled) accent else Color.Gray, fontSize = 17.sp, modifier = Modifier.width(30.dp))
-        Text(label, color = if (enabled) Color.White else Color.Gray, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-    }
-}
-
-@Composable
 private fun SettingsOverview(appCount: Int, pinnedCount: Int, loading: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
         Text("ShadowDeck становится вашим пространством. Здесь появятся настройки оформления, фона и поведения.", color = DeckMuted, fontSize = 14.sp, lineHeight = 21.sp, modifier = Modifier.padding(bottom = 8.dp))
