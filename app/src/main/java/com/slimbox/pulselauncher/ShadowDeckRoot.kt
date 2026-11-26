@@ -763,8 +763,8 @@ private fun AppCarousel(
     BoxWithConstraints(Modifier.fillMaxWidth().height(158.dp)) {
     val visibleCardCount = if (tileSize == TileSize.S) 5 else 4
     val carouselCardWidth = (
-        maxWidth - 30.dp - 44.dp - 18.dp * (visibleCardCount - 1)
-    ) / visibleCardCount
+        maxWidth - 30.dp - 44.dp - 18.dp * (visibleCardCount - 1).toFloat()
+    ) / visibleCardCount.toFloat()
     LazyRow(
         state = listState,
         modifier = Modifier.fillMaxWidth().height(158.dp).focusGroup()
