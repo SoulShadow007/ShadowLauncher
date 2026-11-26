@@ -1,6 +1,5 @@
 package com.slimbox.pulselauncher
 
-import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -43,6 +42,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -59,9 +60,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import kotlinx.coroutines.delay
 
 private data class LibraryAppItem(
     val packageName: String,
@@ -95,7 +93,7 @@ fun AppLibraryScreen(
     skin: Skin,
     focusEffects: Boolean,
     onLaunch: (InstalledApp) -> Unit,
-    onOpenMenu: (InstalledApp) -> Unit
+    onOpenMenu: (InstalledApp, FocusRequester) -> Unit
 ) {
     var filter by remember { mutableStateOf(LibraryFilter.ALL) }
     var sort by remember { mutableStateOf(LibrarySort.AZ) }
@@ -169,7 +167,7 @@ fun AppLibraryScreen(
                 verticalArrangement = Arrangement.spacedBy(22.dp)
             ) {
                 items(visibleItems, key = { it.packageName }) { item ->
-                    AppGridTile(item, skin, focusEffects, onClick = { onLaunch(item.source) }, onLongClick = { onOpenMenu(item.source) })
+                    AppGridTile(item, skin, focusEffects, onClick = { onLaunch(item.source) }, onLongClick = { requester -> onOpenMenu(item.source, requester) })
                 }
             }
         }
@@ -245,11 +243,9 @@ private fun LibraryChip(text: String, selected: Boolean, accent: Color, textColo
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AppGridTile(item: LibraryAppItem, skin: Skin, focusEffects: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun AppGridTile(item: LibraryAppItem, skin: Skin, focusEffects: Boolean, onClick: () -> Unit, onLongClick: (FocusRequester) -> Unit) {
     var focused by remember(item.packageName) { mutableStateOf(false) }
-    var centerDownAt by remember(item.packageName) { mutableStateOf(0L) }
-    var longPressHandled by remember(item.packageName) { mutableStateOf(false) }
-    var pressCancelled by remember(item.packageName) { mutableStateOf(false) }
+    val focusRequester = remember(item.packageName) { FocusRequester() }
     val scale by animateFloatAsState(
         targetValue = if (focused && focusEffects) 1.09f else 1f,
         animationSpec = spring(dampingRatio = .72f, stiffness = 330f), label = "libraryTileScale"
@@ -274,46 +270,13 @@ private fun AppGridTile(item: LibraryAppItem, skin: Skin, focusEffects: Boolean,
         Shell.GRAPHITE -> Brush.linearGradient(listOf(Color(0xFF252D38), Color(0xFF191F29), Color(0xFF11151C)))
     }
 
-    LaunchedEffect(centerDownAt) {
-        if (centerDownAt != 0L) {
-            delay(560L)
-            if (centerDownAt != 0L && !longPressHandled) {
-                longPressHandled = true
-                onLongClick()
-                centerDownAt = 0L
-            }
-        }
-    }
-
     Column(
         Modifier.fillMaxWidth().zIndex(if (focused) 2f else 0f)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .onFocusChanged {
-                focused = it.isFocused
-                if (!it.isFocused && centerDownAt != 0L) { centerDownAt = 0L; pressCancelled = true }
-            }
+            .focusRequester(focusRequester)
+            .onFocusChanged { focused = it.isFocused }
             .focusable()
-            .onPreviewKeyEvent { event ->
-                if (event.key == Key.Menu && event.type == KeyEventType.KeyDown) {
-                    onLongClick()
-                    true
-                } else if (event.key != Key.DirectionCenter && event.key != Key.Enter && event.key != Key.NumPadEnter) false
-                else when (event.type) {
-                    KeyEventType.KeyDown -> {
-                        if (centerDownAt == 0L) { longPressHandled = false; pressCancelled = false; centerDownAt = SystemClock.elapsedRealtime() }
-                        true
-                    }
-                    KeyEventType.KeyUp -> {
-                        if (!longPressHandled && !pressCancelled) onClick()
-                        centerDownAt = 0L
-                        longPressHandled = false
-                        pressCancelled = false
-                        true
-                    }
-                    else -> false
-                }
-            }
-            .clickable(onClick = onClick)
+            .tvLongClickable(onClick = onClick, onLongClick = { onLongClick(focusRequester) })
             .padding(horizontal = 5.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -361,53 +324,6 @@ private fun LibraryEmptyState(title: String, message: String, accent: Color) {
     }
 }
 
-@Composable
-fun AppContextMenuDialog(
-    app: InstalledApp, isFavorite: Boolean, isHidden: Boolean, accent: Color,
-    onToggleFavorite: () -> Unit, onToggleHidden: () -> Unit,
-    onDetails: () -> Unit, onUninstall: () -> Unit, onDismiss: () -> Unit
-) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            Modifier.width(410.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xF21A1F28))
-                .border(1.dp, Color.White.copy(alpha = .15f), RoundedCornerShape(22.dp)).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)))
-                Column(Modifier.weight(1f).padding(start = 13.dp)) {
-                    Text(app.label, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(app.packageName, color = Color(0xFF929AA7), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            Spacer(Modifier.height(2.dp))
-            ContextMenuAction(if (isFavorite) "Убрать из избранного" else "Добавить на главный экран", if (isFavorite) "−" else "＋", accent, onToggleFavorite)
-            ContextMenuAction(if (isHidden) "Показать в библиотеке" else "Скрыть из библиотеки", if (isHidden) "◉" else "⊘", accent, onToggleHidden)
-            ContextMenuAction("Информация о приложении", "ⓘ", accent, onDetails)
-            if (!app.isSystemApp) ContextMenuAction("Удалить приложение", "×", Color(0xFFFF7777), onUninstall)
-            ContextMenuAction("Закрыть", "↩", accent, onDismiss)
-        }
-    }
-}
-
-@Composable
-private fun ContextMenuAction(label: String, symbol: String, accent: Color, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(11.dp)
-    Row(
-        Modifier.fillMaxWidth().height(44.dp).clip(shape)
-            .background(if (focused) accent.copy(alpha = .16f) else Color.White.copy(alpha = .045f))
-            .border(if (focused) 1.5.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = .08f), shape)
-            .clickable(onClick = onClick).focusable().onFocusChanged { focused = it.isFocused }
-            .padding(horizontal = 13.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(symbol, color = accent, fontSize = 17.sp, modifier = Modifier.width(30.dp))
-        Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-    }
-}
-
-
 @Preview(showBackground = true, widthDp = 1280, heightDp = 720)
 @Composable
 private fun AppLibraryScreenPreview() {
@@ -442,29 +358,3 @@ private fun AppLibraryScreenPreview() {
     )
 }
 
-@Preview(showBackground = true, widthDp = 520, heightDp = 560)
-@Composable
-private fun AppContextMenuDialogPreview() {
-    val app = remember {
-        InstalledApp(
-            label = "YouTube",
-            packageName = "com.google.android.youtube.tv",
-            icon = ImageBitmap(96, 96),
-            banner = null,
-            dominantColor = Color(0xFFD6BD83),
-            isSystemApp = false,
-            bannerBg = Color(0xFF252D38)
-        )
-    }
-    AppContextMenuDialog(
-        app = app,
-        isFavorite = true,
-        isHidden = false,
-        accent = Color(0xFFD6BD83),
-        onToggleFavorite = {},
-        onToggleHidden = {},
-        onDetails = {},
-        onUninstall = {},
-        onDismiss = {}
-    )
-}
