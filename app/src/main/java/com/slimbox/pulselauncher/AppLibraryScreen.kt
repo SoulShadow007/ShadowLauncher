@@ -13,6 +13,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.Key
 
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 
 import androidx.compose.foundation.layout.aspectRatio
 
@@ -53,7 +54,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -191,6 +191,7 @@ fun AppLibraryScreen(
             )
         } else {
             PagedLibraryGrid(
+                modifier = Modifier.fillMaxWidth().weight(1f),
                 items = visibleItems,
                 skin = skin,
                 focusEffects = focusEffects,
@@ -317,6 +318,7 @@ private fun LibraryChip(text: String, selected: Boolean, accent: Color, textColo
 
 @Composable
 private fun PagedLibraryGrid(
+    modifier: Modifier = Modifier,
     items: List<LibraryAppItem>,
     skin: Skin,
     focusEffects: Boolean,
@@ -325,9 +327,10 @@ private fun PagedLibraryGrid(
 ) {
     var currentPage by remember { mutableStateOf(0) }
     var pageDirection by remember { mutableStateOf(1) }
-    var pendingFocusSlot by remember { mutableStateOf(0) }
+    var pendingFocusSlot by remember { mutableStateOf(-1) }
+    var pageCount by remember { mutableStateOf(0) }
 
-    Column(Modifier.fillMaxWidth().weight(1f)) {
+    Column(modifier) {
         BoxWithConstraints(
             Modifier.fillMaxWidth().weight(1f)
         ) {
@@ -354,9 +357,10 @@ private fun PagedLibraryGrid(
 
             LaunchedEffect(items, pageCapacity) {
                 currentPage = 0
-                pendingFocusSlot = 0
+                pendingFocusSlot = -1
             }
             LaunchedEffect(pages.size) {
+                pageCount = pages.size
                 if (pages.isNotEmpty() && currentPage > pages.lastIndex) {
                     currentPage = pages.lastIndex
                 }
@@ -392,7 +396,7 @@ private fun PagedLibraryGrid(
                     }
 
                     Column(
-                        Modifier.fillMaxSize().padding(
+                        Modifier.fillMaxSize().focusGroup().padding(
                             start = horizontalPadding,
                             end = horizontalPadding,
                             top = 14.dp,
@@ -403,7 +407,7 @@ private fun PagedLibraryGrid(
                     ) {
                         pageItems.chunked(columns).forEachIndexed { rowIndex, rowItems ->
                             Row(
-                                Modifier.fillMaxWidth().focusGroup(),
+                                Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(
                                     horizontalSpacing,
                                     Alignment.CenterHorizontally
@@ -455,11 +459,23 @@ private fun PagedLibraryGrid(
             }
         }
 
-        val pageSize = run {
-            val width = maxOf(1f, 1f)
-            width
+        if (pageCount > 1) {
+            Row(
+                Modifier.align(Alignment.CenterHorizontally).padding(top = 2.dp, bottom = 5.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                repeat(pageCount) { index ->
+                    val active = index == currentPage
+                    Box(
+                        Modifier.width(if (active) 18.dp else 6.dp)
+                            .height(5.dp)
+                            .clip(CircleShape)
+                            .background(if (active) skin.accent else Color.White.copy(alpha = .24f))
+                    )
+                }
+            }
         }
-        // Page dots are rendered in the measured grid container below.
     }
 }
 
