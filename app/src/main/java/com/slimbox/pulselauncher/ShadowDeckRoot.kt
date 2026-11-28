@@ -828,30 +828,37 @@ private fun AppCarousel(
             HomeCarouselItem(app.packageName, app.label, app.icon, app.banner, app.dominantColor, app)
         }
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().height(158.dp).clipToBounds()) {
-        val visibleCardCount = if (tileSize == TileSize.S) 5 else 4
+
+    BoxWithConstraints(Modifier.fillMaxWidth().height(140.dp)) {
+        // Exactly 6 / 5 / 4 complete cards for S / M / L. No decorative side peek.
+        val visibleCardCount = when (tileSize) {
+            TileSize.S -> 6
+            TileSize.M -> 5
+            TileSize.L -> 4
+        }
         val baseCardWidth = when (tileSize) {
             TileSize.S -> 154.dp
             TileSize.M -> 174.dp
             TileSize.L -> 188.dp
         }
         val itemSpacing = 18.dp
+        val sideSafePadding = 16.dp
         val spacingWidth = itemSpacing * (visibleCardCount - 1)
-        val availableCardWidth = maxWidth - 74.dp - spacingWidth
-        val cardScale = minOf(1f, (availableCardWidth / (baseCardWidth * visibleCardCount)).coerceAtLeast(0.5f))
-        val carouselCardWidth = baseCardWidth * cardScale
+        val availableCardWidth = (maxWidth - sideSafePadding * 2 - spacingWidth)
+            .coerceAtLeast(96.dp * visibleCardCount)
+        val carouselCardWidth = minOf(baseCardWidth, availableCardWidth / visibleCardCount)
         val visibleGroupWidth = carouselCardWidth * visibleCardCount + spacingWidth
-        val carouselStartOffset = (maxWidth - visibleGroupWidth) / 2
-        val nextTilePeek = 34.dp
-        val carouselViewportWidth = visibleGroupWidth + itemSpacing + nextTilePeek
+        // The viewport is only as wide as the exact card group plus focus-animation safety.
+        // This prevents the next card from peeking out and keeps focused cards unclipped.
+        val carouselViewportWidth = visibleGroupWidth + sideSafePadding * 2
+        val carouselStartOffset = ((maxWidth - carouselViewportWidth) / 2).coerceAtLeast(0.dp)
 
         LazyRow(
             state = listState,
             modifier = Modifier
-                .offset(x = carouselStartOffset, y = 10.dp)
+                .offset(x = carouselStartOffset, y = 8.dp)
                 .requiredWidth(carouselViewportWidth)
-                .height(158.dp)
-                .clipToBounds()
+                .height(140.dp)
                 .focusGroup()
                 .onKeyEvent { event ->
                     if (reorderMode && event.type == KeyEventType.KeyDown &&
@@ -869,7 +876,12 @@ private fun AppCarousel(
                             focusedIndex == items.lastIndex
                     }
                 },
-            contentPadding = PaddingValues(start = 0.dp, end = 0.dp, top = 22.dp, bottom = 8.dp),
+            contentPadding = PaddingValues(
+                start = sideSafePadding,
+                end = sideSafePadding,
+                top = 16.dp,
+                bottom = 8.dp
+            ),
             horizontalArrangement = Arrangement.spacedBy(itemSpacing),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -900,7 +912,6 @@ private fun AppCarousel(
         }
     }
 }
-
 @Composable
 private fun AppTileCard(
     item: HomeCarouselItem,
