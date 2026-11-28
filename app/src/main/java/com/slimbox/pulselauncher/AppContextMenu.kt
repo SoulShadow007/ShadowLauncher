@@ -1,22 +1,21 @@
 package com.slimbox.pulselauncher
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.scaleIn
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,7 +28,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,6 +54,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -112,8 +111,6 @@ fun Modifier.tvLongClickable(
             if (!state.isFocused && keyPressed) {
                 longPressJob?.cancel()
                 longPressJob = null
-                // The menu takes focus immediately. Preserve only the suppression latch;
-                // the tile itself must be ready for the next press after the menu closes.
                 keyPressed = false
             }
         }
@@ -126,9 +123,11 @@ fun Modifier.tvLongClickable(
                 event.key == Key.Menu -> {
                     if (event.type == KeyEventType.KeyDown) {
                         longPressJob?.cancel()
+                        longPressJob = null
                         keyPressed = false
-                        longPressTriggered = true
-                        latestLongClick(true)
+                        longPressTriggered = false
+                        // MENU key doesn't need OK KeyUp suppression inside the dialog.
+                        latestLongClick(false)
                     }
                     true
                 }
@@ -181,7 +180,6 @@ fun Modifier.tvLongClickable(
                 onLongPress = { latestLongClick(false) }
             )
         }
-
 }
 
 @Composable
@@ -201,17 +199,33 @@ fun AppContextMenuDialog(
     var suppressInitialKeyUp by remember(app.packageName, source) {
         mutableStateOf(suppressOpeningKeyUp)
     }
+    val visibleState = remember(app.packageName, source) {
+        MutableTransitionState(false).apply { targetState = true }
+    }
     val actions = buildList {
         add(MenuAction("Открыть", "▶", false, onOpen))
         if (source == MenuSource.HOME_CAROUSEL) {
             add(MenuAction("Переместить плитку", "↔", false, onMove))
             add(MenuAction("Убрать с главного экрана", "−", false, onToggleFavorite))
         } else {
-            add(MenuAction(if (app.isFavorite) "Убрать с главного экрана" else "Добавить на главный экран",
-                if (app.isFavorite) "−" else "＋", false, onToggleFavorite))
+            add(
+                MenuAction(
+                    if (app.isFavorite) "Убрать с главного экрана" else "Добавить на главный экран",
+                    if (app.isFavorite) "−" else "＋",
+                    false,
+                    onToggleFavorite
+                )
+            )
         }
         add(MenuAction("О приложении", "ⓘ", false, onAppInfo))
-        add(MenuAction(if (app.isHidden) "Показать в библиотеке" else "Скрыть", if (app.isHidden) "◉" else "⊘", false, onHide))
+        add(
+            MenuAction(
+                if (app.isHidden) "Показать в библиотеке" else "Скрыть",
+                if (app.isHidden) "◉" else "⊘",
+                false,
+                onHide
+            )
+        )
         if (!app.isSystemApp) add(MenuAction("Удалить приложение", "×", true, onUninstall))
     }
     val requesters = remember(app.packageName, source, actions.size) {
@@ -222,8 +236,6 @@ fun AppContextMenuDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
-            // Keep platform BACK dismissal enabled as a fallback; the
-            // dialog content also consumes remote BACK key events directly.
             dismissOnBackPress = true,
             dismissOnClickOutside = true
         )
@@ -254,7 +266,7 @@ fun AppContextMenuDialog(
             contentAlignment = Alignment.Center
         ) {
             AnimatedVisibility(
-                visible = true,
+                visibleState = visibleState,
                 enter = fadeIn(tween(160)) + scaleIn(initialScale = 0.94f, animationSpec = tween(180))
             ) {
                 Column(
@@ -313,7 +325,7 @@ fun AppContextMenuDialog(
 
     LaunchedEffect(app.packageName, source) {
         delay(80L)
-        requesters.firstOrNull()?.requestFocus()
+        runCatching { requesters.firstOrNull()?.requestFocus() }
     }
 }
 
@@ -364,7 +376,6 @@ private fun ContextMenuActionRow(
                 indication = null,
                 onClick = onClick
             )
-            .focusable()
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
