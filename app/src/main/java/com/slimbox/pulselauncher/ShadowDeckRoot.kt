@@ -998,3 +998,25 @@ private fun AppTileCard(
                         .size(if (tileSize == TileSize.S) 40.dp else 46.dp)
                         .clip(RoundedCornerShape(10.dp))
                 )
+
+private fun LoadingState() {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            CircularProgressIndicator(color = DeckAccent, strokeWidth = 3.dp, modifier = Modifier.size(34.dp))
+            Text("Подготавливаем пространство", color = DeckMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp))
+        }
+    }
+}
+
+@Composable
+private fun EmptyState(title: String, message: String) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(30.dp)) {
+            Box(Modifier.size(58.dp).clip(CircleShape).background(Color(0xFF292A2B)), contentAlignment = Alignment.Center) {
+                Text("✦", color = DeckAccent, fontSize = 28.sp)
+            }
+            Text(title, color = DeckText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 17.dp))
+            Text(message, color = DeckMuted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 7.dp))
+        }
+    }
+}
