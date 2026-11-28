@@ -193,7 +193,7 @@ fun ShadowDeckRoot(homeTick: Int) {
     var apps by remember { mutableStateOf<List<InstalledApp>>(emptyList()) }
     var pinnedPackages by remember { mutableStateOf(loadPinned(prefs)) }
     var hiddenPackages by remember { mutableStateOf(prefs.getStringSet("shadowdeck_hidden_apps", emptySet())?.toSet() ?: emptySet()) }
-    var launchCounts by remember { mutableStateOf(emptyMap()) }
+    var launchCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var loading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf(false) }
     var appsRefreshTick by remember { mutableStateOf(0) }
@@ -998,7 +998,30 @@ private fun AppTileCard(
                         .size(if (tileSize == TileSize.S) 40.dp else 46.dp)
                         .clip(RoundedCornerShape(10.dp))
                 )
+            }
+        }
+        Box(
+            Modifier.fillMaxWidth().height(1.dp).align(Alignment.TopCenter)
+                .background(Color.White.copy(alpha = if (focused) .34f else .12f))
+        )
+        if (showLabel) {
+            Text(
+                text = item.label,
+                color = if (focused) Color.White else Color.White.copy(alpha = .84f),
+                fontSize = if (tileSize == TileSize.L) 12.sp else 11.sp,
+                fontWeight = if (focused) FontWeight.Bold else FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(horizontal = 11.dp, vertical = 8.dp)
+            )
+        }
+    }
+}
 
+@Composable
 private fun LoadingState() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1012,7 +1035,10 @@ private fun LoadingState() {
 private fun EmptyState(title: String, message: String) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(30.dp)) {
-            Box(Modifier.size(58.dp).clip(CircleShape).background(Color(0xFF292A2B)), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.size(58.dp).clip(CircleShape).background(Color(0xFF292A2B)),
+                contentAlignment = Alignment.Center
+            ) {
                 Text("✦", color = DeckAccent, fontSize = 28.sp)
             }
             Text(title, color = DeckText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 17.dp))
