@@ -3,13 +3,15 @@ package com.slimbox.pulselauncher
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,10 +20,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -30,7 +30,6 @@ import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,21 +44,18 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import androidx.compose.ui.tooling.preview.Preview
 
 private data class LibraryAppItem(
     val packageName: String,
@@ -137,7 +133,10 @@ fun AppLibraryScreen(
         when (sort) {
             LibrarySort.AZ -> filtered.sortedBy { it.label.lowercase(java.util.Locale.ROOT) }
             LibrarySort.INSTALLED -> filtered.sortedByDescending { it.firstInstallTime }
-            LibrarySort.FREQUENT -> filtered.sortedWith(compareByDescending<LibraryAppItem> { it.launchCount }.thenBy { it.label.lowercase(java.util.Locale.ROOT) })
+            LibrarySort.FREQUENT -> filtered.sortedWith(
+                compareByDescending<LibraryAppItem> { it.launchCount }
+                    .thenBy { it.label.lowercase(java.util.Locale.ROOT) }
+            )
         }
     }
 
@@ -145,7 +144,10 @@ fun AppLibraryScreen(
         LibraryTopBar(
             filter = filter, onFilter = { filter = it }, sort = sort, onSort = { sort = sort.next() },
             searchOpen = searchOpen, query = query, onQuery = { query = it },
-            onToggleSearch = { searchOpen = !searchOpen; if (searchOpen) query = "" },
+            onToggleSearch = {
+                searchOpen = !searchOpen
+                if (!searchOpen) query = ""
+            },
             count = visibleItems.size, totalCount = apps.size, skin = skin
         )
         if (visibleItems.isEmpty()) {
@@ -167,7 +169,13 @@ fun AppLibraryScreen(
                 verticalArrangement = Arrangement.spacedBy(22.dp)
             ) {
                 items(visibleItems, key = { it.packageName }) { item ->
-                    AppGridTile(item, skin, focusEffects, onClick = { onLaunch(item.source) }, onLongClick = { requester, fromKeyHold -> onOpenMenu(item.source, requester, fromKeyHold) })
+                    AppGridTile(
+                        item = item,
+                        skin = skin,
+                        focusEffects = focusEffects,
+                        onClick = { onLaunch(item.source) },
+                        onLongClick = { requester, fromKeyHold -> onOpenMenu(item.source, requester, fromKeyHold) }
+                    )
                 }
             }
         }
@@ -181,6 +189,13 @@ private fun LibraryTopBar(
     searchOpen: Boolean, query: String, onQuery: (String) -> Unit,
     onToggleSearch: () -> Unit, count: Int, totalCount: Int, skin: Skin
 ) {
+    val searchFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(searchOpen) {
+        if (searchOpen) {
+            runCatching { searchFocusRequester.requestFocus() }
+        }
+    }
+
     Column(
         Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, bottom = 8.dp)
             .background(Color.Black.copy(alpha = .18f), RoundedCornerShape(18.dp))
@@ -199,10 +214,13 @@ private fun LibraryTopBar(
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (searchOpen) {
                 BasicTextField(
-                    value = query, onValueChange = onQuery, singleLine = true,
+                    value = query,
+                    onValueChange = onQuery,
+                    singleLine = true,
+                    cursorBrush = SolidColor(skin.accent),
                     textStyle = androidx.compose.ui.text.TextStyle(color = skin.text, fontSize = 14.sp),
                     keyboardOptions = KeyboardOptions.Default,
-                    modifier = Modifier.weight(1f).padding(vertical = 5.dp),
+                    modifier = Modifier.weight(1f).focusRequester(searchFocusRequester).padding(vertical = 5.dp),
                     decorationBox = { inner ->
                         Box {
                             if (query.isEmpty()) Text("Название приложения…", color = skin.faint, fontSize = 14.sp)
@@ -210,7 +228,29 @@ private fun LibraryTopBar(
                         }
                     }
                 )
-                Text("×", color = skin.dim, fontSize = 20.sp, modifier = Modifier.clickable { onQuery("") }.padding(horizontal = 8.dp))
+                if (query.isNotEmpty()) {
+                    var clearFocused by remember { mutableStateOf(false) }
+                    Box(
+                        Modifier.padding(horizontal = 6.dp)
+                            .clip(CircleShape)
+                            .background(if (clearFocused) skin.accent.copy(alpha = .24f) else Color.White.copy(alpha = .06f))
+                            .border(
+                                if (clearFocused) 1.5.dp else 1.dp,
+                                if (clearFocused) skin.accent else Color.White.copy(alpha = .12f),
+                                CircleShape
+                            )
+                            .onFocusChanged { clearFocused = it.isFocused }
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { onQuery("") }
+                            )
+                            .padding(horizontal = 9.dp, vertical = 2.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("×", color = if (clearFocused) Color.White else skin.dim, fontSize = 16.sp)
+                    }
+                }
             } else {
                 Text("БИБЛИОТЕКА ПРИЛОЖЕНИЙ", color = skin.faint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                 Spacer(Modifier.weight(1f))
@@ -226,29 +266,51 @@ private fun LibraryChip(text: String, selected: Boolean, accent: Color, textColo
     val shape = RoundedCornerShape(30.dp)
     Box(
         Modifier.clip(shape)
-            .background(when {
-                focused -> accent.copy(alpha = .24f)
-                selected -> accent.copy(alpha = .16f)
-                else -> Color.White.copy(alpha = .045f)
-            })
-            .border(if (focused || selected) 1.5.dp else 1.dp,
-                if (focused || selected) accent.copy(alpha = .9f) else Color.White.copy(alpha = .10f), shape)
-            .clickable(onClick = onClick).focusable().onFocusChanged { focused = it.isFocused }
+            .background(
+                when {
+                    focused -> accent.copy(alpha = .24f)
+                    selected -> accent.copy(alpha = .16f)
+                    else -> Color.White.copy(alpha = .045f)
+                }
+            )
+            .border(
+                if (focused || selected) 1.5.dp else 1.dp,
+                if (focused || selected) accent.copy(alpha = .9f) else Color.White.copy(alpha = .10f),
+                shape
+            )
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            )
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
-        Text(text, color = if (focused || selected) textColor else textColor.copy(alpha = .78f),
-            fontSize = 10.sp, fontWeight = if (focused || selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+        Text(
+            text,
+            color = if (focused || selected) textColor else textColor.copy(alpha = .78f),
+            fontSize = 10.sp,
+            fontWeight = if (focused || selected) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1
+        )
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AppGridTile(item: LibraryAppItem, skin: Skin, focusEffects: Boolean, onClick: () -> Unit, onLongClick: (FocusRequester, Boolean) -> Unit) {
+private fun AppGridTile(
+    item: LibraryAppItem,
+    skin: Skin,
+    focusEffects: Boolean,
+    onClick: () -> Unit,
+    onLongClick: (FocusRequester, Boolean) -> Unit
+) {
     var focused by remember(item.packageName) { mutableStateOf(false) }
     val focusRequester = remember(item.packageName) { FocusRequester() }
     val scale by animateFloatAsState(
         targetValue = if (focused && focusEffects) 1.09f else 1f,
-        animationSpec = spring(dampingRatio = .72f, stiffness = 330f), label = "libraryTileScale"
+        animationSpec = spring(dampingRatio = .72f, stiffness = 330f),
+        label = "libraryTileScale"
     )
     val accent = item.accentColor ?: skin.accent
     val shape = when (skin.shell) {
@@ -286,8 +348,15 @@ private fun AppGridTile(item: LibraryAppItem, skin: Skin, focusEffects: Boolean,
                 ambientColor = accent.copy(alpha = if (focused) .55f else .12f),
                 spotColor = accent.copy(alpha = if (focused) .62f else .10f)
             ).clip(shape)
-                .background(if (focused) Brush.linearGradient(listOf(accent.copy(alpha = .38f), Color(0xFF202630), Color(0xFF11161E))) else tileBackground)
-                .border(if (focused) 2.dp else 1.dp, if (focused) accent.copy(alpha = .98f) else Color.White.copy(alpha = .13f), shape),
+                .background(
+                    if (focused) Brush.linearGradient(listOf(accent.copy(alpha = .38f), Color(0xFF202630), Color(0xFF11161E)))
+                    else tileBackground
+                )
+                .border(
+                    if (focused) 2.dp else 1.dp,
+                    if (focused) accent.copy(alpha = .98f) else Color.White.copy(alpha = .13f),
+                    shape
+                ),
             contentAlignment = Alignment.Center
         ) {
             item.icon?.let { icon -> Image(bitmap = icon, contentDescription = item.label, modifier = Modifier.size(62.dp)) }
@@ -300,12 +369,15 @@ private fun AppGridTile(item: LibraryAppItem, skin: Skin, focusEffects: Boolean,
             }
         }
         Text(
-            text = item.label, color = if (focused) Color.White else skin.text.copy(alpha = .88f),
-            fontSize = 11.sp, fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            text = item.label,
+            color = if (focused) Color.White else skin.text.copy(alpha = .88f),
+            fontSize = 11.sp,
+            fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth().padding(top = 9.dp, start = 2.dp, end = 2.dp)
                 .then(if (focused) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            textAlign = TextAlign.Center
         )
     }
 }
@@ -314,8 +386,11 @@ private fun AppGridTile(item: LibraryAppItem, skin: Skin, focusEffects: Boolean,
 private fun LibraryEmptyState(title: String, message: String, accent: Color) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
-            Box(Modifier.size(62.dp).clip(CircleShape).background(accent.copy(alpha = .12f))
-                .border(1.dp, accent.copy(alpha = .35f), CircleShape), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.size(62.dp).clip(CircleShape).background(accent.copy(alpha = .12f))
+                    .border(1.dp, accent.copy(alpha = .35f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
                 Text("⌕", color = accent, fontSize = 31.sp)
             }
             Text(title, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp))
@@ -333,7 +408,7 @@ private fun AppLibraryScreenPreview() {
             "YouTube", "Kodi", "Настройки", "Play Маркет", "Браузер", "Файлы",
             "Галерея", "Музыка", "Погода", "Камера", "Проводник", "Калькулятор"
         ).mapIndexed { index, label ->
-            val pkg = "preview.app." + index
+            val pkg = "preview.app.$index"
             InstalledApp(
                 label = label,
                 packageName = pkg,
@@ -357,4 +432,3 @@ private fun AppLibraryScreenPreview() {
         onOpenMenu = { _, _, _ -> }
     )
 }
-
