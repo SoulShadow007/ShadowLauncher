@@ -108,8 +108,10 @@ private enum class LibraryFilter(val title: String) {
     ALL("Все"), FAVORITES("Избранное"), USER("Приложения"), SYSTEM("Системные"), HIDDEN("Скрытые")
 }
 
-private enum class LibraryTileSize(val title: String, val targetWidth: Int) {
-    SMALL("Маленькие", 170), MEDIUM("Средние", 220), LARGE("Большие", 285)
+private enum class LibraryTileSize(val title: String, val columns: Int, val rows: Int) {
+    SMALL("Маленькие", 6, 4),
+    MEDIUM("Средние", 5, 3),
+    LARGE("Большие", 4, 2)
 }
 
 private enum class LibrarySort(val title: String) {
@@ -379,19 +381,15 @@ private fun PagedLibraryGrid(
             val verticalSpacing = 16.dp
             val indicatorReserve = 22.dp
             val usableWidth = (maxWidth - horizontalPadding * 2 - indicatorReserve).coerceAtLeast(1.dp)
-            // Target width drives the column count; actual card width then fills the row evenly.
-            val columns = (usableWidth.value / (tileSize.targetWidth + horizontalSpacing.value))
-                .toInt().coerceIn(2, 6)
+            // Fixed layouts per user choice: S 6x4, M 5x3, L 4x2.
+            val columns = tileSize.columns
+            val rows = tileSize.rows
             val cardWidth = (
                 usableWidth - horizontalSpacing * (columns - 1)
             ) / columns
             val cardHeight = cardWidth * (9f / 16f)
             val labelHeight = 24.dp
             val slotHeight = cardHeight + labelHeight
-            val usableHeight = (maxHeight - verticalPadding * 2).coerceAtLeast(1.dp)
-            val rows = (
-                (usableHeight + verticalSpacing) / (slotHeight + verticalSpacing)
-            ).toInt().coerceIn(1, 5)
             val pageCapacity = columns * rows
             val pages = remember(items, pageCapacity) { items.chunked(pageCapacity) }
 
