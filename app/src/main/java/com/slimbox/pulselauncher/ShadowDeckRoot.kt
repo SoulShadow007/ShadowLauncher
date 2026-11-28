@@ -1,6 +1,14 @@
 package com.slimbox.pulselauncher
 
 import android.content.Intent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedContent
 import android.net.Uri
 import android.widget.VideoView
 import androidx.activity.compose.BackHandler
@@ -20,7 +28,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,8 +38,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,7 +67,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -816,7 +820,7 @@ private fun TopNavItem(
 @Composable
 private fun AppCarousel(
     apps: List<InstalledApp>,
-    listState: androidx.compose.foundation.lazy.LazyListState,
+    @Suppress("UNUSED_PARAMETER") listState: androidx.compose.foundation.lazy.LazyListState,
     skin: Skin,
     tileSize: TileSize,
     showLabels: Boolean,
@@ -827,89 +831,37 @@ private fun AppCarousel(
     onAppClick: (InstalledApp) -> Unit,
     onAppLongClick: (InstalledApp, FocusRequester, Boolean) -> Unit
 ) {
-    var focusedIndex by remember { mutableStateOf(-1) }
-    LaunchedEffect(apps.size) { if (focusedIndex > apps.lastIndex) focusedIndex = apps.lastIndex }
+    val pageSize = when (tileSize) {
+        TileSize.S -> 6
+        TileSize.M -> 5
+        TileSize.L -> 4
+    }
     val items = remember(apps) {
         apps.map { app ->
             HomeCarouselItem(app.packageName, app.label, app.icon, app.banner, app.dominantColor, app)
         }
     }
+    val pages = remember(items, pageSize) {
+        if (items.isEmpty()) emptyList() else items.chunked(pageSize)
+    }
 
-    // This composable is placed in the full-width HOME content column.
-    // Header, library and status bar keep their own horizontal insets.
-    BoxWithConstraints(
-        Modifier
-            .fillMaxWidth()
-            .height(140.dp)
+    var currentPage by remember { mutableIntStateOf(0) }
+    var slideDirection by remember { mutableIntStateOf(1) }
+    var pendingFocusSlot by remember { mutableIntStateOf(-1) }
+
+    LaunchedEffect(pages.size) {
+        if (pages.isNotEmpty() && currentPage > pages.lastIndex) {
+            currentPage = pages.lastIndex
+        }
+    }
+
+    if (pages.isEmpty()) return
+    val safePage = currentPage.coerceIn(0, pages.lastIndex)
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        val viewportWidth = maxWidth
-        val visibleCardCount = when (tileSize) {
-            TileSize.S -> 6
-            TileSize.M -> 5
-            TileSize.L -> 4
-        }
-        val baseCardWidth = when (tileSize) {
-            TileSize.S -> 154.dp
-            TileSize.M -> 174.dp
-            TileSize.L -> 188.dp
-        }
-        val itemSpacing = 18.dp
-        // Keep a small safety margin for the 1.12x focus animation, but no
-        // extra slot for a neighboring card to peek into the viewport.
-        val focusSafety = 20.dp
-        val spacingWidth = itemSpacing * (visibleCardCount - 1)
-        val availableCardWidth = (viewportWidth - focusSafety * 2 - spacingWidth)
-            .coerceAtLeast(80.dp * visibleCardCount)
-        val carouselCardWidth = minOf(baseCardWidth, availableCardWidth / visibleCardCount)
-        val visibleGroupWidth = carouselCardWidth * visibleCardCount + spacingWidth
-        val sidePadding = ((viewportWidth - visibleGroupWidth) / 2).coerceAtLeast(focusSafety)
-
-        LazyRow(
-            state = listState,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(140.dp)
-                .focusGroup()
-                .onKeyEvent { event ->
-                    if (reorderMode && event.type == KeyEventType.KeyDown &&
-                        (event.key == Key.DirectionLeft || event.key == Key.DirectionRight)
-                    ) {
-                        val delta = if (event.key == Key.DirectionLeft) -1 else 1
-                        if (focusedIndex in items.indices && focusedIndex + delta in items.indices) {
-                            onReorder(focusedIndex, delta)
-                            focusedIndex += delta
-                        }
-                        true
-                    } else {
-                        event.key == Key.DirectionRight &&
-                            event.type == KeyEventType.KeyDown &&
-                            focusedIndex == items.lastIndex
-                    }
-                },
-            contentPadding = PaddingValues(
-                start = sidePadding,
-                end = sidePadding,
-                top = 16.dp,
-                bottom = 8.dp
-            ),
-            horizontalArrangement = Arrangement.spacedBy(itemSpacing),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            itemsIndexed(items, key = { _, item -> item.packageName }) { index, item ->
-                AppTileCard(
-                    item = item,
-                    skin = skin,
-                    tileSize = tileSize,
-                    cardWidth = carouselCardWidth,
-                    showLabel = showLabels,
-                    showBanner = showBanners,
-                    focusEffects = focusEffects,
-                    onFocused = { focusedIndex = index },
-                    onClick = { onAppClick(item.source) },
-                    onLongClick = { requester, fromKeyHold -> onAppLongClick(item.source, requester, fromKeyHold) }
-                )
-            }
-        }
         if (reorderMode) {
             Text(
                 "ПЕРЕМЕЩЕНИЕ · ← / → · OK — ГОТОВО · BACK — ОТМЕНА",
@@ -917,11 +869,154 @@ private fun AppCarousel(
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp,
-                modifier = Modifier.align(Alignment.TopStart).padding(start = 30.dp, top = 1.dp)
+                modifier = Modifier.align(Alignment.Start).padding(start = 24.dp, bottom = 2.dp)
             )
+        }
+
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(when (tileSize) {
+                    TileSize.S -> 128.dp
+                    TileSize.M -> 140.dp
+                    TileSize.L -> 154.dp
+                })
+        ) {
+            val horizontalEdgePadding = 24.dp
+            val itemSpacing = when (tileSize) {
+                TileSize.S -> 14.dp
+                TileSize.M -> 16.dp
+                TileSize.L -> 18.dp
+            }
+            val totalSpacing = itemSpacing * (pageSize - 1)
+            val cardWidth = ((maxWidth - horizontalEdgePadding * 2 - totalSpacing) / pageSize)
+                .coerceAtLeast(80.dp)
+
+            AnimatedContent(
+                targetState = safePage,
+                transitionSpec = {
+                    val dir = if (slideDirection >= 0) 1 else -1
+                    (slideInHorizontally(tween(220)) { width -> dir * (width / 3) } + fadeIn(tween(180)))
+                        .togetherWith(
+                            slideOutHorizontally(tween(180)) { width -> -dir * (width / 3) } + fadeOut(tween(140))
+                        )
+                },
+                label = "carouselPageSlide"
+            ) { pageIndex ->
+                val pageItems = pages.getOrNull(pageIndex).orEmpty()
+                val slotRequesters = remember(pageIndex, pageSize) {
+                    List(pageSize) { FocusRequester() }
+                }
+
+                LaunchedEffect(pageIndex, pendingFocusSlot, pageItems.size) {
+                    if (pendingFocusSlot >= 0 && pageItems.isNotEmpty()) {
+                        val targetSlot = pendingFocusSlot.coerceIn(0, pageItems.lastIndex)
+                        delay(40L)
+                        runCatching { slotRequesters[targetSlot].requestFocus() }
+                        pendingFocusSlot = -1
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = horizontalEdgePadding, vertical = 18.dp)
+                        .focusGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(itemSpacing, Alignment.Start),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    pageItems.forEachIndexed { localIndex, item ->
+                        val globalIndex = pageIndex * pageSize + localIndex
+                        val requester = slotRequesters[localIndex]
+
+                        AppTileCard(
+                            item = item,
+                            skin = skin,
+                            tileSize = tileSize,
+                            cardWidth = cardWidth,
+                            showLabel = showLabels,
+                            showBanner = showBanners,
+                            focusEffects = focusEffects,
+                            focusRequester = requester,
+                            onMoveLeft = {
+                                if (reorderMode) {
+                                    if (globalIndex > 0) {
+                                        onReorder(globalIndex, -1)
+                                        if (localIndex == 0 && pageIndex > 0) {
+                                            slideDirection = -1
+                                            currentPage = pageIndex - 1
+                                            pendingFocusSlot = pageSize - 1
+                                        } else {
+                                            pendingFocusSlot = localIndex - 1
+                                        }
+                                    }
+                                    true
+                                } else if (localIndex == 0) {
+                                    if (pageIndex > 0) {
+                                        slideDirection = -1
+                                        currentPage = pageIndex - 1
+                                        pendingFocusSlot = pageSize - 1
+                                    }
+                                    true
+                                } else {
+                                    false
+                                }
+                            },
+                            onMoveRight = {
+                                if (reorderMode) {
+                                    if (globalIndex < items.lastIndex) {
+                                        onReorder(globalIndex, 1)
+                                        if (localIndex == pageItems.lastIndex && pageIndex < pages.lastIndex) {
+                                            slideDirection = 1
+                                            currentPage = pageIndex + 1
+                                            pendingFocusSlot = 0
+                                        } else {
+                                            pendingFocusSlot = localIndex + 1
+                                        }
+                                    }
+                                    true
+                                } else if (localIndex == pageItems.lastIndex) {
+                                    if (pageIndex < pages.lastIndex) {
+                                        slideDirection = 1
+                                        currentPage = pageIndex + 1
+                                        pendingFocusSlot = 0
+                                    }
+                                    true
+                                } else {
+                                    false
+                                }
+                            },
+                            onClick = { onAppClick(item.source) },
+                            onLongClick = { fromKeyHold ->
+                                onAppLongClick(item.source, requester, fromKeyHold)
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        if (pages.size > 1) {
+            Row(
+                modifier = Modifier.padding(top = 2.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                pages.indices.forEach { idx ->
+                    val active = idx == safePage
+                    Box(
+                        modifier = Modifier
+                            .width(if (active) 20.dp else 6.dp)
+                            .height(5.dp)
+                            .clip(CircleShape)
+                            .background(if (active) skin.accent else Color.White.copy(alpha = 0.24f))
+                    )
+                }
+            }
         }
     }
 }
+
 @Composable
 private fun AppTileCard(
     item: HomeCarouselItem,
@@ -931,21 +1026,22 @@ private fun AppTileCard(
     showLabel: Boolean,
     showBanner: Boolean,
     focusEffects: Boolean,
-    onFocused: () -> Unit,
+    focusRequester: FocusRequester,
+    onMoveLeft: () -> Boolean,
+    onMoveRight: () -> Boolean,
     onClick: () -> Unit,
-    onLongClick: (FocusRequester, Boolean) -> Unit
+    onLongClick: (Boolean) -> Unit
 ) {
     var focused by remember(item.packageName) { mutableStateOf(false) }
-    val focusRequester = remember(item.packageName) { FocusRequester() }
     val focusScale by animateFloatAsState(
-        targetValue = if (focused && focusEffects) 1.12f else 1f,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 320f),
+        targetValue = if (focused && focusEffects) 1.10f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 340f),
         label = "favoriteTileScale"
     )
     val cardHeight = when (tileSize) {
-        TileSize.S -> 80.dp
-        TileSize.M -> 88.dp
-        TileSize.L -> 94.dp
+        TileSize.S -> 82.dp
+        TileSize.M -> 92.dp
+        TileSize.L -> 104.dp
     }
     val shape = RoundedCornerShape(18.dp)
     val accent = item.accentColor ?: skin.accent
@@ -965,13 +1061,21 @@ private fun AppTileCard(
             .height(cardHeight)
             .zIndex(if (focused) 2f else 0f)
             .focusRequester(focusRequester)
-            .onFocusChanged { state ->
-                focused = state.isFocused
-                if (state.isFocused) onFocused()
+            .onFocusChanged { focused = it.isFocused }
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown) {
+                    when (event.key) {
+                        Key.DirectionLeft -> onMoveLeft()
+                        Key.DirectionRight -> onMoveRight()
+                        else -> false
+                    }
+                } else {
+                    false
+                }
             }
             .graphicsLayer { scaleX = focusScale; scaleY = focusScale }
             .shadow(
-                elevation = if (focused && focusEffects) 25.dp else 2.dp,
+                elevation = if (focused && focusEffects) 22.dp else 2.dp,
                 shape = shape,
                 ambientColor = accent.copy(alpha = if (focused) .72f else .12f),
                 spotColor = accent.copy(alpha = if (focused) .58f else .08f)
@@ -982,10 +1086,7 @@ private fun AppTileCard(
                 if (focused) Modifier.border(2.dp, accent, shape)
                 else Modifier.border(1.dp, Color.White.copy(alpha = .16f), shape)
             )
-            .tvLongClickable(
-                onClick = onClick,
-                onLongClick = { fromKeyHold -> onLongClick(focusRequester, fromKeyHold) }
-            )
+            .tvLongClickable(onClick = onClick, onLongClick = onLongClick)
             .focusable()
     ) {
         if (showBanner && item.banner != null) {
@@ -1016,7 +1117,11 @@ private fun AppTileCard(
                     modifier = Modifier
                         .align(Alignment.Center)
                         .padding(bottom = if (showLabel) 14.dp else 0.dp)
-                        .size(if (tileSize == TileSize.S) 40.dp else 46.dp)
+                        .size(when (tileSize) {
+                            TileSize.S -> 38.dp
+                            TileSize.M -> 44.dp
+                            TileSize.L -> 50.dp
+                        })
                         .clip(RoundedCornerShape(10.dp))
                 )
             }
