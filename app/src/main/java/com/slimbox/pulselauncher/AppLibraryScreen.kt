@@ -244,33 +244,39 @@ private fun LibraryTopBar(
     }
 
     Column(
-        Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, bottom = 8.dp)
-            .background(Color.Black.copy(alpha = .18f), RoundedCornerShape(18.dp))
-            .border(1.dp, skin.line.copy(alpha = .55f), RoundedCornerShape(18.dp))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, bottom = 5.dp)
+            .background(Color.Black.copy(alpha = .18f), RoundedCornerShape(16.dp))
+            .border(1.dp, skin.line.copy(alpha = .48f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
             LibraryFilter.entries.forEach { option ->
                 LibraryChip(option.title, filter == option, skin.accent, skin.text) { onFilter(option) }
             }
+            LibraryTileSizeSelector(tileSize, skin) { onTileSize(it) }
             Spacer(Modifier.weight(1f))
             LibraryChip("Сортировка · ${sort.title}", false, skin.accent, skin.text, onSort)
             LibraryChip(if (searchOpen) "Закрыть поиск" else "⌕ Поиск", searchOpen, skin.accent, skin.text, onToggleSearch)
+            val pageText = if (totalPages > 1) "Стр. $currentPage / $totalPages · " else ""
+            Text("$pageText$count из $totalCount", color = skin.dim, fontSize = 10.sp, fontWeight = FontWeight.Medium)
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (searchOpen) {
+        if (searchOpen) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 BasicTextField(
                     value = query,
                     onValueChange = onQuery,
                     singleLine = true,
                     cursorBrush = SolidColor(skin.accent),
-                    textStyle = androidx.compose.ui.text.TextStyle(color = skin.text, fontSize = 14.sp),
+                    textStyle = androidx.compose.ui.text.TextStyle(color = skin.text, fontSize = 13.sp),
                     keyboardOptions = KeyboardOptions.Default,
-                    modifier = Modifier.weight(1f).focusRequester(searchFocusRequester).padding(vertical = 5.dp),
+                    modifier = Modifier.weight(1f).focusRequester(searchFocusRequester).padding(vertical = 3.dp),
                     decorationBox = { inner ->
                         Box {
-                            if (query.isEmpty()) Text("Название приложения…", color = skin.faint, fontSize = 14.sp)
+                            if (query.isEmpty()) Text("Название приложения…", color = skin.faint, fontSize = 13.sp)
                             inner()
                         }
                     }
@@ -298,26 +304,64 @@ private fun LibraryTopBar(
                         Text("×", color = if (clearFocused) Color.White else skin.dim, fontSize = 16.sp)
                     }
                 }
-            } else {
-                Text("БИБЛИОТЕКА ПРИЛОЖЕНИЙ", color = skin.faint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                Spacer(Modifier.weight(1f))
             }
-            Text("Размер", color = skin.dim, fontSize = 10.sp)
-            LibraryTileSize.entries.forEach { option ->
-                LibraryChip(
-                    text = when (option) {
+        }
+    }
+}
+
+@Composable
+private fun LibraryTileSizeSelector(
+    selectedSize: LibraryTileSize,
+    skin: Skin,
+    onSelect: (LibraryTileSize) -> Unit
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        Modifier.clip(shape)
+            .background(Color.White.copy(alpha = .035f))
+            .border(1.dp, skin.line.copy(alpha = .65f), shape)
+            .padding(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        LibraryTileSize.entries.forEach { option ->
+            var focused by remember { mutableStateOf(false) }
+            val active = selectedSize == option
+            Box(
+                Modifier.clip(RoundedCornerShape(7.dp))
+                    .background(
+                        when {
+                            focused -> skin.accent.copy(alpha = .28f)
+                            active -> skin.accent.copy(alpha = .20f)
+                            else -> Color.Transparent
+                        }
+                    )
+                    .border(
+                        if (focused) 1.dp else 1.dp,
+                        if (focused || active) skin.accent.copy(alpha = if (focused) .95f else .62f)
+                        else Color.Transparent,
+                        RoundedCornerShape(7.dp)
+                    )
+                    .onFocusChanged { focused = it.isFocused }
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { onSelect(option) }
+                    )
+                    .padding(horizontal = 9.dp, vertical = 5.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    when (option) {
                         LibraryTileSize.SMALL -> "S"
                         LibraryTileSize.MEDIUM -> "M"
                         LibraryTileSize.LARGE -> "L"
                     },
-                    selected = tileSize == option,
-                    accent = skin.accent,
-                    textColor = skin.text
-                ) { onTileSize(option) }
+                    color = if (active || focused) skin.text else skin.dim,
+                    fontSize = 10.sp,
+                    fontWeight = if (active || focused) FontWeight.Bold else FontWeight.Medium
+                )
             }
-            Spacer(Modifier.weight(1f))
-            val pageText = if (totalPages > 1) "Стр. $currentPage / $totalPages · " else ""
-            Text("$pageText$count из $totalCount", color = skin.dim, fontSize = 11.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
