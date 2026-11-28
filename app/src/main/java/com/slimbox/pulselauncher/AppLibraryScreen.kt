@@ -64,6 +64,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -124,6 +125,8 @@ fun AppLibraryScreen(
     var sort by remember { mutableStateOf(LibrarySort.AZ) }
     var searchOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
+    var libraryPage by remember { mutableIntStateOf(0) }
+    var libraryPageCount by remember { mutableIntStateOf(1) }
 
     BackHandler(enabled = searchOpen) {
         searchOpen = false
@@ -177,7 +180,8 @@ fun AppLibraryScreen(
                 searchOpen = !searchOpen
                 if (!searchOpen) query = ""
             },
-            count = visibleItems.size, totalCount = apps.size, skin = skin
+            count = visibleItems.size, totalCount = apps.size,
+            currentPage = libraryPage, totalPages = libraryPageCount, skin = skin
         )
         if (visibleItems.isEmpty()) {
             LibraryEmptyState(
@@ -196,7 +200,8 @@ fun AppLibraryScreen(
                 skin = skin,
                 focusEffects = focusEffects,
                 onLaunch = onLaunch,
-                onOpenMenu = onOpenMenu
+                onOpenMenu = onOpenMenu,
+                onPageInfo = { page, total -> libraryPage = page + 1; libraryPageCount = total }
             )
         }
     }
@@ -207,7 +212,8 @@ private fun LibraryTopBar(
     filter: LibraryFilter, onFilter: (LibraryFilter) -> Unit,
     sort: LibrarySort, onSort: () -> Unit,
     searchOpen: Boolean, query: String, onQuery: (String) -> Unit,
-    onToggleSearch: () -> Unit, count: Int, totalCount: Int, skin: Skin
+    onToggleSearch: () -> Unit, count: Int, totalCount: Int,
+    currentPage: Int, totalPages: Int, skin: Skin
 ) {
     val searchFocusRequester = remember { FocusRequester() }
     LaunchedEffect(searchOpen) {
@@ -275,7 +281,8 @@ private fun LibraryTopBar(
                 Text("БИБЛИОТЕКА ПРИЛОЖЕНИЙ", color = skin.faint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                 Spacer(Modifier.weight(1f))
             }
-            Text("$count из $totalCount", color = skin.dim, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            val pageText = if (totalPages > 1) "Стр. $currentPage / $totalPages · " else ""
+            Text("$pageText$count из $totalCount", color = skin.dim, fontSize = 11.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
@@ -323,35 +330,33 @@ private fun PagedLibraryGrid(
     skin: Skin,
     focusEffects: Boolean,
     onLaunch: (InstalledApp) -> Unit,
-    onOpenMenu: (InstalledApp, FocusRequester, Boolean) -> Unit
+    onOpenMenu: (InstalledApp, FocusRequester, Boolean) -> Unit,
+    onPageInfo: (Int, Int) -> Unit
 ) {
-    var currentPage by remember { mutableStateOf(0) }
-    var pageDirection by remember { mutableStateOf(1) }
-    var pendingFocusSlot by remember { mutableStateOf(-1) }
-    var pageCount by remember { mutableStateOf(0) }
+    var currentPage by remember { mutableIntStateOf(0) }
+    var pageDirection by remember { mutableIntStateOf(1) }
+    var pendingFocusSlot by remember { mutableIntStateOf(-1) }
 
     Column(modifier) {
-        BoxWithConstraints(
-            Modifier.fillMaxWidth().weight(1f)
-        ) {
-            val horizontalPadding = 22.dp
-            val horizontalSpacing = 18.dp
-            val verticalSpacing = 18.dp
-            val minCardWidth = 170.dp
-            val columns = (
-                (maxWidth - horizontalPadding * 2 + horizontalSpacing) /
-                    (minCardWidth + horizontalSpacing)
-                ).toInt().coerceIn(1, 8)
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+            val horizontalPadding = 16.dp
+            val verticalPadding = 14.dp
+            val horizontalSpacing = 16.dp
+            val verticalSpacing = 16.dp
+            // Four columns on compact HD layouts, five on wider HD/4K layouts.
+            val columns = if (maxWidth >= 1000.dp) 5 else 4
+            val indicatorReserve = 22.dp
+            val usableWidth = (maxWidth - horizontalPadding * 2 - indicatorReserve).coerceAtLeast(1.dp)
             val cardWidth = (
-                maxWidth - horizontalPadding * 2 - horizontalSpacing * (columns - 1)
-                ) / columns
+                usableWidth - horizontalSpacing * (columns - 1)
+            ) / columns
             val cardHeight = cardWidth * (9f / 16f)
-            val labelHeight = 30.dp
+            val labelHeight = 24.dp
             val slotHeight = cardHeight + labelHeight
-            val usableHeight = (maxHeight - 28.dp).coerceAtLeast(1.dp)
+            val usableHeight = (maxHeight - verticalPadding * 2).coerceAtLeast(1.dp)
             val rows = (
                 (usableHeight + verticalSpacing) / (slotHeight + verticalSpacing)
-                ).toInt().coerceIn(1, 5)
+            ).toInt().coerceIn(2, 4)
             val pageCapacity = columns * rows
             val pages = remember(items, pageCapacity) { items.chunked(pageCapacity) }
 
@@ -360,119 +365,138 @@ private fun PagedLibraryGrid(
                 pendingFocusSlot = -1
             }
             LaunchedEffect(pages.size) {
-                pageCount = pages.size
                 if (pages.isNotEmpty() && currentPage > pages.lastIndex) {
                     currentPage = pages.lastIndex
                 }
             }
 
-            if (pages.isNotEmpty()) {
-                val safePage = currentPage.coerceIn(0, pages.lastIndex)
-                AnimatedContent(
-                    targetState = safePage,
-                    transitionSpec = {
-                        val direction = pageDirection
-                        (slideInVertically(tween(220)) { height -> direction * (height / 5) } + fadeIn(tween(170)))
-                            .togetherWith(
-                                slideOutVertically(tween(190)) { height -> -direction * (height / 5) } + fadeOut(tween(140))
-                            )
-                    },
-                    label = "libraryGridPage"
-                ) { pageIndex ->
-                    val pageItems = pages.getOrNull(pageIndex).orEmpty()
-                    val slotRequesters = remember(pageIndex, pageCapacity) {
-                        List(pageCapacity) { FocusRequester() }
-                    }
+            val safePage = currentPage.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
+            LaunchedEffect(safePage, pages.size) {
+                onPageInfo(safePage, pages.size.coerceAtLeast(1))
+            }
 
-                    if (pageIndex == safePage) {
-                        LaunchedEffect(pageIndex, pendingFocusSlot, pageItems.size) {
-                            if (pendingFocusSlot >= 0 && pageItems.isNotEmpty()) {
-                                val targetSlot = pendingFocusSlot.coerceIn(0, pageItems.lastIndex)
-                                delay(260L)
-                                runCatching { slotRequesters[targetSlot].requestFocus() }
-                                pendingFocusSlot = -1
+            if (pages.isNotEmpty()) {
+                Row(
+                    Modifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AnimatedContent(
+                        targetState = safePage,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        transitionSpec = {
+                            val direction = pageDirection
+                            (slideInVertically(tween(220)) { height -> direction * (height / 3) } + fadeIn(tween(180)))
+                                .togetherWith(
+                                    slideOutVertically(tween(180)) { height -> -direction * (height / 3) } + fadeOut(tween(140))
+                                )
+                        },
+                        label = "libraryGridPage"
+                    ) { pageIndex ->
+                        val pageItems = pages.getOrNull(pageIndex).orEmpty()
+                        val slotRequesters = remember(pageIndex, pageCapacity) {
+                            List(pageCapacity) { FocusRequester() }
+                        }
+
+                        if (pageIndex == safePage) {
+                            LaunchedEffect(pageIndex, pendingFocusSlot, pageItems.size) {
+                                if (pendingFocusSlot >= 0 && pageItems.isNotEmpty()) {
+                                    val target = pendingFocusSlot.coerceIn(0, pageItems.lastIndex)
+                                    delay(260L)
+                                    runCatching { slotRequesters[target].requestFocus() }
+                                    pendingFocusSlot = -1
+                                }
                             }
                         }
-                    }
 
-                    Column(
-                        Modifier.fillMaxSize().focusGroup().padding(
-                            start = horizontalPadding,
-                            end = horizontalPadding,
-                            top = 14.dp,
-                            bottom = 14.dp
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(verticalSpacing, Alignment.CenterVertically),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        pageItems.chunked(columns).forEachIndexed { rowIndex, rowItems ->
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(
-                                    horizontalSpacing,
-                                    Alignment.CenterHorizontally
-                                ),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                rowItems.forEachIndexed { columnIndex, item ->
-                                    val localIndex = rowIndex * columns + columnIndex
-                                    val requester = slotRequesters[localIndex]
+                        val rowChunks = pageItems.chunked(columns)
+                        Column(
+                            Modifier.fillMaxSize().focusGroup().padding(
+                                start = horizontalPadding,
+                                end = horizontalPadding,
+                                top = verticalPadding,
+                                bottom = verticalPadding
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(verticalSpacing, Alignment.CenterVertically)
+                        ) {
+                            rowChunks.forEachIndexed { rowIndex, rowItems ->
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(horizontalSpacing, Alignment.CenterHorizontally),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    rowItems.forEachIndexed { columnIndex, item ->
+                                        val localIndex = rowIndex * columns + columnIndex
+                                        val requester = slotRequesters[localIndex]
+                                        val isLastRow = rowIndex == rowChunks.lastIndex
 
-                                    AppGridTile(
-                                        item = item,
-                                        skin = skin,
-                                        focusEffects = focusEffects,
-                                        cardWidth = cardWidth,
-                                        focusRequester = requester,
-                                        onMoveUp = {
-                                            if (rowIndex == 0 && pageIndex > 0) {
-                                                pageDirection = -1
-                                                currentPage = pageIndex - 1
-                                                pendingFocusSlot = (
-                                                    (rows - 1) * columns + columnIndex
+                                        AppGridTile16x9(
+                                            item = item,
+                                            skin = skin,
+                                            cardWidth = cardWidth,
+                                            cardHeight = cardHeight,
+                                            focusEffects = focusEffects,
+                                            focusRequester = requester,
+                                            onMoveUp = {
+                                                if (rowIndex > 0) {
+                                                    val targetIndex = (rowIndex - 1) * columns + columnIndex
+                                                    runCatching { slotRequesters[targetIndex].requestFocus() }
+                                                    true
+                                                } else if (pageIndex > 0) {
+                                                    pageDirection = -1
+                                                    currentPage = pageIndex - 1
+                                                    pendingFocusSlot = (
+                                                        (rows - 1) * columns + columnIndex
                                                     ).coerceAtMost(pages[pageIndex - 1].lastIndex)
-                                                true
-                                            } else {
-                                                false
+                                                    true
+                                                } else {
+                                                    // Let normal focus search move from the first row to the top controls.
+                                                    false
+                                                }
+                                            },
+                                            onMoveDown = {
+                                                if (!isLastRow) {
+                                                    val nextRowCount = rowChunks[rowIndex + 1].size
+                                                    val targetIndex = (rowIndex + 1) * columns + columnIndex.coerceAtMost(nextRowCount - 1)
+                                                    runCatching { slotRequesters[targetIndex].requestFocus() }
+                                                    true
+                                                } else if (pageIndex < pages.lastIndex) {
+                                                    pageDirection = 1
+                                                    currentPage = pageIndex + 1
+                                                    pendingFocusSlot = columnIndex
+                                                    true
+                                                } else {
+                                                    // Keep focus on the last row; there is no page below.
+                                                    true
+                                                }
+                                            },
+                                            onClick = { onLaunch(item.source) },
+                                            onLongClick = { focus, fromKeyHold ->
+                                                onOpenMenu(item.source, focus, fromKeyHold)
                                             }
-                                        },
-                                        onMoveDown = {
-                                            if (rowIndex == rows - 1 && pageIndex < pages.lastIndex) {
-                                                pageDirection = 1
-                                                currentPage = pageIndex + 1
-                                                pendingFocusSlot = columnIndex
-                                                true
-                                            } else {
-                                                false
-                                            }
-                                        },
-                                        onClick = { onLaunch(item.source) },
-                                        onLongClick = { focus, fromKeyHold ->
-                                            onOpenMenu(item.source, focus, fromKeyHold)
-                                        }
-                                    )
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                }
-            }
-        }
 
-        if (pageCount > 1) {
-            Row(
-                Modifier.align(Alignment.CenterHorizontally).padding(top = 2.dp, bottom = 5.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                repeat(pageCount) { index ->
-                    val active = index == currentPage
-                    Box(
-                        Modifier.width(if (active) 18.dp else 6.dp)
-                            .height(5.dp)
-                            .clip(CircleShape)
-                            .background(if (active) skin.accent else Color.White.copy(alpha = .24f))
-                    )
+                    if (pages.size > 1) {
+                        Column(
+                            Modifier.width(indicatorReserve).fillMaxHeight().padding(end = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterVertically),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            pages.indices.forEach { index ->
+                                val active = index == safePage
+                                Box(
+                                    Modifier.width(5.dp)
+                                        .height(if (active) 22.dp else 6.dp)
+                                        .clip(CircleShape)
+                                        .background(if (active) skin.accent else Color.White.copy(alpha = .24f))
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -481,11 +505,12 @@ private fun PagedLibraryGrid(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AppGridTile(
+private fun AppGridTile16x9(
     item: LibraryAppItem,
     skin: Skin,
-    focusEffects: Boolean,
     cardWidth: androidx.compose.ui.unit.Dp,
+    cardHeight: androidx.compose.ui.unit.Dp,
+    focusEffects: Boolean,
     focusRequester: FocusRequester,
     onMoveUp: () -> Boolean,
     onMoveDown: () -> Boolean,
@@ -500,22 +525,22 @@ private fun AppGridTile(
     )
     val accent = item.accentColor ?: skin.accent
     val shape = when (skin.shell) {
-        Shell.DECO -> CutCornerShape(13.dp)
-        Shell.CINEMA -> RoundedCornerShape(9.dp)
-        Shell.REELO_CINEMA -> RoundedCornerShape(16.dp)
-        Shell.OCEAN -> CircleShape
-        Shell.PLAYSTATION -> RoundedCornerShape(18.dp)
-        Shell.TVOS -> RoundedCornerShape(21.dp)
+        Shell.DECO -> CutCornerShape(12.dp)
+        Shell.CINEMA -> RoundedCornerShape(10.dp)
+        Shell.REELO_CINEMA -> RoundedCornerShape(14.dp)
+        Shell.OCEAN -> RoundedCornerShape(18.dp)
+        Shell.PLAYSTATION -> RoundedCornerShape(16.dp)
+        Shell.TVOS -> RoundedCornerShape(18.dp)
         Shell.GRAPHITE -> RoundedCornerShape(14.dp)
     }
     val tileBackground = when (skin.shell) {
-        Shell.DECO -> Brush.linearGradient(listOf(Color(0xFF332719), Color(0xFF1C1711), Color(0xFF100D09)))
-        Shell.CINEMA -> Brush.verticalGradient(listOf(Color(0xFF451321), Color(0xFF241019), Color(0xFF160A10)))
-        Shell.REELO_CINEMA -> Brush.linearGradient(listOf(Color(0xFF302832), Color(0xFF1B1920), Color(0xFF111014)))
-        Shell.OCEAN -> Brush.linearGradient(listOf(Color(0xFF14546A), Color(0xFF0D3547), Color(0xFF071F2B)))
-        Shell.PLAYSTATION -> Brush.linearGradient(listOf(Color(0xFF203F88), Color(0xFF182B5A), Color(0xFF101B38)))
-        Shell.TVOS -> Brush.verticalGradient(listOf(Color(0xFF3C465F), Color(0xFF202A40), Color(0xFF151B2A)))
-        Shell.GRAPHITE -> Brush.linearGradient(listOf(Color(0xFF252D38), Color(0xFF191F29), Color(0xFF11151C)))
+        Shell.DECO -> Brush.linearGradient(listOf(Color(0xE6332719), Color(0xE61C1711), Color(0xF0100D09)))
+        Shell.CINEMA -> Brush.verticalGradient(listOf(Color(0xE6451321), Color(0xE6241019), Color(0xF0160A10)))
+        Shell.REELO_CINEMA -> Brush.linearGradient(listOf(Color(0xE6302832), Color(0xE61B1920), Color(0xF0111014)))
+        Shell.OCEAN -> Brush.linearGradient(listOf(Color(0xE614546A), Color(0xE60D3547), Color(0xF0071F2B)))
+        Shell.PLAYSTATION -> Brush.linearGradient(listOf(Color(0xE6203F88), Color(0xE6182B5A), Color(0xF0101B38)))
+        Shell.TVOS -> Brush.verticalGradient(listOf(Color(0xE63C465F), Color(0xE6202A40), Color(0xF0151B2A)))
+        Shell.GRAPHITE -> Brush.linearGradient(listOf(Color(0xE6252D38), Color(0xE6191F29), Color(0xF011151C)))
     }
 
     Column(
@@ -531,9 +556,7 @@ private fun AppGridTile(
                         Key.DirectionDown -> onMoveDown()
                         else -> false
                     }
-                } else {
-                    false
-                }
+                } else false
             }
             .tvLongClickable(
                 onClick = onClick,
@@ -544,56 +567,85 @@ private fun AppGridTile(
     ) {
         Box(
             Modifier.fillMaxWidth()
-                .aspectRatio(16f / 9f)
+                .height(cardHeight)
                 .shadow(
-                    if (focused) 20.dp else 4.dp,
-                    shape,
-                    ambientColor = accent.copy(alpha = if (focused) .58f else .12f),
-                    spotColor = accent.copy(alpha = if (focused) .64f else .10f)
+                    elevation = if (focused && focusEffects) 20.dp else 3.dp,
+                    shape = shape,
+                    ambientColor = accent.copy(alpha = if (focused) .68f else .12f),
+                    spotColor = accent.copy(alpha = if (focused) .58f else .10f)
                 )
                 .clip(shape)
-                .background(
-                    if (focused) Brush.linearGradient(
-                        listOf(accent.copy(alpha = .38f), Color(0xFF202630), Color(0xFF11161E))
-                    ) else tileBackground
-                )
+                .background(tileBackground)
                 .border(
-                    if (focused) 2.dp else 1.dp,
-                    if (focused) accent.copy(alpha = .98f) else Color.White.copy(alpha = .14f),
-                    shape
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            item.icon?.let { icon ->
-                Image(
-                    bitmap = icon,
-                    contentDescription = item.label,
-                    modifier = Modifier.size(58.dp).clip(RoundedCornerShape(12.dp))
+                    width = if (focused) 2.dp else 1.dp,
+                    color = if (focused) accent else Color.White.copy(alpha = .14f),
+                    shape = shape
                 )
+        ) {
+            if (item.banner != null) {
+                Image(
+                    bitmap = item.banner,
+                    contentDescription = item.label,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(listOf(Color(0x18000000), Color(0xD9080B10)))
+                    )
+                )
+            } else {
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                accent.copy(alpha = if (focused) .34f else .16f),
+                                Color.Transparent
+                            ),
+                            radius = 230f
+                        )
+                    )
+                )
+                item.icon?.let { icon ->
+                    Image(
+                        bitmap = icon,
+                        contentDescription = item.label,
+                        modifier = Modifier.align(Alignment.Center)
+                            .padding(bottom = 16.dp)
+                            .size((cardHeight * .48f).coerceIn(36.dp, 58.dp))
+                            .clip(RoundedCornerShape(10.dp))
+                    )
+                }
             }
+
+            Box(
+                Modifier.fillMaxWidth().height(1.dp).align(Alignment.TopCenter)
+                    .background(Color.White.copy(alpha = if (focused) .34f else .12f))
+            )
             if (item.isFavorite) {
                 Box(
-                    Modifier.align(Alignment.TopEnd).padding(7.dp).size(19.dp)
-                        .clip(CircleShape)
+                    Modifier.align(Alignment.TopEnd).padding(7.dp).size(19.dp).clip(CircleShape)
                         .background(Color(0xDD11151C))
-                        .border(1.dp, accent.copy(alpha = .8f), CircleShape),
+                        .border(1.dp, accent.copy(alpha = .85f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Text("★", color = accent, fontSize = 11.sp)
                 }
             }
+            Text(
+                text = item.label,
+                color = Color.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xD9080B10))))
+                    .padding(horizontal = 10.dp, vertical = 7.dp)
+                    .then(if (focused) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier)
+            )
         }
-        Text(
-            text = item.label,
-            color = if (focused) Color.White else skin.text.copy(alpha = .88f),
-            fontSize = 11.sp,
-            fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth().padding(top = 7.dp, start = 2.dp, end = 2.dp)
-                .then(if (focused) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier),
-            textAlign = TextAlign.Center
-        )
     }
 }
 
