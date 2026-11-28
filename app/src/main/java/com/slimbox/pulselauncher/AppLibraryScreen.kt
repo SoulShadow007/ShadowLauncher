@@ -80,6 +80,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -107,6 +108,10 @@ private enum class LibraryFilter(val title: String) {
     ALL("Все"), FAVORITES("Избранное"), USER("Приложения"), SYSTEM("Системные"), HIDDEN("Скрытые")
 }
 
+private enum class LibraryTileSize(val title: String, val targetWidth: Int) {
+    SMALL("Маленькие", 170), MEDIUM("Средние", 220), LARGE("Большие", 285)
+}
+
 private enum class LibrarySort(val title: String) {
     AZ("А–Я"), INSTALLED("Сначала новые"), FREQUENT("Часто запускаемые");
     fun next(): LibrarySort = entries[(ordinal + 1) % entries.size]
@@ -129,6 +134,15 @@ fun AppLibraryScreen(
     var query by remember { mutableStateOf("") }
     var libraryPage by remember { mutableIntStateOf(0) }
     var libraryPageCount by remember { mutableIntStateOf(1) }
+    val context = LocalContext.current
+    val libraryPrefs = remember { context.getSharedPreferences("gedyhome_slimbox_ru", android.content.Context.MODE_PRIVATE) }
+    var tileSize by remember {
+        mutableStateOf(
+            runCatching {
+                LibraryTileSize.valueOf(libraryPrefs.getString("shadowdeck_library_tile_size", LibraryTileSize.MEDIUM.name) ?: LibraryTileSize.MEDIUM.name)
+            }.getOrDefault(LibraryTileSize.MEDIUM)
+        )
+    }
 
     BackHandler(enabled = searchOpen) {
         searchOpen = false
@@ -183,7 +197,8 @@ fun AppLibraryScreen(
                 if (!searchOpen) query = ""
             },
             count = visibleItems.size, totalCount = apps.size,
-            currentPage = libraryPage, totalPages = libraryPageCount, skin = skin
+            currentPage = libraryPage, totalPages = libraryPageCount, tileSize = tileSize,
+            onTileSize = { selected -> tileSize = selected; libraryPrefs.edit().putString("shadowdeck_library_tile_size", selected.name).apply() }, skin = skin
         )
         if (visibleItems.isEmpty()) {
             LibraryEmptyState(
@@ -199,6 +214,7 @@ fun AppLibraryScreen(
             PagedLibraryGrid(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 items = visibleItems,
+                tileSize = tileSize,
                 skin = skin,
                 focusEffects = focusEffects,
                 onLaunch = onLaunch,
@@ -215,7 +231,8 @@ private fun LibraryTopBar(
     sort: LibrarySort, onSort: () -> Unit,
     searchOpen: Boolean, query: String, onQuery: (String) -> Unit,
     onToggleSearch: () -> Unit, count: Int, totalCount: Int,
-    currentPage: Int, totalPages: Int, skin: Skin
+    currentPage: Int, totalPages: Int, tileSize: LibraryTileSize,
+    onTileSize: (LibraryTileSize) -> Unit, skin: Skin
 ) {
     val searchFocusRequester = remember { FocusRequester() }
     LaunchedEffect(searchOpen) {
@@ -283,6 +300,20 @@ private fun LibraryTopBar(
                 Text("БИБЛИОТЕКА ПРИЛОЖЕНИЙ", color = skin.faint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                 Spacer(Modifier.weight(1f))
             }
+            Text("Размер", color = skin.dim, fontSize = 10.sp)
+            LibraryTileSize.entries.forEach { option ->
+                LibraryChip(
+                    text = when (option) {
+                        LibraryTileSize.SMALL -> "S"
+                        LibraryTileSize.MEDIUM -> "M"
+                        LibraryTileSize.LARGE -> "L"
+                    },
+                    selected = tileSize == option,
+                    accent = skin.accent,
+                    textColor = skin.text
+                ) { onTileSize(option) }
+            }
+            Spacer(Modifier.weight(1f))
             val pageText = if (totalPages > 1) "Стр. $currentPage / $totalPages · " else ""
             Text("$pageText$count из $totalCount", color = skin.dim, fontSize = 11.sp, fontWeight = FontWeight.Medium)
         }
@@ -329,6 +360,7 @@ private fun LibraryChip(text: String, selected: Boolean, accent: Color, textColo
 private fun PagedLibraryGrid(
     modifier: Modifier = Modifier,
     items: List<LibraryAppItem>,
+    tileSize: LibraryTileSize,
     skin: Skin,
     focusEffects: Boolean,
     onLaunch: (InstalledApp) -> Unit,
@@ -345,10 +377,11 @@ private fun PagedLibraryGrid(
             val verticalPadding = 14.dp
             val horizontalSpacing = 16.dp
             val verticalSpacing = 16.dp
-            // Four columns on compact HD layouts, five on wider HD/4K layouts.
-            val columns = if (maxWidth >= 1000.dp) 5 else 4
             val indicatorReserve = 22.dp
             val usableWidth = (maxWidth - horizontalPadding * 2 - indicatorReserve).coerceAtLeast(1.dp)
+            // Target width drives the column count; actual card width then fills the row evenly.
+            val columns = (usableWidth.value / (tileSize.targetWidth + horizontalSpacing.value))
+                .toInt().coerceIn(2, 6)
             val cardWidth = (
                 usableWidth - horizontalSpacing * (columns - 1)
             ) / columns
@@ -358,11 +391,11 @@ private fun PagedLibraryGrid(
             val usableHeight = (maxHeight - verticalPadding * 2).coerceAtLeast(1.dp)
             val rows = (
                 (usableHeight + verticalSpacing) / (slotHeight + verticalSpacing)
-            ).toInt().coerceIn(2, 4)
+            ).toInt().coerceIn(1, 5)
             val pageCapacity = columns * rows
             val pages = remember(items, pageCapacity) { items.chunked(pageCapacity) }
 
-            LaunchedEffect(items, pageCapacity) {
+            LaunchedEffect(items, pageCapacity, tileSize) {
                 currentPage = 0
                 pendingFocusSlot = -1
             }
