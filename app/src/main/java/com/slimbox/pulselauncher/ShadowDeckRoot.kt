@@ -829,8 +829,15 @@ private fun AppCarousel(
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxWidth().height(140.dp)) {
-        // Exactly 6 / 5 / 4 complete cards for S / M / L. No decorative side peek.
+    // The parent content column has 30dp horizontal padding. Extend the carousel
+    // back to the physical screen edges instead of clipping it to that inner column.
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .height(140.dp)
+            .offset(x = (-30).dp)
+    ) {
+        val viewportWidth = maxWidth + 60.dp
         val visibleCardCount = when (tileSize) {
             TileSize.S -> 6
             TileSize.M -> 5
@@ -842,22 +849,20 @@ private fun AppCarousel(
             TileSize.L -> 188.dp
         }
         val itemSpacing = 18.dp
-        val sideSafePadding = 16.dp
+        // Keep a small safety margin for the 1.12x focus animation, but no
+        // extra slot for a neighboring card to peek into the viewport.
+        val focusSafety = 20.dp
         val spacingWidth = itemSpacing * (visibleCardCount - 1)
-        val availableCardWidth = (maxWidth - sideSafePadding * 2 - spacingWidth)
-            .coerceAtLeast(96.dp * visibleCardCount)
+        val availableCardWidth = (viewportWidth - focusSafety * 2 - spacingWidth)
+            .coerceAtLeast(80.dp * visibleCardCount)
         val carouselCardWidth = minOf(baseCardWidth, availableCardWidth / visibleCardCount)
         val visibleGroupWidth = carouselCardWidth * visibleCardCount + spacingWidth
-        // The viewport is only as wide as the exact card group plus focus-animation safety.
-        // This prevents the next card from peeking out and keeps focused cards unclipped.
-        val carouselViewportWidth = visibleGroupWidth + sideSafePadding * 2
-        val carouselStartOffset = ((maxWidth - carouselViewportWidth) / 2).coerceAtLeast(0.dp)
+        val sidePadding = ((viewportWidth - visibleGroupWidth) / 2).coerceAtLeast(focusSafety)
 
         LazyRow(
             state = listState,
             modifier = Modifier
-                .offset(x = carouselStartOffset, y = 8.dp)
-                .requiredWidth(carouselViewportWidth)
+                .requiredWidth(viewportWidth)
                 .height(140.dp)
                 .focusGroup()
                 .onKeyEvent { event ->
@@ -877,8 +882,8 @@ private fun AppCarousel(
                     }
                 },
             contentPadding = PaddingValues(
-                start = sideSafePadding,
-                end = sideSafePadding,
+                start = sidePadding,
+                end = sidePadding,
                 top = 16.dp,
                 bottom = 8.dp
             ),
