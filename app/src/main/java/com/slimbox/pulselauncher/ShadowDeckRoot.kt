@@ -438,10 +438,10 @@ fun ShadowDeckRoot(homeTick: Int) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = 30.dp, end = 30.dp, top = 16.dp, bottom = 8.dp)
+                    .padding(top = 16.dp, bottom = 8.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().height(62.dp),
+                    modifier = Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 30.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -534,29 +534,35 @@ fun ShadowDeckRoot(homeTick: Int) {
                             }
                         }
                         ShadowDeckDestination.APPS -> {
-                            when {
-                                loading -> LoadingState()
-                                loadError -> EmptyState("Не удалось получить список приложений", "Проверьте доступ к каталогу приложений.")
-                                else -> AppLibraryScreen(
-                                    apps = apps,
-                                    pinnedPackages = pinnedPackages.toSet(),
-                                    hiddenPackages = hiddenPackages,
-                                    launchCounts = launchCounts,
-                                    skin = skin,
-                                    focusEffects = focusEffects,
-                                    onLaunch = { app ->
-                                        val nextCount = (launchCounts[app.packageName] ?: 0) + 1
-                                        prefs.edit().putInt("shadowdeck_launch_count_${app.packageName}", nextCount).apply()
-                                        launchCounts = launchCounts + (app.packageName to nextCount)
-                                        launchPackage(context, app.packageName)
-                                    },
-                                    onOpenMenu = { app, requester, fromKeyHold ->
-                                        contextMenuSuppressOpeningKeyUp = fromKeyHold
-                                        contextMenuFocusRequester = requester
-                                        contextMenuApp = app
-                                        contextMenuFromHome = false
-                                    }
-                                )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 30.dp)
+                            ) {
+                                when {
+                                    loading -> LoadingState()
+                                    loadError -> EmptyState("Не удалось получить список приложений", "Проверьте доступ к каталогу приложений.")
+                                    else -> AppLibraryScreen(
+                                        apps = apps,
+                                        pinnedPackages = pinnedPackages.toSet(),
+                                        hiddenPackages = hiddenPackages,
+                                        launchCounts = launchCounts,
+                                        skin = skin,
+                                        focusEffects = focusEffects,
+                                        onLaunch = { app ->
+                                            val nextCount = (launchCounts[app.packageName] ?: 0) + 1
+                                            prefs.edit().putInt("shadowdeck_launch_count_${app.packageName}", nextCount).apply()
+                                            launchCounts = launchCounts + (app.packageName to nextCount)
+                                            launchPackage(context, app.packageName)
+                                        },
+                                        onOpenMenu = { app, requester, fromKeyHold ->
+                                            contextMenuSuppressOpeningKeyUp = fromKeyHold
+                                            contextMenuFocusRequester = requester
+                                            contextMenuApp = app
+                                            contextMenuFromHome = false
+                                        }
+                                    )
+                                }
                             }
                         }
                         ShadowDeckDestination.SETTINGS -> Unit
@@ -564,7 +570,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                 }
 
                 if (destination == ShadowDeckDestination.HOME && showSystemStats) {
-                    ShadowDeckSystemStatusBar(context, skin, Modifier.padding(top = 3.dp), showThermals, showTraffic, showVpnStatus)
+                    ShadowDeckSystemStatusBar(context, skin, Modifier.padding(start = 30.dp, end = 30.dp, top = 3.dp), showThermals, showTraffic, showVpnStatus)
                 }
             }
 
@@ -829,15 +835,14 @@ private fun AppCarousel(
         }
     }
 
-    // The parent content column has 30dp horizontal padding. Extend the carousel
-    // back to the physical screen edges instead of clipping it to that inner column.
+    // This composable is placed in the full-width HOME content column.
+    // Header, library and status bar keep their own horizontal insets.
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
             .height(140.dp)
-            .offset(x = (-30).dp)
     ) {
-        val viewportWidth = maxWidth + 60.dp
+        val viewportWidth = maxWidth
         val visibleCardCount = when (tileSize) {
             TileSize.S -> 6
             TileSize.M -> 5
@@ -862,7 +867,7 @@ private fun AppCarousel(
         LazyRow(
             state = listState,
             modifier = Modifier
-                .requiredWidth(viewportWidth)
+                .fillMaxWidth()
                 .height(140.dp)
                 .focusGroup()
                 .onKeyEvent { event ->
