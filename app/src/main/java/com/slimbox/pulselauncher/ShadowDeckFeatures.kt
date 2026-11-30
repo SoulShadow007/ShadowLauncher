@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +64,7 @@ fun ShadowDeckQuickPanel(
             Modifier.fillMaxWidth().padding(horizontal = 90.dp),
             contentAlignment = Alignment.Center
         ) {
+            LaunchedEffect(Unit) { delay(140L); runCatching { first.requestFocus() } }
             Column(
                 Modifier.width(520.dp).clip(RoundedCornerShape(24.dp))
                     .background(Color(0xF21A1E27))
