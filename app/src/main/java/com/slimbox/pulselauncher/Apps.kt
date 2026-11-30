@@ -49,6 +49,8 @@ import androidx.palette.graphics.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -494,6 +496,9 @@ private val appVisualCache = object : LinkedHashMap<String, AppVisualCacheEntry>
         size > 32
 }
 
+// Ограничиваем параллельное декодирование баннеров, чтобы не создавать пик нагрузки на ТВ-приставках.
+private val appBannerLoadSemaphore = Semaphore(permits = 3)
+
 /** Приложения, которые по умолчанию идут первыми (если порядок ещё не сохранён). */
 val defaultPriority = listOf(
     "com.google.android.youtube.tv", "org.xbmc.kodi", "com.netflix.ninja",
@@ -555,29 +560,31 @@ suspend fun scanDeviceApps(context: Context, fallbackAccent: Color): List<Instal
  */
 suspend fun loadAppBanner(context: Context, app: InstalledApp): ImageBitmap? =
     withContext(Dispatchers.IO) {
-        val pm = context.packageManager
-        val packageInfo = try { pm.getPackageInfo(app.packageName, 0) } catch (_: Exception) { return@withContext null }
-        val updateTime = packageInfo.lastUpdateTime
-        val cached = synchronized(appVisualCache) {
-            appVisualCache[app.packageName]?.takeIf { it.lastUpdateTime == updateTime }
-        }
-        if (cached?.bannerLoaded == true) return@withContext cached.banner
+        appBannerLoadSemaphore.withPermit {
+            val pm = context.packageManager
+            val packageInfo = try { pm.getPackageInfo(app.packageName, 0) } catch (_: Exception) { return@withPermit null }
+            val updateTime = packageInfo.lastUpdateTime
+            val cached = synchronized(appVisualCache) {
+                appVisualCache[app.packageName]?.takeIf { it.lastUpdateTime == updateTime }
+            }
+            if (cached?.bannerLoaded == true) return@withPermit cached.banner
 
-        val banner = try {
-            val appInfo = pm.getApplicationInfo(app.packageName, 0)
-            appInfo.loadBanner(pm)?.let { drawable ->
-                renderDrawable(drawable, 320, 180)?.asImageBitmap()
+            val banner = try {
+                val appInfo = pm.getApplicationInfo(app.packageName, 0)
+                appInfo.loadBanner(pm)?.let { drawable ->
+                    renderDrawable(drawable, 320, 180)?.asImageBitmap()
+                }
+            } catch (_: Exception) {
+                null
             }
-        } catch (_: Exception) {
-            null
-        }
-        synchronized(appVisualCache) {
-            appVisualCache[app.packageName]?.takeIf { it.lastUpdateTime == updateTime }?.let {
-                it.banner = banner
-                it.bannerLoaded = true
+            synchronized(appVisualCache) {
+                appVisualCache[app.packageName]?.takeIf { it.lastUpdateTime == updateTime }?.let {
+                    it.banner = banner
+                    it.bannerLoaded = true
+                }
             }
+            banner
         }
-        banner
     }
 
 /** Рисует Drawable в Bitmap, сохраняя пропорции и вписывая в maxW x maxH. */
