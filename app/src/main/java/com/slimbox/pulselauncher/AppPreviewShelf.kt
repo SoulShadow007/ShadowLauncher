@@ -145,11 +145,12 @@ suspend fun loadAppPreviews(
                     TvContract.WatchNextPrograms.COLUMN_DURATION_MILLIS,
                     TvContract.WatchNextPrograms.COLUMN_PACKAGE_NAME
                 ),
-                "${TvContract.WatchNextPrograms.COLUMN_PACKAGE_NAME} = ?",
-                arrayOf(packageName),
+                null,
+                null,
                 "${TvContract.WatchNextPrograms.COLUMN_LAST_ENGAGEMENT_TIME_UTC_MILLIS} DESC"
             )?.use { cursor ->
                 while (cursor.moveToNext() && result.size < 12) {
+                    if (cursor.stringOrEmpty(TvContract.WatchNextPrograms.COLUMN_PACKAGE_NAME) != packageName) continue
                     val title = cursor.stringOrEmpty(TvContract.WatchNextPrograms.COLUMN_TITLE).trim()
                     val image = cursor.stringOrEmpty(TvContract.WatchNextPrograms.COLUMN_POSTER_ART_URI)
                         .ifBlank { cursor.stringOrEmpty(TvContract.WatchNextPrograms.COLUMN_THUMBNAIL_URI) }
@@ -178,13 +179,19 @@ suspend fun loadAppPreviews(
         runCatching {
             resolver.query(
                 TvContract.Channels.CONTENT_URI,
-                arrayOf(TvContract.Channels._ID, TvContract.Channels.COLUMN_DISPLAY_NAME),
-                "${TvContract.Channels.COLUMN_PACKAGE_NAME} = ?",
-                arrayOf(packageName),
+                arrayOf(
+                    TvContract.Channels._ID,
+                    TvContract.Channels.COLUMN_DISPLAY_NAME,
+                    TvContract.Channels.COLUMN_PACKAGE_NAME
+                ),
+                null,
+                null,
                 null
             )?.use { cursor ->
                 while (cursor.moveToNext()) {
-                    result += cursor.getLong(0) to cursor.getString(1).orEmpty()
+                    if (cursor.stringOrEmpty(TvContract.Channels.COLUMN_PACKAGE_NAME) == packageName) {
+                        result += cursor.getLong(0) to cursor.stringOrEmpty(TvContract.Channels.COLUMN_DISPLAY_NAME)
+                    }
                 }
             }
         }
@@ -197,22 +204,23 @@ suspend fun loadAppPreviews(
         val placeholders = channelIds.joinToString(",") { "?" }
         val args = channelIds.map { it.toString() }.toTypedArray()
         runCatching {
-            resolver.query(
-                TvContract.PreviewPrograms.CONTENT_URI,
-                arrayOf(
-                    TvContract.PreviewPrograms._ID,
-                    TvContract.PreviewPrograms.COLUMN_TITLE,
-                    TvContract.PreviewPrograms.COLUMN_SHORT_DESCRIPTION,
-                    TvContract.PreviewPrograms.COLUMN_POSTER_ART_URI,
-                    TvContract.PreviewPrograms.COLUMN_THUMBNAIL_URI,
-                    TvContract.PreviewPrograms.COLUMN_INTENT_URI,
-                    TvContract.PreviewPrograms.COLUMN_RELEASE_DATE
-                ),
-                "${TvContract.PreviewPrograms.COLUMN_CHANNEL_ID} IN ($placeholders)",
-                args,
-                null
-            )?.use { cursor ->
-                while (cursor.moveToNext() && result.size < 18) {
+            channelIds.forEach { channelId ->
+                resolver.query(
+                    TvContract.buildPreviewProgramsUriForChannel(channelId),
+                    arrayOf(
+                        TvContract.PreviewPrograms._ID,
+                        TvContract.PreviewPrograms.COLUMN_TITLE,
+                        TvContract.PreviewPrograms.COLUMN_SHORT_DESCRIPTION,
+                        TvContract.PreviewPrograms.COLUMN_POSTER_ART_URI,
+                        TvContract.PreviewPrograms.COLUMN_THUMBNAIL_URI,
+                        TvContract.PreviewPrograms.COLUMN_INTENT_URI,
+                        TvContract.PreviewPrograms.COLUMN_RELEASE_DATE
+                    ),
+                    null,
+                    null,
+                    null
+                )?.use { cursor ->
+                    while (cursor.moveToNext() && result.size < 18) {
                     val title = cursor.stringOrEmpty(TvContract.PreviewPrograms.COLUMN_TITLE).trim()
                     val image = cursor.stringOrEmpty(TvContract.PreviewPrograms.COLUMN_POSTER_ART_URI)
                         .ifBlank { cursor.stringOrEmpty(TvContract.PreviewPrograms.COLUMN_THUMBNAIL_URI) }
@@ -225,6 +233,7 @@ suspend fun loadAppPreviews(
                         intentUri = cursor.stringOrEmpty(TvContract.PreviewPrograms.COLUMN_INTENT_URI),
                         releaseDate = cursor.stringOrEmpty(TvContract.PreviewPrograms.COLUMN_RELEASE_DATE)
                     )
+                    }
                 }
             }
         }
