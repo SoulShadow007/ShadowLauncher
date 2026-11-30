@@ -318,13 +318,30 @@ fun ShadowDeckRoot(homeTick: Int) {
     var previewShelfCollapsed by remember { mutableStateOf(prefs.getBoolean("shadowdeck_preview_shelf_collapsed", false)) }
     var previewPageSize by remember { mutableIntStateOf(prefs.getInt("shadowdeck_preview_page_size", 5).coerceIn(3, 6)) }
 
-    // Pause VideoView when launcher goes to background to free hardware video decoder.
-    DisposableEffect(lifecycleOwner, videoViewRef) {
+    // Stop the wallpaper completely when ShadowDeck is no longer visible.
+    // ON_STOP releases VideoView's MediaPlayer/decoder; ON_RESUME prepares it again.
+    DisposableEffect(lifecycleOwner, videoViewRef, displayedVideoUri) {
         val observer = LifecycleEventObserver { _, event ->
             val view = videoViewRef ?: return@LifecycleEventObserver
             when (event) {
-                Lifecycle.Event.ON_RESUME -> runCatching { if (!view.isPlaying) view.start() }
-                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> runCatching { if (view.isPlaying) view.pause() }
+                Lifecycle.Event.ON_RESUME -> runCatching {
+                    if (displayedVideoUri.isNotBlank()) {
+                        if (view.tag != displayedVideoUri) {
+                            view.tag = displayedVideoUri
+                            view.setVideoURI(Uri.parse(displayedVideoUri))
+                        } else if (!view.isPlaying) {
+                            view.start()
+                        }
+                    }
+                }
+                Lifecycle.Event.ON_PAUSE -> runCatching {
+                    if (view.isPlaying) view.pause()
+                }
+                Lifecycle.Event.ON_STOP -> runCatching {
+                    view.stopPlayback()
+                    // A null tag marks the player as released; it must be prepared again.
+                    view.tag = null
+                }
                 else -> Unit
             }
         }
@@ -591,7 +608,11 @@ fun ShadowDeckRoot(homeTick: Int) {
                             view.setOnPreparedListener { player ->
                                 player.isLooping = true
                                 player.setVolume(0f, 0f)
-                                player.start()
+                                // Preparation may finish after another app has covered the launcher.
+                                // Never start playback unless this Activity is actually resumed.
+                                if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                                    player.start()
+                                }
                             }
                             view.setOnErrorListener { _, _, _ -> true }
                         }
