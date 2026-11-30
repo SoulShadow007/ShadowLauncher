@@ -314,6 +314,7 @@ fun ShadowDeckRoot(homeTick: Int) {
     var contextMenuFocusRequester by remember { mutableStateOf<FocusRequester?>(null) }
     var focusedHomeApp by remember { mutableStateOf<InstalledApp?>(null) }
     var previewModes by remember { mutableStateOf<Map<String, PreviewMode>>(emptyMap()) }
+    var previewPageSize by remember { mutableIntStateOf(prefs.getInt("shadowdeck_preview_page_size", 5).coerceIn(3, 6)) }
 
     // Pause VideoView when launcher goes to background to free hardware video decoder.
     DisposableEffect(lifecycleOwner, videoViewRef) {
@@ -682,6 +683,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                                         permissionGranted = tvListingsGranted,
                                         skin = skin,
                                         focusEffects = focusEffects,
+                                        pageSize = previewPageSize,
                                         modifier = Modifier.padding(bottom = 10.dp)
                                     )
                                 }
@@ -912,6 +914,11 @@ fun ShadowDeckRoot(homeTick: Int) {
                     showTraffic = showTraffic,
                     showVpnStatus = showVpnStatus,
                     smartCardsEnabled = smartCardsEnabled,
+                    previewPageSize = previewPageSize,
+                    onPreviewPageSize = {
+                        previewPageSize = it.coerceIn(3, 6)
+                        prefs.edit().putInt("shadowdeck_preview_page_size", previewPageSize).apply()
+                    },
                     onToggleSmartCards = { smartCardsEnabled = it; prefs.edit().putBoolean("shadowdeck_smart_cards", it).apply() },
                     onOpenTileEditor = { showSettings = false; showTileEditor = true },
                     onAppSortMode = { appSortMode = it; prefs.edit().putString("shadowdeck_app_sort", it).apply() },

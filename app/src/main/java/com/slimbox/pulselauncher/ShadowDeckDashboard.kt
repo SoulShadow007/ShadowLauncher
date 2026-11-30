@@ -300,6 +300,8 @@ fun ShadowDeckSettingsDialog(
     showPinnedOnly: Boolean, showSystemApps: Boolean, fahrenheit: Boolean, animateWeather: Boolean, clock24Hour: Boolean, focusEffects: Boolean,
     showThermals: Boolean, showTraffic: Boolean, showVpnStatus: Boolean,
     smartCardsEnabled: Boolean,
+    previewPageSize: Int,
+    onPreviewPageSize: (Int) -> Unit,
     onToggleSmartCards: (Boolean) -> Unit,
     onOpenTileEditor: () -> Unit,
     onAppSortMode: (String) -> Unit,
@@ -443,6 +445,13 @@ fun ShadowDeckSettingsDialog(
                         SettingsToggleRow("Умные карточки", "Показывать недавно запущенные приложения над избранным", smartCardsEnabled, skin.accent) { onToggleSmartCards(!smartCardsEnabled) }
                         SettingsToggleRow("Баннеры в избранном", "Показывать широкие изображения приложений на главной", showFavoriteBanners, skin.accent) { onToggleFavoriteBanners(!showFavoriteBanners) }
                         SettingsToggleRow("Названия приложений", "Показывать подписи на избранных карточках", showAppLabels, skin.accent) { onToggleAppLabels(!showAppLabels) }
+                        SettingsGroupTitle("КАРУСЕЛЬ ПРЕДПРОСМОТРА")
+                        Text("Количество карточек на одной странице", color = skin.dim, fontSize = 10.sp, modifier = Modifier.padding(bottom = 7.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                            listOf(6, 5, 4, 3).forEach { count ->
+                                SettingsAction("$count ПЛИТКИ", skin.accent, { onPreviewPageSize(count) }, Modifier.weight(1f), selected = previewPageSize == count)
+                            }
+                        }
                         SettingsToggleRow("Только избранные", "Скрывать остальные приложения в библиотеке", showPinnedOnly, skin.accent) { onTogglePinnedOnly(!showPinnedOnly) }
                         SettingsToggleRow("Системные приложения", "Показывать системные приложения в библиотеке", showSystemApps, skin.accent) { onToggleSystemApps(!showSystemApps) }
                         SettingsGroupTitle("ПОРЯДОК В БИБЛИОТЕКЕ")

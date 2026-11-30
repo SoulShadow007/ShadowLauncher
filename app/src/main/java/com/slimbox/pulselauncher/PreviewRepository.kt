@@ -43,7 +43,8 @@ data class AppPreviewItem(
     val playbackPosition: Long,
     val duration: Long,
     val releaseDate: String = "",
-    val interactionCount: Long = 0L
+    val interactionCount: Long = 0L,
+    val weight: Int = 0
 )
 
 private const val TV_LISTINGS_PERMISSION = "android.permission.READ_TV_LISTINGS"
@@ -61,7 +62,9 @@ private val PREVIEW_PROJECTION = arrayOf(
     "last_playback_position_millis",
     "duration_millis",
     "release_date",
-    "interaction_count"
+    "interaction_count",
+    "weight",
+    "interaction_type"
 )
 
 fun hasTvListingsPermission(context: Context): Boolean =
@@ -87,6 +90,12 @@ fun savePreviewMode(prefs: SharedPreferences, packageName: String, mode: Preview
  * приложению. Без ACCESS_ALL_EPG_DATA (доступен только системным приложениям)
  * провайдер сам ограничивает выдачу собственными и searchable-записями.
  */
+private fun previewReleaseYear(value: String): Int =
+    Regex("(19|20)\\d{2}").find(value)?.value?.toIntOrNull() ?: 0
+
+private fun previewKey(item: AppPreviewItem): String =
+    item.title.trim().lowercase(Locale.ROOT)
+
 suspend fun loadAppPreviews(
     context: Context,
     packageName: String,
@@ -96,37 +105,22 @@ suspend fun loadAppPreviews(
         return@withContext emptyList()
     }
 
-    val resolver = context.contentResolver
-    val result = ArrayList<AppPreviewItem>(16)
-
-    fun readTable(uri: Uri, section: String, watchNext: Boolean) {
+    fun readTable(uri: Uri, section: String): List<AppPreviewItem> {
         val cursor = try {
-            // Не передаём selection: на некоторых TV Provider это вызывает SecurityException
-            // для сторонних лаунчеров. Фильтруем package_name уже в памяти.
-            // Сначала читаем только нужные поля; если схема провайдера нестандартная,
-            // повторяем запрос без projection для полной обратной совместимости.
-            val projected = try {
-                resolver.query(uri, PREVIEW_PROJECTION, null, null, null)
-            } catch (_: Exception) {
-                null
-            }
-            if (projected != null &&
-                projected.getColumnIndex("package_name") >= 0 &&
-                projected.getColumnIndex("title") >= 0
-            ) {
+            val projected = try { context.contentResolver.query(uri, PREVIEW_PROJECTION, null, null, null) } catch (_: Exception) { null }
+            if (projected != null && projected.getColumnIndex("package_name") >= 0 && projected.getColumnIndex("title") >= 0) {
                 projected
             } else {
                 projected?.close()
-                resolver.query(uri, null, null, null, null)
+                context.contentResolver.query(uri, null, null, null, null)
             }
-        } catch (_: Exception) {
-            null
-        } ?: return
+        } catch (_: Exception) { null } ?: return emptyList()
 
+        val rows = ArrayList<AppPreviewItem>(24)
         cursor.use { c ->
             val packageIndex = c.getColumnIndex("package_name")
             val titleIndex = c.getColumnIndex("title")
-            val descriptionIndex = c.getColumnIndex("short_description")
+            val descriptionIndex = c.getColumnIndex("short_description").takeIf { it >= 0 } ?: c.getColumnIndex("description")
             val posterIndex = c.getColumnIndex("poster_art_uri")
             val intentIndex = c.getColumnIndex("intent_uri")
             val engagementIndex = c.getColumnIndex("last_engagement_time_utc_millis")
@@ -134,58 +128,48 @@ suspend fun loadAppPreviews(
             val durationIndex = c.getColumnIndex("duration_millis")
             val releaseDateIndex = c.getColumnIndex("release_date")
             val interactionIndex = c.getColumnIndex("interaction_count")
-            if (packageIndex < 0 || titleIndex < 0) return
-
-            while (c.moveToNext() && result.size < 80) {
+            val weightIndex = c.getColumnIndex("weight")
+            if (packageIndex < 0 || titleIndex < 0) return emptyList()
+            while (c.moveToNext() && rows.size < 120) {
                 val owner = c.getString(packageIndex) ?: continue
                 if (owner != packageName) continue
                 val title = c.getString(titleIndex)?.trim().orEmpty()
                 if (title.isBlank()) continue
-                result.add(
-                    AppPreviewItem(
-                        packageName = owner,
-                        title = title,
-                        description = if (descriptionIndex >= 0) c.getString(descriptionIndex) else null,
-                        posterUri = if (posterIndex >= 0) c.getString(posterIndex) else null,
-                        intentUri = if (intentIndex >= 0) c.getString(intentIndex) else null,
-                        section = section,
-                        lastEngagement = if (engagementIndex >= 0) c.getLong(engagementIndex) else 0L,
-                        playbackPosition = if (positionIndex >= 0) c.getLong(positionIndex) else 0L,
-                        duration = if (durationIndex >= 0) c.getLong(durationIndex) else 0L,
-                        releaseDate = if (releaseDateIndex >= 0) c.getString(releaseDateIndex).orEmpty() else "",
-                        interactionCount = if (interactionIndex >= 0) c.getLong(interactionIndex) else 0L
-                    )
-                )
+                rows.add(AppPreviewItem(
+                    packageName = owner, title = title,
+                    description = if (descriptionIndex >= 0) c.getString(descriptionIndex) else null,
+                    posterUri = if (posterIndex >= 0) c.getString(posterIndex) else null,
+                    intentUri = if (intentIndex >= 0) c.getString(intentIndex) else null,
+                    section = section,
+                    lastEngagement = if (engagementIndex >= 0) c.getLong(engagementIndex) else 0L,
+                    playbackPosition = if (positionIndex >= 0) c.getLong(positionIndex) else 0L,
+                    duration = if (durationIndex >= 0) c.getLong(durationIndex) else 0L,
+                    releaseDate = if (releaseDateIndex >= 0) c.getString(releaseDateIndex).orEmpty() else "",
+                    interactionCount = if (interactionIndex >= 0) c.getLong(interactionIndex) else 0L,
+                    weight = if (weightIndex >= 0) c.getInt(weightIndex) else 0
+                ))
             }
         }
+        return rows
     }
 
-    when (mode) {
-        PreviewMode.POPULAR, PreviewMode.WATCHING ->
-            readTable(Uri.parse("content://android.media.tv/watch_next_program"), "Продолжить просмотр", true)
-        else -> Unit
-    }
-    when (mode) {
-        PreviewMode.POPULAR, PreviewMode.NEW, PreviewMode.RECOMMENDED ->
-            readTable(Uri.parse("content://android.media.tv/preview_program"), "Рекомендации", false)
-        else -> Unit
-    }
+    val watchNextUri = Uri.parse("content://android.media.tv/watch_next_program")
+    val previewUri = Uri.parse("content://android.media.tv/preview_program")
+    val watchNext = if (mode == PreviewMode.WATCHING || mode == PreviewMode.RECOMMENDED) readTable(watchNextUri, "Продолжить просмотр") else emptyList()
+    val previewPrograms = if (mode == PreviewMode.POPULAR || mode == PreviewMode.NEW || mode == PreviewMode.RECOMMENDED) readTable(previewUri, "Подборка приложения") else emptyList()
+    val watchNextTitles = watchNext.map(::previewKey).toSet()
 
-    val unique = result.distinctBy { "${it.title.lowercase()}|${it.posterUri.orEmpty()}" }
-    val ordered = when (mode) {
-        PreviewMode.POPULAR -> unique.sortedWith(
-            compareByDescending<AppPreviewItem> { it.interactionCount }
-                .thenByDescending { it.lastEngagement }
-        )
-        PreviewMode.WATCHING -> unique.sortedByDescending { it.lastEngagement }
-        PreviewMode.NEW -> unique.sortedByDescending { it.releaseDate }
-        PreviewMode.RECOMMENDED -> unique.sortedWith(
-            compareByDescending<AppPreviewItem> { it.lastEngagement }
-                .thenByDescending { it.interactionCount }
-        )
+    val combined = when (mode) {
+        PreviewMode.WATCHING -> watchNext.sortedWith(compareByDescending<AppPreviewItem> { it.lastEngagement }.thenByDescending { it.playbackPosition })
+        PreviewMode.POPULAR -> previewPrograms.filter { it.weight > 0 || it.interactionCount > 0L }
+            .sortedWith(compareByDescending<AppPreviewItem> { it.weight }.thenByDescending { it.interactionCount }.thenByDescending { it.lastEngagement })
+        PreviewMode.NEW -> previewPrograms.filter { previewReleaseYear(it.releaseDate) > 0 }
+            .sortedByDescending { previewReleaseYear(it.releaseDate) }
+        PreviewMode.RECOMMENDED -> previewPrograms.filterNot { previewKey(it) in watchNextTitles }
+            .sortedWith(compareByDescending<AppPreviewItem> { it.weight }.thenByDescending { it.lastEngagement })
         PreviewMode.OFF -> emptyList()
     }
-    ordered.take(8)
+    combined.distinctBy { previewKey(it) + "|" + it.posterUri.orEmpty() }.take(18)
 }
 
 fun launchPreviewItem(context: Context, item: AppPreviewItem) {
