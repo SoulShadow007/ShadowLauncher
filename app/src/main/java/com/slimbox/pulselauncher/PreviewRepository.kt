@@ -22,10 +22,14 @@ import kotlinx.coroutines.sync.withPermit
 
 /** Источник карточек для приложения на главном экране. */
 enum class PreviewMode(val label: String) {
-    AUTO("Автоматически"),
-    WATCH_NEXT("Продолжить просмотр"),
-    RECOMMENDATIONS("Рекомендации"),
-    OFF("Не показывать")
+    POPULAR("Популярное"),
+    WATCHING("Смотрю"),
+    NEW("Новое"),
+    RECOMMENDED("Рекомендации"),
+    OFF("Выключен");
+
+    val title: String get() = label
+    fun next(): PreviewMode = values()[(ordinal + 1) % values().size]
 }
 
 data class AppPreviewItem(
@@ -37,7 +41,9 @@ data class AppPreviewItem(
     val section: String,
     val lastEngagement: Long,
     val playbackPosition: Long,
-    val duration: Long
+    val duration: Long,
+    val releaseDate: String = "",
+    val interactionCount: Long = 0L
 )
 
 private const val TV_LISTINGS_PERMISSION = "android.permission.READ_TV_LISTINGS"
@@ -48,12 +54,14 @@ private const val PREVIEW_PREF_PREFIX = "app_preview_mode_"
 private val PREVIEW_PROJECTION = arrayOf(
     "package_name",
     "title",
-    "description",
+    "short_description",
     "poster_art_uri",
     "intent_uri",
     "last_engagement_time_utc_millis",
     "last_playback_position_millis",
-    "duration_millis"
+    "duration_millis",
+    "release_date",
+    "interaction_count"
 )
 
 fun hasTvListingsPermission(context: Context): Boolean =
@@ -61,8 +69,13 @@ fun hasTvListingsPermission(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, TV_LISTINGS_PERMISSION) == PackageManager.PERMISSION_GRANTED
 
 fun loadPreviewMode(prefs: SharedPreferences, packageName: String): PreviewMode {
-    val value = prefs.getString(PREVIEW_PREF_PREFIX + packageName, PreviewMode.AUTO.name)
-    return PreviewMode.values().firstOrNull { it.name == value } ?: PreviewMode.AUTO
+    val value = prefs.getString(PREVIEW_PREF_PREFIX + packageName, PreviewMode.POPULAR.name)
+    return when (value) {
+        "AUTO" -> PreviewMode.POPULAR
+        "WATCH_NEXT" -> PreviewMode.WATCHING
+        "RECOMMENDATIONS" -> PreviewMode.RECOMMENDED
+        else -> PreviewMode.values().firstOrNull { it.name == value } ?: PreviewMode.POPULAR
+    }
 }
 
 fun savePreviewMode(prefs: SharedPreferences, packageName: String, mode: PreviewMode) {
@@ -113,12 +126,14 @@ suspend fun loadAppPreviews(
         cursor.use { c ->
             val packageIndex = c.getColumnIndex("package_name")
             val titleIndex = c.getColumnIndex("title")
-            val descriptionIndex = c.getColumnIndex("description")
+            val descriptionIndex = c.getColumnIndex("short_description")
             val posterIndex = c.getColumnIndex("poster_art_uri")
             val intentIndex = c.getColumnIndex("intent_uri")
             val engagementIndex = c.getColumnIndex("last_engagement_time_utc_millis")
             val positionIndex = c.getColumnIndex("last_playback_position_millis")
             val durationIndex = c.getColumnIndex("duration_millis")
+            val releaseDateIndex = c.getColumnIndex("release_date")
+            val interactionIndex = c.getColumnIndex("interaction_count")
             if (packageIndex < 0 || titleIndex < 0) return
 
             while (c.moveToNext() && result.size < 80) {
@@ -136,26 +151,41 @@ suspend fun loadAppPreviews(
                         section = section,
                         lastEngagement = if (engagementIndex >= 0) c.getLong(engagementIndex) else 0L,
                         playbackPosition = if (positionIndex >= 0) c.getLong(positionIndex) else 0L,
-                        duration = if (durationIndex >= 0) c.getLong(durationIndex) else 0L
+                        duration = if (durationIndex >= 0) c.getLong(durationIndex) else 0L,
+                        releaseDate = if (releaseDateIndex >= 0) c.getString(releaseDateIndex).orEmpty() else "",
+                        interactionCount = if (interactionIndex >= 0) c.getLong(interactionIndex) else 0L
                     )
                 )
             }
         }
     }
 
-    if (mode == PreviewMode.AUTO || mode == PreviewMode.WATCH_NEXT) {
-        readTable(Uri.parse("content://android.media.tv/watch_next_program"), "Продолжить просмотр", true)
+    when (mode) {
+        PreviewMode.POPULAR, PreviewMode.WATCHING ->
+            readTable(Uri.parse("content://android.media.tv/watch_next_program"), "Продолжить просмотр", true)
+        else -> Unit
     }
-    if (mode == PreviewMode.AUTO || mode == PreviewMode.RECOMMENDATIONS) {
-        readTable(Uri.parse("content://android.media.tv/preview_program"), "Рекомендации", false)
+    when (mode) {
+        PreviewMode.POPULAR, PreviewMode.NEW, PreviewMode.RECOMMENDED ->
+            readTable(Uri.parse("content://android.media.tv/preview_program"), "Рекомендации", false)
+        else -> Unit
     }
 
-    result.distinctBy { "${it.title.lowercase()}|${it.posterUri.orEmpty()}" }
-        .sortedWith(
-            compareByDescending<AppPreviewItem> { it.lastEngagement }
-                .thenBy { it.section != "Продолжить просмотр" }
+    val unique = result.distinctBy { "${it.title.lowercase()}|${it.posterUri.orEmpty()}" }
+    val ordered = when (mode) {
+        PreviewMode.POPULAR -> unique.sortedWith(
+            compareByDescending<AppPreviewItem> { it.interactionCount }
+                .thenByDescending { it.lastEngagement }
         )
-        .take(8)
+        PreviewMode.WATCHING -> unique.sortedByDescending { it.lastEngagement }
+        PreviewMode.NEW -> unique.sortedByDescending { it.releaseDate }
+        PreviewMode.RECOMMENDED -> unique.sortedWith(
+            compareByDescending<AppPreviewItem> { it.lastEngagement }
+                .thenByDescending { it.interactionCount }
+        )
+        PreviewMode.OFF -> emptyList()
+    }
+    ordered.take(8)
 }
 
 fun launchPreviewItem(context: Context, item: AppPreviewItem) {
