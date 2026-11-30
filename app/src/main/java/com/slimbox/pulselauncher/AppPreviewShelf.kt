@@ -137,7 +137,7 @@ suspend fun loadAppPreviews(
                 arrayOf(
                     TvContract.WatchNextPrograms._ID,
                     TvContract.WatchNextPrograms.COLUMN_TITLE,
-                    TvContract.WatchNextPrograms.COLUMN_DESCRIPTION,
+                    TvContract.WatchNextPrograms.COLUMN_SHORT_DESCRIPTION,
                     TvContract.WatchNextPrograms.COLUMN_POSTER_ART_URI,
                     TvContract.WatchNextPrograms.COLUMN_THUMBNAIL_URI,
                     TvContract.WatchNextPrograms.COLUMN_INTENT_URI,
@@ -162,7 +162,7 @@ suspend fun loadAppPreviews(
                     result += PreviewCardItem(
                         id = "watch_${cursor.longOrZero(TvContract.WatchNextPrograms._ID)}",
                         title = title.ifBlank { "Продолжить просмотр" },
-                        subtitle = cursor.stringOrEmpty(TvContract.WatchNextPrograms.COLUMN_DESCRIPTION),
+                        subtitle = cursor.stringOrEmpty(TvContract.WatchNextPrograms.COLUMN_SHORT_DESCRIPTION),
                         imageUri = image,
                         intentUri = cursor.stringOrEmpty(TvContract.WatchNextPrograms.COLUMN_INTENT_URI),
                         progress = progress
@@ -202,7 +202,7 @@ suspend fun loadAppPreviews(
                 arrayOf(
                     TvContract.PreviewPrograms._ID,
                     TvContract.PreviewPrograms.COLUMN_TITLE,
-                    TvContract.PreviewPrograms.COLUMN_DESCRIPTION,
+                    TvContract.PreviewPrograms.COLUMN_SHORT_DESCRIPTION,
                     TvContract.PreviewPrograms.COLUMN_POSTER_ART_URI,
                     TvContract.PreviewPrograms.COLUMN_THUMBNAIL_URI,
                     TvContract.PreviewPrograms.COLUMN_INTENT_URI,
@@ -220,7 +220,7 @@ suspend fun loadAppPreviews(
                     result += PreviewCardItem(
                         id = "preview_${cursor.longOrZero(TvContract.PreviewPrograms._ID)}",
                         title = title,
-                        subtitle = cursor.stringOrEmpty(TvContract.PreviewPrograms.COLUMN_DESCRIPTION),
+                        subtitle = cursor.stringOrEmpty(TvContract.PreviewPrograms.COLUMN_SHORT_DESCRIPTION),
                         imageUri = image,
                         intentUri = cursor.stringOrEmpty(TvContract.PreviewPrograms.COLUMN_INTENT_URI),
                         releaseDate = cursor.stringOrEmpty(TvContract.PreviewPrograms.COLUMN_RELEASE_DATE)
