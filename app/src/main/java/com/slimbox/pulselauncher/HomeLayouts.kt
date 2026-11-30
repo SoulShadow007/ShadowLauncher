@@ -386,9 +386,10 @@ private fun PreviewShelf(c: HomeCtx) {
         ) {
             Text(
                 when (c.previewMode) {
-                    PreviewMode.WATCH_NEXT -> "ПРОДОЛЖИТЬ ПРОСМОТР"
-                    PreviewMode.RECOMMENDATIONS -> "РЕКОМЕНДАЦИИ"
-                    PreviewMode.AUTO -> "ДЛЯ ВАС"
+                    PreviewMode.WATCHING -> "СМОТРЮ"
+                    PreviewMode.NEW -> "НОВОЕ"
+                    PreviewMode.RECOMMENDED -> "РЕКОМЕНДАЦИИ"
+                    PreviewMode.POPULAR -> "ПОПУЛЯРНОЕ"
                     PreviewMode.OFF -> ""
                 },
                 color = c.skin.text,
