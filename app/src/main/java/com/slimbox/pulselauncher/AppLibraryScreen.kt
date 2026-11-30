@@ -710,6 +710,8 @@ private fun AppGridTile16x9(
                     Text("★", color = accent, fontSize = 11.sp)
                 }
             }
+            Box(Modifier.fillMaxSize().padding(2.dp).clip(shape).border(1.dp, Color.White.copy(alpha = if (focused) .24f else .09f), shape))
+            Box(Modifier.align(Alignment.TopEnd).padding(top = 1.dp, end = 12.dp).width(46.dp).height(2.dp).clip(RoundedCornerShape(50)).background(accent.copy(alpha = if (focused) .95f else .42f)))
             Text(
                 text = item.label,
                 color = Color.White,
