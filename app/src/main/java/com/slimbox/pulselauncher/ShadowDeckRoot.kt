@@ -110,6 +110,71 @@ private data class HomeCarouselItem(
 )
 
 @Composable
+private fun ThemeBackdrop(skin: Skin) {
+    val faint = Color.White.copy(alpha = .075f)
+    val glow = skin.accent.copy(alpha = .15f)
+    Box(Modifier.fillMaxSize()) {
+        when (skin.shell) {
+            Shell.DECO -> {
+                Box(Modifier.align(Alignment.TopEnd).offset(x = 72.dp, y = (-84).dp).size(390.dp)
+                    .graphicsLayer { rotationZ = 18f }.clip(CutCornerShape(54.dp))
+                    .background(Brush.linearGradient(listOf(Color(0x665B452B), Color(0x00251B12))))
+                    .border(1.dp, Color(0x44D6BD83), CutCornerShape(54.dp)))
+                Box(Modifier.align(Alignment.BottomStart).offset(x = (-110).dp, y = 110.dp).size(360.dp)
+                    .graphicsLayer { rotationZ = 45f }.clip(CutCornerShape(42.dp))
+                    .background(Color(0x223D3020)).border(1.dp, Color(0x33D6BD83), CutCornerShape(42.dp)))
+                repeat(5) { i -> Box(Modifier.align(Alignment.CenterEnd).offset(x = (i * 22).dp).width(1.dp).height(620.dp).background(Color(0x18D6BD83))) }
+            }
+            Shell.CINEMA -> {
+                Box(Modifier.align(Alignment.TopCenter).offset(y = (-220).dp).size(620.dp)
+                    .background(Brush.radialGradient(listOf(Color(0x667D263B), Color.Transparent))))
+                Box(Modifier.align(Alignment.BottomCenter).offset(y = 250.dp).size(720.dp, 280.dp)
+                    .background(Brush.radialGradient(listOf(Color(0x553F1725), Color.Transparent))))
+                repeat(7) { i -> Box(Modifier.align(Alignment.TopCenter).offset(x = ((i - 3) * 34).dp, y = 0.dp).width(1.dp).height(180.dp).background(Color.White.copy(alpha = .025f))) }
+            }
+            Shell.REELO_CINEMA -> {
+                Box(Modifier.align(Alignment.CenterEnd).offset(x = 170.dp).size(520.dp)
+                    .background(Brush.radialGradient(listOf(Color(0x665B536C), Color.Transparent))))
+                Box(Modifier.align(Alignment.BottomStart).offset(x = (-100).dp, y = 160.dp).size(460.dp)
+                    .background(Brush.radialGradient(listOf(Color(0x553B263D), Color.Transparent))))
+                Box(Modifier.align(Alignment.Center).fillMaxWidth().height(1.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, Color(0x22D8C6E8), Color.Transparent))))
+            }
+            Shell.OCEAN -> {
+                Box(Modifier.align(Alignment.TopEnd).offset(x = 120.dp, y = (-100).dp).size(470.dp)
+                    .clip(CircleShape).background(Brush.radialGradient(listOf(Color(0x6641B6C7), Color(0x003080A0)))))
+                Box(Modifier.align(Alignment.BottomStart).offset(x = (-130).dp, y = 130.dp).size(520.dp)
+                    .clip(CircleShape).background(Brush.radialGradient(listOf(Color(0x55306C9A), Color.Transparent))))
+                Box(Modifier.align(Alignment.CenterEnd).offset(x = 80.dp).size(250.dp).border(1.dp, Color(0x224FC6D5), CircleShape))
+                Box(Modifier.align(Alignment.CenterEnd).offset(x = 120.dp).size(330.dp).border(1.dp, Color(0x1839AFC3), CircleShape))
+            }
+            Shell.PLAYSTATION -> {
+                Box(Modifier.align(Alignment.TopEnd).offset(x = 80.dp, y = (-100).dp).size(420.dp)
+                    .graphicsLayer { rotationZ = 35f }.clip(CutCornerShape(70.dp))
+                    .background(Brush.linearGradient(listOf(Color(0x553A70E8), Color.Transparent))))
+                repeat(6) { i -> Box(Modifier.align(Alignment.BottomEnd).offset(x = (i * 24).dp, y = (i * 18).dp).width(2.dp).height(300.dp).graphicsLayer { rotationZ = 42f }.background(Color(0x223F7BFF))) }
+                Box(Modifier.align(Alignment.CenterStart).offset(x = (-170).dp).size(360.dp).border(1.dp, Color(0x223F7BFF), CircleShape))
+            }
+            Shell.TVOS -> {
+                Box(Modifier.align(Alignment.TopEnd).offset(x = 95.dp, y = (-95).dp).size(420.dp)
+                    .clip(RoundedCornerShape(90.dp)).background(Brush.linearGradient(listOf(Color(0x555C7698), Color.Transparent))))
+                Box(Modifier.align(Alignment.BottomStart).offset(x = (-100).dp, y = 140.dp).size(400.dp)
+                    .clip(RoundedCornerShape(88.dp)).background(Brush.linearGradient(listOf(Color(0x334D6688), Color.Transparent))))
+                Box(Modifier.align(Alignment.CenterEnd).offset(x = 70.dp, y = 10.dp).size(210.dp, 130.dp)
+                    .clip(RoundedCornerShape(28.dp)).background(Color(0x0FFFFFFF)).border(1.dp, faint, RoundedCornerShape(28.dp)))
+            }
+            Shell.GRAPHITE -> {
+                Box(Modifier.align(Alignment.TopEnd).offset(x = 100.dp, y = (-130).dp).size(470.dp)
+                    .clip(CircleShape).background(Brush.radialGradient(listOf(Color(0x554D6175), Color.Transparent))))
+                Box(Modifier.align(Alignment.BottomStart).offset(x = (-150).dp, y = 160.dp).size(500.dp)
+                    .clip(CircleShape).background(Brush.radialGradient(listOf(Color(0x333C4A5A), Color.Transparent))))
+                repeat(8) { i -> Box(Modifier.align(Alignment.Center).offset(x = (i * 30 - 110).dp).width(1.dp).height(700.dp).graphicsLayer { rotationZ = 28f }.background(Color.White.copy(alpha = .025f))) }
+            }
+        }
+        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(glow, Color.Transparent), radius = 1000f)))
+    }
+}
+
+@Composable
 fun ShadowDeckRoot(homeTick: Int) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -386,6 +451,9 @@ fun ShadowDeckRoot(homeTick: Int) {
                 .fillMaxSize()
                 .background(Brush.verticalGradient(listOf(skin.bgTop ?: skin.bg, skin.bgBottom ?: skin.bg)))
         ) {
+            if (displayedVideoUri.isBlank() && displayedWallpaperUri.isBlank() && wallpaperFolderUri.isBlank()) {
+                ThemeBackdrop(skin)
+            }
             if (displayedVideoUri.isNotBlank()) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
