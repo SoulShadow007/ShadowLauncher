@@ -288,6 +288,8 @@ fun ShadowDeckRoot(homeTick: Int) {
     var contextMenuSuppressOpeningKeyUp by remember { mutableStateOf(false) }
     var favoriteReorderMode by remember { mutableStateOf(false) }
     var contextMenuFocusRequester by remember { mutableStateOf<FocusRequester?>(null) }
+    var focusedHomeApp by remember { mutableStateOf<InstalledApp?>(null) }
+    var previewModes by remember { mutableStateOf<Map<String, PreviewMode>>(emptyMap()) }
 
     // Pause VideoView when launcher goes to background to free hardware video decoder.
     DisposableEffect(lifecycleOwner, videoViewRef) {
@@ -375,6 +377,12 @@ fun ShadowDeckRoot(homeTick: Int) {
         pinnedPackages.mapNotNull { pkg -> orderedApps.firstOrNull { it.packageName == pkg } }
     }
     val favoritesListState = rememberLazyListState()
+
+    LaunchedEffect(pinnedApps) {
+        if (focusedHomeApp == null || pinnedApps.none { it.packageName == focusedHomeApp?.packageName }) {
+            focusedHomeApp = pinnedApps.firstOrNull()
+        }
+    }
 
     LaunchedEffect(destination) {
         if (destination == ShadowDeckDestination.HOME) {
@@ -634,7 +642,24 @@ fun ShadowDeckRoot(homeTick: Int) {
                     when (destination) {
                         ShadowDeckDestination.HOME -> {
                             Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                                Spacer(Modifier.fillMaxWidth().weight(1f))
+                                Box(
+                                    modifier = Modifier.fillMaxWidth().weight(1f),
+                                    contentAlignment = Alignment.BottomStart
+                                ) {
+                                    val activePreviewApp = focusedHomeApp?.takeIf { selected ->
+                                        pinnedApps.any { it.packageName == selected.packageName }
+                                    } ?: pinnedApps.firstOrNull()
+                                    val activePreviewMode = activePreviewApp?.let { selected ->
+                                        previewModes[selected.packageName] ?: loadPreviewMode(prefs, selected.packageName)
+                                    } ?: PreviewMode.OFF
+                                    AppPreviewShelf(
+                                        app = activePreviewApp,
+                                        mode = activePreviewMode,
+                                        skin = skin,
+                                        focusEffects = focusEffects,
+                                        modifier = Modifier.padding(bottom = 10.dp)
+                                    )
+                                }
                                 if (smartCardsEnabled) {
                                     ShadowDeckSmartCardsRow(
                                         apps = apps,
@@ -676,6 +701,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                                                 pinnedPackages = updated
                                             }
                                         },
+                                        onFocusedAppChanged = { focusedHomeApp = it },
                                         onAppClick = { app ->
                                             if (favoriteReorderMode) {
                                                 favoriteReorderMode = false
@@ -751,10 +777,20 @@ fun ShadowDeckRoot(homeTick: Int) {
                     isHidden = target.packageName in hiddenPackages,
                     installedApp = target
                 )
+                val targetPreviewMode = previewModes[target.packageName]
+                    ?: loadPreviewMode(prefs, target.packageName)
                 AppContextMenuDialog(
                     app = menuApp,
                     source = source,
                     accent = skin.accent,
+                    previewMode = targetPreviewMode,
+                    onCyclePreviewMode = if (source == MenuSource.HOME_CAROUSEL) {
+                        {
+                            val nextMode = targetPreviewMode.next()
+                            savePreviewMode(prefs, target.packageName, nextMode)
+                            previewModes = previewModes + (target.packageName to nextMode)
+                        }
+                    } else null,
                     onOpen = {
                         val nextCount = (launchCounts[target.packageName] ?: 0) + 1
                         prefs.edit().putInt("shadowdeck_launch_count_${target.packageName}", nextCount).apply()
@@ -1029,6 +1065,7 @@ private fun AppCarousel(
     tileFinish: DeckTileFinish,
     reorderMode: Boolean,
     onReorder: (Int, Int) -> Unit,
+    onFocusedAppChanged: (InstalledApp) -> Unit,
     onAppClick: (InstalledApp) -> Unit,
     onAppLongClick: (InstalledApp, FocusRequester, Boolean) -> Unit
 ) {
@@ -1191,6 +1228,7 @@ private fun AppCarousel(
                                     false
                                 }
                             },
+                            onFocused = onFocusedAppChanged,
                             onClick = { onAppClick(item.source) },
                             onLongClick = { fromKeyHold ->
                                 onAppLongClick(item.source, requester, fromKeyHold)
@@ -1238,6 +1276,7 @@ private fun AppTileCard(
     focusRequester: FocusRequester,
     onMoveLeft: () -> Boolean,
     onMoveRight: () -> Boolean,
+    onFocused: (InstalledApp) -> Unit,
     onClick: () -> Unit,
     onLongClick: (Boolean) -> Unit
 ) {
@@ -1296,7 +1335,10 @@ private fun AppTileCard(
             .height(cardHeight)
             .zIndex(if (focused) 2f else 0f)
             .focusRequester(focusRequester)
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocused(item.source)
+            }
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown) {
                     when (event.key) {
