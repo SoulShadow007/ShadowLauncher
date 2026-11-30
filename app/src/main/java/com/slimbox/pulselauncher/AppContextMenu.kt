@@ -187,6 +187,8 @@ fun AppContextMenuDialog(
     app: AppItem,
     source: MenuSource,
     accent: Color,
+    previewMode: PreviewMode = PreviewMode.POPULAR,
+    onCyclePreviewMode: (() -> Unit)? = null,
     onOpen: () -> Unit,
     onToggleFavorite: () -> Unit,
     onMove: () -> Unit,
@@ -205,6 +207,9 @@ fun AppContextMenuDialog(
     val actions = buildList {
         add(MenuAction("Открыть", "▶", false, onOpen))
         if (source == MenuSource.HOME_CAROUSEL) {
+            if (onCyclePreviewMode != null) {
+                add(MenuAction("Предпросмотр: ${previewMode.title}", "▤", false, onCyclePreviewMode))
+            }
             add(MenuAction("Переместить плитку", "↔", false, onMove))
             add(MenuAction("Убрать с главного экрана", "−", false, onToggleFavorite))
         } else {
