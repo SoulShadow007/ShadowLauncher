@@ -71,6 +71,7 @@ import java.net.URL
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.Date
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -487,9 +488,16 @@ fun WeatherDialog(
     speed: Float,
     onChangeCity: () -> Unit,
     onRefresh: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    refreshing: Boolean = false,
+    refreshError: String = "",
+    lastUpdatedAt: Long = 0L
 ) {
     val skin = LocalSkin.current
+    val updatedLabel = remember(lastUpdatedAt) {
+        if (lastUpdatedAt > 0L) "Последнее обновление · " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(lastUpdatedAt))
+        else "Данные ещё не обновлялись"
+    }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             modifier = Modifier
@@ -540,10 +548,22 @@ fun WeatherDialog(
                     }
                 }
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(
+                    when { refreshing -> accent; refreshError.isNotBlank() -> Color(0xFFFF7777); else -> Color(0xFF55C98A) }
+                ))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    when { refreshing -> "Обновляю прогноз…"; refreshError.isNotBlank() -> "Не удалось обновить: $refreshError"; else -> updatedLabel },
+                    color = if (refreshError.isNotBlank()) Color(0xFFFF9292) else skin.dim,
+                    fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.weight(1f)) { ModalMenuButton("Сменить город", accent, onChangeCity) }
-                Box(Modifier.weight(1f)) { ModalMenuButton("Обновить", accent, onRefresh) }
+                Box(Modifier.weight(1f)) { ModalMenuButton(if (refreshing) "Обновляю…" else "Обновить", accent) { if (!refreshing) onRefresh() } }
                 Box(Modifier.weight(1f)) { ModalMenuButton("Закрыть", accent, onDismiss) }
             }
         }
