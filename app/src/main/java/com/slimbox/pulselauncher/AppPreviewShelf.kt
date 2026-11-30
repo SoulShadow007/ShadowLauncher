@@ -56,6 +56,7 @@ import kotlinx.coroutines.delay
 fun AppPreviewShelf(
     app: InstalledApp?,
     mode: PreviewMode,
+    permissionGranted: Boolean,
     skin: Skin,
     focusEffects: Boolean,
     modifier: Modifier = Modifier
@@ -64,9 +65,9 @@ fun AppPreviewShelf(
     var cards by remember { mutableStateOf<List<AppPreviewItem>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
 
-    LaunchedEffect(app?.packageName, mode) {
+    LaunchedEffect(app?.packageName, mode, permissionGranted) {
         cards = emptyList()
-        if (app == null || mode == PreviewMode.OFF) {
+        if (app == null || mode == PreviewMode.OFF || !permissionGranted) {
             loading = false
             return@LaunchedEffect
         }
