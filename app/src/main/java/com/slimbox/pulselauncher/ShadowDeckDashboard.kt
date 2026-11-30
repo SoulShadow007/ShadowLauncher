@@ -299,6 +299,9 @@ fun ShadowDeckSettingsDialog(
     appSortMode: String,
     showPinnedOnly: Boolean, showSystemApps: Boolean, fahrenheit: Boolean, animateWeather: Boolean, clock24Hour: Boolean, focusEffects: Boolean,
     showThermals: Boolean, showTraffic: Boolean, showVpnStatus: Boolean,
+    smartCardsEnabled: Boolean,
+    onToggleSmartCards: (Boolean) -> Unit,
+    onOpenTileEditor: () -> Unit,
     onAppSortMode: (String) -> Unit,
     onRefreshApps: () -> Unit,
     onTogglePinnedOnly: (Boolean) -> Unit, onToggleSystemApps: (Boolean) -> Unit, onToggleFahrenheit: (Boolean) -> Unit, onToggleWeatherAnimation: (Boolean) -> Unit,
@@ -390,6 +393,7 @@ fun ShadowDeckSettingsDialog(
                             SettingsAction("SERIF", skin.accent, { onSelectFont("SERIF") }, Modifier.weight(1f), selected = selectedFont == "SERIF")
                             SettingsAction("MONO", skin.accent, { onSelectFont("MONO") }, Modifier.weight(1f), selected = selectedFont == "MONO")
                         }
+                        SettingsAction("РЕДАКТОР ПЛИТОК И АНИМАЦИЙ", skin.accent, onOpenTileEditor, Modifier.fillMaxWidth().padding(bottom = 12.dp))
                         SettingsGroupTitle("ФОНОВОЕ ИЗОБРАЖЕНИЕ И ВИДЕО")
                         Text(wallpaperLabel, color = skin.dim, fontSize = 12.sp, modifier = Modifier.padding(top = 7.dp, bottom = 12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -436,6 +440,7 @@ fun ShadowDeckSettingsDialog(
                         Text("Нажмите на виджет погоды на главном экране, чтобы открыть подробный прогноз на 7 дней.", color = skin.faint, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
                     }
                     DeckSettingsSection.APPS -> {
+                        SettingsToggleRow("Умные карточки", "Показывать недавно запущенные приложения над избранным", smartCardsEnabled, skin.accent) { onToggleSmartCards(!smartCardsEnabled) }
                         SettingsToggleRow("Баннеры в избранном", "Показывать широкие изображения приложений на главной", showFavoriteBanners, skin.accent) { onToggleFavoriteBanners(!showFavoriteBanners) }
                         SettingsToggleRow("Названия приложений", "Показывать подписи на избранных карточках", showAppLabels, skin.accent) { onToggleAppLabels(!showAppLabels) }
                         SettingsToggleRow("Только избранные", "Скрывать остальные приложения в библиотеке", showPinnedOnly, skin.accent) { onTogglePinnedOnly(!showPinnedOnly) }
