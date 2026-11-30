@@ -109,7 +109,7 @@ fun AppPreviewShelf(
             }
             if (cards.isNotEmpty()) {
                 val pages = remember(cards, visibleCount) { cards.chunked(visibleCount) }
-                LaunchedEffect(selectedApp.packageName, mode, visibleCount, pages.size) {
+                LaunchedEffect(selectedApp.packageName, selectedChannel.id, visibleCount, pages.size) {
                     if (currentPage > pages.lastIndex) currentPage = pages.lastIndex.coerceAtLeast(0)
                 }
                 val safePage = currentPage.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
