@@ -717,6 +717,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                                             val nextCount = (launchCounts[app.packageName] ?: 0) + 1
                                             prefs.edit().putInt("shadowdeck_launch_count_${app.packageName}", nextCount).apply()
                                             launchCounts = launchCounts + (app.packageName to nextCount)
+                                            recordAppLaunch(app.packageName)
                                             launchPackage(context, app.packageName)
                                         },
                                         onOpenMenu = { app, requester, fromKeyHold ->
