@@ -1,6 +1,9 @@
 package com.slimbox.pulselauncher
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -69,6 +72,8 @@ fun AppPreviewShelf(
     skin: Skin,
     focusEffects: Boolean,
     pageSize: Int = 5,
+    collapsed: Boolean = false,
+    onToggleCollapsed: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -109,7 +114,7 @@ fun AppPreviewShelf(
             )
         }
     }
-    if (selectedApp != null && selectedChannel != null && permissionGranted && (cards.isNotEmpty() || loading)) {
+    if (selectedApp != null && selectedChannel != null && permissionGranted) {
         Column(modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text(selectedApp.label, color = skin.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
@@ -121,7 +126,29 @@ fun AppPreviewShelf(
                 }
                 Spacer(Modifier.weight(1f))
                 if (loading) Text("Загрузка…", color = skin.faint, fontSize = 10.sp)
+                if (onToggleCollapsed != null) {
+                    Box(
+                        Modifier.size(34.dp).clip(CircleShape)
+                            .background(Color.White.copy(alpha = .07f))
+                            .border(1.dp, skin.accent.copy(alpha = .35f), CircleShape)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = onToggleCollapsed
+                            ).focusable(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(if (collapsed) "⌄" else "⌃", color = skin.accent, fontSize = 21.sp,
+                            fontWeight = FontWeight.Medium, lineHeight = 21.sp)
+                    }
+                }
             }
+            AnimatedVisibility(
+                visible = !collapsed,
+                enter = expandVertically(animationSpec = tween(220)) + fadeIn(tween(160)),
+                exit = shrinkVertically(animationSpec = tween(180)) + fadeOut(tween(120))
+            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
             if (cards.isNotEmpty()) {
                 val pages = remember(cards, visibleCount) { cards.chunked(visibleCount) }
                 LaunchedEffect(selectedApp.packageName, selectedChannel.id, visibleCount, pages.size) {
@@ -188,6 +215,7 @@ fun AppPreviewShelf(
                         }
                     }
                 }
+            }
             }
         }
     }
