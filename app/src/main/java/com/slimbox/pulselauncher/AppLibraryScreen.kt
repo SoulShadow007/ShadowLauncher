@@ -601,23 +601,24 @@ private fun AppGridTile16x9(
         label = "libraryTileScale"
     )
     val accent = item.accentColor ?: skin.accent
+    // Theme-specific silhouettes and vivid fallback surfaces, retaining the existing 16:9 grid cells.
     val shape = when (skin.shell) {
-        Shell.DECO -> CutCornerShape(12.dp)
-        Shell.CINEMA -> RoundedCornerShape(10.dp)
+        Shell.DECO -> CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp)
+        Shell.CINEMA -> RoundedCornerShape(8.dp)
         Shell.REELO_CINEMA -> RoundedCornerShape(14.dp)
-        Shell.OCEAN -> RoundedCornerShape(18.dp)
-        Shell.PLAYSTATION -> RoundedCornerShape(16.dp)
-        Shell.TVOS -> RoundedCornerShape(18.dp)
-        Shell.GRAPHITE -> RoundedCornerShape(14.dp)
+        Shell.OCEAN -> RoundedCornerShape(22.dp)
+        Shell.PLAYSTATION -> CutCornerShape(8.dp)
+        Shell.TVOS -> RoundedCornerShape(24.dp)
+        Shell.GRAPHITE -> RoundedCornerShape(16.dp)
     }
     val tileBackground = when (skin.shell) {
-        Shell.DECO -> Brush.linearGradient(listOf(Color(0xE6332719), Color(0xE61C1711), Color(0xF0100D09)))
-        Shell.CINEMA -> Brush.verticalGradient(listOf(Color(0xE6451321), Color(0xE6241019), Color(0xF0160A10)))
-        Shell.REELO_CINEMA -> Brush.linearGradient(listOf(Color(0xE6302832), Color(0xE61B1920), Color(0xF0111014)))
-        Shell.OCEAN -> Brush.linearGradient(listOf(Color(0xE614546A), Color(0xE60D3547), Color(0xF0071F2B)))
-        Shell.PLAYSTATION -> Brush.linearGradient(listOf(Color(0xE6203F88), Color(0xE6182B5A), Color(0xF0101B38)))
-        Shell.TVOS -> Brush.verticalGradient(listOf(Color(0xE63C465F), Color(0xE6202A40), Color(0xF0151B2A)))
-        Shell.GRAPHITE -> Brush.linearGradient(listOf(Color(0xE6252D38), Color(0xE6191F29), Color(0xF011151C)))
+        Shell.DECO -> Brush.linearGradient(listOf(Color(0xFF59452C), Color(0xFF352719), Color(0xFF21180F)))
+        Shell.CINEMA -> Brush.verticalGradient(listOf(Color(0xFF7A2638), Color(0xFF481827), Color(0xFF28101A)))
+        Shell.REELO_CINEMA -> Brush.linearGradient(listOf(Color(0xFF55515C), Color(0xFF35313D), Color(0xFF211F29)))
+        Shell.OCEAN -> Brush.linearGradient(listOf(Color(0xFF187B98), Color(0xFF10536E), Color(0xFF0A344A)))
+        Shell.PLAYSTATION -> Brush.linearGradient(listOf(Color(0xFF315CC4), Color(0xFF233F91), Color(0xFF17295F)))
+        Shell.TVOS -> Brush.verticalGradient(listOf(Color(0xFF596985), Color(0xFF34445F), Color(0xFF202D45)))
+        Shell.GRAPHITE -> Brush.linearGradient(listOf(Color(0xFF465361), Color(0xFF303B48), Color(0xFF1F2935)))
     }
 
     Column(
@@ -666,11 +667,6 @@ private fun AppGridTile16x9(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
-                Box(
-                    Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(listOf(Color(0x18000000), Color(0xD9080B10)))
-                    )
-                )
             } else {
                 Box(
                     Modifier.fillMaxSize().background(
@@ -717,9 +713,10 @@ private fun AppGridTile16x9(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xD9080B10))))
-                    .padding(horizontal = 10.dp, vertical = 7.dp)
+                    .padding(start = 8.dp, bottom = 7.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color.Black.copy(alpha = .46f))
+                    .padding(horizontal = 7.dp, vertical = 4.dp)
                     .then(if (focused) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier)
             )
         }
