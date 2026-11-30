@@ -216,6 +216,21 @@ suspend fun loadAppPreviewsForChannel(
     items
 }
 
+
+/**
+ * Compatibility bridge for the older launcher screen. It deliberately selects one
+ * real channel rather than merging unrelated channel programs into a synthetic feed.
+ */
+suspend fun loadAppPreviews(
+    context: Context,
+    packageName: String,
+    mode: PreviewMode
+): List<AppPreviewItem> {
+    if (mode == PreviewMode.OFF) return emptyList()
+    val channel = loadAppPreviewChannels(context, packageName).firstOrNull() ?: return emptyList()
+    return loadAppPreviewsForChannel(context, channel)
+}
+
 fun launchPreviewItem(context: Context, item: AppPreviewItem) {
     val target = try {
         item.intentUri?.takeIf { it.isNotBlank() }?.let {
