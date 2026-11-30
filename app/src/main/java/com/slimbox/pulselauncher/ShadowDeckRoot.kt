@@ -229,7 +229,7 @@ fun ShadowDeckRoot(homeTick: Int) {
     var weatherRefreshTick by remember { mutableStateOf(0) }
     var weatherRefreshing by remember { mutableStateOf(false) }
     var weatherRefreshError by remember { mutableStateOf("") }
-    var weatherUpdatedAt by remember { mutableLongStateOf(prefs.getLong("w_cache_saved_at", 0L)) }
+    var weatherUpdatedAt by remember { mutableStateOf(prefs.getLong("w_cache_saved_at", 0L)) }
     var city by remember { mutableStateOf(loadCity(prefs)) }
     var weather by remember { mutableStateOf(loadWeatherCache(prefs, city)) }
 
