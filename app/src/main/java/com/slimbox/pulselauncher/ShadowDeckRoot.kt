@@ -497,7 +497,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                 .fillMaxSize()
                 .background(Brush.verticalGradient(listOf(skin.bgTop ?: skin.bg, skin.bgBottom ?: skin.bg)))
                 .onPreviewKeyEvent { event ->
-                    if ((event.key == Key.Menu || event.key == Key.Settings) &&
+                    if ((event.key == Key.Menu) &&
                         event.type == KeyEventType.KeyDown && !showSettings && !showCityPicker &&
                         !showWeatherDialog && !showMediaPicker && contextMenuApp == null) {
                         showQuickPanel = true
