@@ -131,7 +131,7 @@ object Updater {
                 (0 until releases.length())
                     .map { releases.getJSONObject(it) }
                     .firstOrNull { it.optString("tag_name").startsWith("dev-build-") }
-                    ?: throw UpdateException("Пока нет dev-релиза. Дождитесь завершения CI-сборки ветки ultimate-redesign.")
+                    ?: throw UpdateException("Пока нет dev-релиза. Дождитесь завершения CI-сборки ветки shadowdeck-rebuild.")
             } else JSONObject(response)
 
             val tag = release.optString("tag_name")
@@ -143,20 +143,26 @@ object Updater {
             var id = 0L
             var size = 0L
             var digest = ""
+            var selectedPriority = Int.MAX_VALUE
             for (i in 0 until assets.length()) {
                 val asset = assets.getJSONObject(i)
-                // Старые релизы фактически опубликованы как app-release.apk:
-                // gh release create трактовал #SlimBox-Pulse.apk как часть пути, а не alias.
-                // Поддерживаем оба имени для совместимости со старыми и новыми релизами.
                 val assetName = asset.optString("name")
-                if (assetName == "SlimBox-Pulse.apk" || (assetName == "app-release.apk" && id == 0L)) {
-                    id = asset.getLong("id")
+                // Новое имя ShadowDeck имеет приоритет; старые имена оставлены
+                // для совместимости с уже опубликованными релизами.
+                val priority = when (assetName) {
+                    "ShadowDeck.apk" -> 0
+                    "SlimBox-Pulse.apk" -> 1
+                    "app-release.apk" -> 2
+                    else -> continue
+                }
+                if (priority < selectedPriority) {
+                    id = asset.optLong("id")
                     size = asset.optLong("size")
                     digest = asset.optString("digest")
-                    if (assetName == "SlimBox-Pulse.apk") break
+                    selectedPriority = priority
                 }
             }
-            if (id == 0L) throw UpdateException("В релизе нет файла SlimBox-Pulse.apk")
+            if (id == 0L) throw UpdateException("В релизе нет APK ShadowDeck.apk (или совместимого старого файла)")
             if (size <= 0L || size > MAX_APK_BYTES) throw UpdateException("Недопустимый размер APK в релизе")
             if (!digest.matches(Regex("(?i)^sha256:[0-9a-f]{64}$"))) throw UpdateException("У релиза нет SHA-256 от GitHub. Нужен новый релиз.")
             UpdateInfo(build, release.optString("name"), release.optString("body"), id, size, digest.substringAfter(":").uppercase(Locale.ROOT))
@@ -260,18 +266,32 @@ object Updater {
     fun install(context: Context, apk: File) {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        params.setAppPackageName(context.packageName)
+        params.setSize(apk.length())
         val id = installer.createSession(params)
-        installer.openSession(id).use { session ->
-            apk.inputStream().use { input ->
-                session.openWrite("pulse.apk", 0, apk.length()).use { out ->
-                    input.copyTo(out)
-                    session.fsync(out)
+        var committed = false
+        try {
+            installer.openSession(id).use { session ->
+                apk.inputStream().use { input ->
+                    session.openWrite("ShadowDeck.apk", 0, apk.length()).use { out ->
+                        input.copyTo(out)
+                        session.fsync(out)
+                    }
                 }
+                val intent = Intent(context, InstallReceiver::class.java)
+                // PackageInstaller добавляет результат операции в callback Intent,
+                // поэтому на Android 12+ PendingIntent должен оставаться mutable.
+                val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+                    (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+                val pending = PendingIntent.getBroadcast(context, id, intent, flags)
+                session.commit(pending.intentSender)
+                committed = true
             }
-            val intent = Intent(context, InstallReceiver::class.java)
-            val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
-            val pending = PendingIntent.getBroadcast(context, id, intent, flags)
-            session.commit(pending.intentSender)
+            // Файл уже скопирован в PackageInstaller session — освобождаем cache.
+            apk.delete()
+        } catch (e: Exception) {
+            if (!committed) runCatching { installer.abandonSession(id) }
+            throw e
         }
     }
 }
