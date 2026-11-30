@@ -28,6 +28,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.rememberScrollState
@@ -316,6 +318,7 @@ fun ShadowDeckSettingsDialog(
     onDismiss: () -> Unit
 ) {
     var section by remember { mutableStateOf(DeckSettingsSection.APPEARANCE) }
+    val firstSectionFocusRequester = remember { FocusRequester() }
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
@@ -330,12 +333,17 @@ fun ShadowDeckSettingsDialog(
                 .border(1.dp, skin.line.copy(alpha = .9f), skin.shape(22))
                 .padding(13.dp)
         ) {
+            LaunchedEffect(Unit) {
+                delay(160L)
+                runCatching { firstSectionFocusRequester.requestFocus() }
+            }
             Column(Modifier.width(40.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                DeckSettingsSection.entries.forEach { item ->
+                DeckSettingsSection.entries.forEachIndexed { index, item ->
                     val active = section == item
                     var focused by remember(item) { mutableStateOf(false) }
                     Box(
                         Modifier.padding(bottom = 7.dp).size(30.dp)
+                            .then(if (index == 0) Modifier.focusRequester(firstSectionFocusRequester) else Modifier)
                             .onFocusChanged { focused = it.isFocused }
                             .clip(RoundedCornerShape(13.dp))
                             .background(if (active || focused) skin.accent.copy(alpha = if (focused) .10f else .06f) else Color.White.copy(alpha = .018f))
