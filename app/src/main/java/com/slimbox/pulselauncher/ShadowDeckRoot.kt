@@ -315,6 +315,7 @@ fun ShadowDeckRoot(homeTick: Int) {
     var focusedHomeApp by remember { mutableStateOf<InstalledApp?>(null) }
     var previewChannels by remember { mutableStateOf<Map<String, List<AppPreviewChannel>>>(emptyMap()) }
     var selectedPreviewChannelIds by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
+    var collapsedPreviewPackages by remember { mutableStateOf(prefs.getStringSet("shadowdeck_collapsed_preview_apps", emptySet())?.toSet() ?: emptySet()) }
     var previewPageSize by remember { mutableIntStateOf(prefs.getInt("shadowdeck_preview_page_size", 5).coerceIn(3, 6)) }
 
     // Pause VideoView when launcher goes to background to free hardware video decoder.
@@ -716,6 +717,18 @@ fun ShadowDeckRoot(homeTick: Int) {
                                         skin = skin,
                                         focusEffects = focusEffects,
                                         pageSize = previewPageSize,
+                                        collapsed = activePreviewApp?.packageName in collapsedPreviewPackages,
+                                        onToggleCollapsed = activePreviewApp?.let { previewApp ->
+                                            {
+                                                val updated = if (previewApp.packageName in collapsedPreviewPackages) {
+                                                    collapsedPreviewPackages - previewApp.packageName
+                                                } else {
+                                                    collapsedPreviewPackages + previewApp.packageName
+                                                }
+                                                collapsedPreviewPackages = updated
+                                                prefs.edit().putStringSet("shadowdeck_collapsed_preview_apps", updated).apply()
+                                            }
+                                        },
                                         modifier = Modifier.padding(bottom = 10.dp)
                                     )
                                 }
