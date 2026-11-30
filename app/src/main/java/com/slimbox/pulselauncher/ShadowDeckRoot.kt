@@ -227,6 +227,9 @@ fun ShadowDeckRoot(homeTick: Int) {
 
     var showWeatherDialog by remember { mutableStateOf(false) }
     var weatherRefreshTick by remember { mutableStateOf(0) }
+    var weatherRefreshing by remember { mutableStateOf(false) }
+    var weatherRefreshError by remember { mutableStateOf("") }
+    var weatherUpdatedAt by remember { mutableLongStateOf(prefs.getLong("w_cache_saved_at", 0L)) }
     var city by remember { mutableStateOf(loadCity(prefs)) }
     var weather by remember { mutableStateOf(loadWeatherCache(prefs, city)) }
 
@@ -437,16 +440,23 @@ fun ShadowDeckRoot(homeTick: Int) {
     LaunchedEffect(city, weatherRefreshTick) {
         saveCity(prefs, city)
         while (true) {
+            weatherRefreshing = true
+            weatherRefreshError = ""
             try {
                 val fresh = WeatherRepo.fetch(city)
+                val savedAt = System.currentTimeMillis()
                 weather = fresh
-                prefs.edit()
-                    .putString("w_cache", fresh.toJson())
-                    .putLong("w_cache_saved_at", System.currentTimeMillis())
-                    .apply()
+                weatherUpdatedAt = savedAt
+                prefs.edit().putString("w_cache", fresh.toJson()).putLong("w_cache_saved_at", savedAt).apply()
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) { }
+            } catch (e: Exception) {
+                weatherRefreshError = when {
+                    e.message?.contains("Unable to resolve", true) == true -> "нет подключения к сети"
+                    e.message?.startsWith("HTTP") == true -> "сервис погоды недоступен"
+                    else -> "проверьте интернет-соединение"
+                }
+            } finally { weatherRefreshing = false }
             delay(30 * 60 * 1000L)
         }
     }
@@ -801,6 +811,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                     onToggleFavoriteBanners = { showFavoriteBanners = it; prefs.edit().putBoolean("shadowdeck_favorite_banners", it).apply() },
                     onWeatherPosition = { weatherPosition = it; prefs.edit().putString("shadowdeck_weather_position", it).apply() },
                     onSetDefaultLauncher = { context.startActivity(Intent(android.provider.Settings.ACTION_HOME_SETTINGS)) },
+                    onOpenAndroidSettings = { context.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) },
                     onOpenWeatherSettings = { showCityPicker = true; showSettings = false },
                     onPickImage = { mediaPickerKind = ShadowDeckMediaKind.IMAGE; showMediaPicker = true },
                     onPickVideo = { mediaPickerKind = ShadowDeckMediaKind.VIDEO; showMediaPicker = true },
@@ -835,8 +846,11 @@ fun ShadowDeckRoot(homeTick: Int) {
                     animated = animateWeather,
                     speed = 1f,
                     onChangeCity = { showWeatherDialog = false; showCityPicker = true },
-                    onRefresh = { weatherRefreshTick++ },
-                    onDismiss = { showWeatherDialog = false }
+                    onRefresh = { weatherRefreshError = ""; weatherRefreshing = true; weatherRefreshTick++ },
+                    onDismiss = { showWeatherDialog = false },
+                    refreshing = weatherRefreshing,
+                    refreshError = weatherRefreshError,
+                    lastUpdatedAt = weatherUpdatedAt
                 )
             }
 
@@ -1247,6 +1261,8 @@ private fun AppTileCard(
             Modifier.fillMaxWidth().height(1.dp).align(Alignment.TopCenter)
                 .background(Color.White.copy(alpha = if (focused) .34f else .12f))
         )
+        Box(Modifier.fillMaxSize().padding(2.dp).clip(shape).border(1.dp, Color.White.copy(alpha = if (focused) .24f else .09f), shape))
+        Box(Modifier.align(Alignment.TopEnd).padding(top = 1.dp, end = 12.dp).width(46.dp).height(2.dp).clip(RoundedCornerShape(50)).background(accent.copy(alpha = if (focused) .95f else .42f)))
         if (showLabel) {
             Text(
                 text = item.label,
