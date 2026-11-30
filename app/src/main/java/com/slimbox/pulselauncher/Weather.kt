@@ -260,6 +260,10 @@ fun saveCity(prefs: SharedPreferences, c: CityPick) {
 
 fun loadWeatherCache(prefs: SharedPreferences, city: CityPick): WeatherData? {
     val s = prefs.getString("w_cache", null) ?: return null
+    val savedAt = prefs.getLong("w_cache_saved_at", 0L)
+    val age = System.currentTimeMillis() - savedAt
+    // Не показываем прогноз, который мог устареть после длительного отсутствия сети.
+    if (savedAt <= 0L || age !in 0L..(12L * 60L * 60L * 1000L)) return null
     val w = WeatherData.fromJson(s) ?: return null
     return if (w.city == city.name) w else null
 }
