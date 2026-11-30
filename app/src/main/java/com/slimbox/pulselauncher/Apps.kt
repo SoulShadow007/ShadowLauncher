@@ -19,6 +19,14 @@ import android.net.VpnService
 import android.net.wifi.WifiManager
 import android.os.Environment
 import android.os.StatFs
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import android.os.SystemClock
 import android.provider.Settings
 import android.widget.Toast
@@ -281,6 +289,68 @@ inline fun <reified T : Enum<T>> T.next(): T {
     return all[(ordinal + 1) % all.size]
 }
 
+/**
+ * Шифрование токена обновлений ключом Android Keystore. Секрет не хранится
+ * открытым текстом в SharedPreferences и не переносится через резервную копию.
+ */
+private object UpdateTokenVault {
+    private const val KEY_ALIAS = "shadowdeck_update_token_v1"
+    private const val TRANSFORMATION = "AES/GCM/NoPadding"
+    private const val IV_LENGTH = 12
+
+    private fun existingKey(): SecretKey? = runCatching {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        store.getKey(KEY_ALIAS, null) as? SecretKey
+    }.getOrNull()
+
+    private fun getOrCreateKey(): SecretKey {
+        existingKey()?.let { return it }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
+    fun encrypt(value: String): String? = runCatching {
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        val payload = cipher.iv + encrypted
+        Base64.encodeToString(payload, Base64.NO_WRAP)
+    }.getOrNull()
+
+    fun decrypt(value: String): String? = runCatching {
+        val payload = Base64.decode(value, Base64.NO_WRAP)
+        require(payload.size > IV_LENGTH)
+        val key = existingKey() ?: throw IllegalStateException("Keystore key is missing")
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, payload.copyOfRange(0, IV_LENGTH)))
+        String(cipher.doFinal(payload.copyOfRange(IV_LENGTH, payload.size)), Charsets.UTF_8)
+    }.getOrNull()
+}
+
+private fun loadUpdateToken(prefs: SharedPreferences): String {
+    val encrypted = prefs.getString("s_update_token_enc", null)
+    if (!encrypted.isNullOrBlank()) return UpdateTokenVault.decrypt(encrypted).orEmpty()
+
+    // Однократная миграция старого значения из открытого SharedPreferences.
+    val legacy = prefs.getString("s_update_token", "").orEmpty()
+    if (legacy.isNotBlank()) {
+        UpdateTokenVault.encrypt(legacy)?.let { protected ->
+            prefs.edit().putString("s_update_token_enc", protected).remove("s_update_token").apply()
+        }
+    }
+    return legacy
+}
+
 /** Все настройки лаунчера. Ключи с префиксом s_ (кроме gif_uri). Сброс = удалить ключи и создать заново. */
 class LauncherSettings(private val prefs: SharedPreferences) {
 
@@ -333,10 +403,11 @@ class LauncherSettings(private val prefs: SharedPreferences) {
     var showNet by mutableStateOf(prefs.getBoolean("s_m_net", true))
     var showUptime by mutableStateOf(prefs.getBoolean("s_m_uptime", false))
     var netWidget by mutableStateOf(prefs.getBoolean("s_net_widget", true))
-    var updateToken by mutableStateOf(prefs.getString("s_update_token", "") ?: "")
+    var updateToken by mutableStateOf(loadUpdateToken(prefs))
 
     fun persist() {
-        prefs.edit()
+        val encryptedToken = if (updateToken.isBlank()) "" else UpdateTokenVault.encrypt(updateToken)
+        val editor = prefs.edit()
             .putString("s_tile_size", tileSize.name)
             .putString("s_tile_style", tileStyle.name)
             .putBoolean("s_tile_labels", tileLabels)
@@ -366,13 +437,17 @@ class LauncherSettings(private val prefs: SharedPreferences) {
             .putString("s_idle", idle.name)
             .putString("s_saver", saver.name)
             .putBoolean("s_net_widget", netWidget)
-            .putString("s_update_token", updateToken)
             .putBoolean("s_m_ram", showRam)
             .putBoolean("s_m_disk", showDisk)
             .putBoolean("s_m_temp", showTemp)
             .putBoolean("s_m_net", showNet)
             .putBoolean("s_m_uptime", showUptime)
-            .apply()
+        if (updateToken.isBlank()) {
+            editor.remove("s_update_token_enc").remove("s_update_token")
+        } else if (encryptedToken != null) {
+            editor.putString("s_update_token_enc", encryptedToken).remove("s_update_token")
+        }
+        editor.apply()
     }
 
     fun update(block: LauncherSettings.() -> Unit) {
