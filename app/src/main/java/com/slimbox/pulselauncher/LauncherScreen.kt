@@ -136,7 +136,7 @@ fun LauncherScreen(homeTick: Int) {
     var menuTargetApp by remember { mutableStateOf<InstalledApp?>(null) }
     var menuFromHome by remember { mutableStateOf(false) }
     var previewSettingsTarget by remember { mutableStateOf<InstalledApp?>(null) }
-    var previewMode by remember { mutableStateOf(PreviewMode.AUTO) }
+    var previewMode by remember { mutableStateOf(PreviewMode.POPULAR) }
     var previewItems by remember { mutableStateOf<List<AppPreviewItem>>(emptyList()) }
     var selectedPreview by remember { mutableStateOf<AppPreviewItem?>(null) }
     var previewLoading by remember { mutableStateOf(false) }
@@ -382,9 +382,9 @@ fun LauncherScreen(homeTick: Int) {
     LaunchedEffect(homePreviewApp?.packageName, settings.shell) {
         selectedPreview = null
         previewMode = if (settings.shell == Shell.REELO_CINEMA) {
-            PreviewMode.AUTO
+            PreviewMode.POPULAR
         } else {
-            homePreviewApp?.let { loadPreviewMode(prefs, it.packageName) } ?: PreviewMode.AUTO
+            homePreviewApp?.let { loadPreviewMode(prefs, it.packageName) } ?: PreviewMode.POPULAR
         }
     }
 
