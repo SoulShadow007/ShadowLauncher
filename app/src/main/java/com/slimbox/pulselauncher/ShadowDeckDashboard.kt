@@ -62,7 +62,7 @@ fun ShadowDeckWeatherHeader(
 ) {
     var clock by remember { mutableStateOf("--:--") }
     var date by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(clock24Hour) {
         while (true) {
             val now = Date()
             clock = SimpleDateFormat(if (clock24Hour) "HH:mm" else "h:mm a", Locale("ru")).format(now)
