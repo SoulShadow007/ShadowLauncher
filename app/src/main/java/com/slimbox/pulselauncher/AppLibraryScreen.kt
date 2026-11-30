@@ -601,6 +601,11 @@ private fun AppGridTile16x9(
         label = "libraryTileScale"
     )
     val accent = item.accentColor ?: skin.accent
+    val context = LocalContext.current
+    var banner by remember(item.packageName) { mutableStateOf(item.banner) }
+    LaunchedEffect(item.packageName) {
+        if (banner == null) banner = loadAppBanner(context, item.source)
+    }
     // Theme-specific silhouettes and vivid fallback surfaces, retaining the existing 16:9 grid cells.
     val shape = when (skin.shell) {
         Shell.DECO -> CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp)
@@ -660,9 +665,9 @@ private fun AppGridTile16x9(
                     shape = shape
                 )
         ) {
-            if (item.banner != null) {
+            if (banner != null) {
                 Image(
-                    bitmap = item.banner,
+                    bitmap = banner!!,
                     contentDescription = item.label,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
