@@ -1,6 +1,7 @@
 package com.slimbox.pulselauncher
 
 import android.content.Context
+import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -242,7 +243,7 @@ private fun WeatherDashboardCard(
 }
 
 private enum class DeckSettingsSection(val title: String, val subtitle: String) {
-    APPEARANCE("Оформление", "Темы, шрифты и фон"), SCREEN("Экран", "Масштаб и отображение"), WEATHER("Погода и часы", "Погода, город и прогноз"), APPS("Приложения", "Библиотека и избранное"), SYSTEM("Система", "Статус и запуск")
+    APPEARANCE("Оформление", "Темы, шрифты и фон"), SCREEN("Экран", "Масштаб и отображение"), WEATHER("Погода и часы", "Погода, город и прогноз"), APPS("Приложения", "Библиотека и избранное"), SYSTEM("Система", "Статус и запуск"), ADVANCED("Дополнительно", "Диагностика и системные функции")
 }
 
 @Composable
@@ -267,6 +268,12 @@ private fun DeckSectionGlyph(section: DeckSettingsSection, tint: Color) {
             DeckSettingsSection.SYSTEM -> {
                 drawCircle(tint,5.dp.toPx(),Offset(w*.5f,h*.5f),style=Stroke(2.dp.toPx())); drawCircle(tint,1.8.dp.toPx(),Offset(w*.5f,h*.5f))
                 repeat(8) { i -> val a=i*(Math.PI/4.0); drawLine(tint,Offset(w*.5f+kotlin.math.cos(a).toFloat()*w*.32f,h*.5f+kotlin.math.sin(a).toFloat()*h*.32f),Offset(w*.5f+kotlin.math.cos(a).toFloat()*w*.46f,h*.5f+kotlin.math.sin(a).toFloat()*h*.46f),2.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round) }
+            }
+            DeckSettingsSection.ADVANCED -> {
+                drawLine(tint, Offset(w*.18f,h*.28f), Offset(w*.82f,h*.28f), 2.dp.toPx(), cap=androidx.compose.ui.graphics.StrokeCap.Round)
+                drawLine(tint, Offset(w*.18f,h*.50f), Offset(w*.82f,h*.50f), 2.dp.toPx(), cap=androidx.compose.ui.graphics.StrokeCap.Round)
+                drawLine(tint, Offset(w*.18f,h*.72f), Offset(w*.82f,h*.72f), 2.dp.toPx(), cap=androidx.compose.ui.graphics.StrokeCap.Round)
+                drawCircle(tint, 2.5.dp.toPx(), Offset(w*.38f,h*.28f)); drawCircle(tint, 2.5.dp.toPx(), Offset(w*.65f,h*.50f)); drawCircle(tint, 2.5.dp.toPx(), Offset(w*.48f,h*.72f))
             }
         }
     }
@@ -307,6 +314,7 @@ fun ShadowDeckSettingsDialog(
     onToggleAppLabels: (Boolean) -> Unit,
     onToggleFavoriteBanners: (Boolean) -> Unit,
     onSetDefaultLauncher: () -> Unit,
+    onOpenAndroidSettings: () -> Unit,
     onOpenWeatherSettings: () -> Unit,
     onPickImage: () -> Unit,
     onPickVideo: () -> Unit,
@@ -450,6 +458,16 @@ fun ShadowDeckSettingsDialog(
                         SettingsToggleRow("VPN", "Отображать состояние VPN-подключения", showVpnStatus, skin.accent) { onToggleVpnStatus(!showVpnStatus) }
                         SettingsAction("ЛАУНЧЕР ПО УМОЛЧАНИЮ", skin.accent, onSetDefaultLauncher, Modifier.fillMaxWidth())
                         Text("Android откроет системный экран выбора приложения «Главный экран». Подтвердите ShadowDeck на телевизоре.", color = skin.faint, fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp))
+                    }
+                    DeckSettingsSection.ADVANCED -> {
+                        SettingsGroupTitle("ИНФОРМАЦИЯ ОБ УСТРОЙСТВЕ")
+                        Text("Устройство: ${Build.MANUFACTURER} ${Build.MODEL}", color = skin.text, fontSize = 12.sp, modifier = Modifier.padding(bottom = 5.dp))
+                        Text("Android ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}", color = skin.dim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 5.dp))
+                        Text("Интерфейс оптимизирован для экрана 16:9 и управления пультом D-pad.", color = skin.dim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 12.dp))
+                        SettingsGroupTitle("БЫСТРЫЕ ДЕЙСТВИЯ")
+                        SettingsAction("ОТКРЫТЬ НАСТРОЙКИ ANDROID", skin.accent, onOpenAndroidSettings, Modifier.fillMaxWidth())
+                        SettingsAction("ВЫБРАТЬ ЛАУНЧЕР ПО УМОЛЧАНИЮ", skin.accent, onSetDefaultLauncher, Modifier.fillMaxWidth().padding(top = 8.dp))
+                        Text("Доступные системные пункты зависят от прошивки телевизора.", color = skin.faint, fontSize = 10.sp, modifier = Modifier.padding(top = 10.dp))
                     }
                 }
             }
