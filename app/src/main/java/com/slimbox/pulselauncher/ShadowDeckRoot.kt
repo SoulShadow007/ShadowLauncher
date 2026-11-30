@@ -1061,16 +1061,25 @@ private fun AppTileCard(
         TileSize.M -> 92.dp
         TileSize.L -> 104.dp
     }
-    val shape = RoundedCornerShape(18.dp)
+    // Each shell has its own tile silhouette; the carousel's 16:9 sizing is unchanged.
+    val shape = when (skin.shell) {
+        Shell.DECO -> CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp)
+        Shell.CINEMA -> RoundedCornerShape(8.dp)
+        Shell.REELO_CINEMA -> RoundedCornerShape(14.dp)
+        Shell.OCEAN -> RoundedCornerShape(22.dp)
+        Shell.PLAYSTATION -> CutCornerShape(8.dp)
+        Shell.TVOS -> RoundedCornerShape(24.dp)
+        Shell.GRAPHITE -> RoundedCornerShape(16.dp)
+    }
     val accent = item.accentColor ?: skin.accent
     val tileBrush = when (skin.shell) {
-        Shell.DECO -> Brush.linearGradient(listOf(Color(0xD9362A1B), Color(0xD91C1711), Color(0xE6100D09)))
-        Shell.CINEMA -> Brush.verticalGradient(listOf(Color(0xD9451321), Color(0xD9241019), Color(0xE6160A10)))
-        Shell.REELO_CINEMA -> Brush.linearGradient(listOf(Color(0xD9302832), Color(0xD91B1920), Color(0xE6111014)))
-        Shell.OCEAN -> Brush.linearGradient(listOf(Color(0xD914546A), Color(0xD90D3547), Color(0xE6071F2B)))
-        Shell.PLAYSTATION -> Brush.linearGradient(listOf(Color(0xD9203F88), Color(0xD9182B5A), Color(0xE6101B38)))
-        Shell.TVOS -> Brush.verticalGradient(listOf(Color(0xE63C465F), Color(0xE6202A40), Color(0xE6151B2A)))
-        Shell.GRAPHITE -> Brush.linearGradient(listOf(Color(0xE6252D38), Color(0xE6191F29), Color(0xE611151C)))
+        Shell.DECO -> Brush.linearGradient(listOf(Color(0xFF59452C), Color(0xFF352719), Color(0xFF21180F)))
+        Shell.CINEMA -> Brush.verticalGradient(listOf(Color(0xFF7A2638), Color(0xFF481827), Color(0xFF28101A)))
+        Shell.REELO_CINEMA -> Brush.linearGradient(listOf(Color(0xFF55515C), Color(0xFF35313D), Color(0xFF211F29)))
+        Shell.OCEAN -> Brush.linearGradient(listOf(Color(0xFF187B98), Color(0xFF10536E), Color(0xFF0A344A)))
+        Shell.PLAYSTATION -> Brush.linearGradient(listOf(Color(0xFF315CC4), Color(0xFF233F91), Color(0xFF17295F)))
+        Shell.TVOS -> Brush.verticalGradient(listOf(Color(0xFF596985), Color(0xFF34445F), Color(0xFF202D45)))
+        Shell.GRAPHITE -> Brush.linearGradient(listOf(Color(0xFF465361), Color(0xFF303B48), Color(0xFF1F2935)))
     }
 
     Box(
@@ -1114,11 +1123,6 @@ private fun AppTileCard(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(listOf(Color(0x22000000), Color(0xD9080B10)))
-                )
-            )
         } else {
             Box(
                 Modifier.fillMaxSize().background(
@@ -1158,8 +1162,10 @@ private fun AppTileCard(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .padding(horizontal = 11.dp, vertical = 8.dp)
+                    .padding(start = 9.dp, bottom = 7.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color.Black.copy(alpha = .46f))
+                    .padding(horizontal = 7.dp, vertical = 4.dp)
             )
         }
     }
