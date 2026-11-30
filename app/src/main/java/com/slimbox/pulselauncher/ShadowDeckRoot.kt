@@ -271,6 +271,28 @@ fun ShadowDeckRoot(homeTick: Int) {
             prefs.edit().putString("shadowdeck_wallpaper_folder_uri", wallpaperFolderUri).apply()
         }
     }
+    val tvListingsPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        prefs.edit().putBoolean("shadowdeck_tv_listings_granted", granted).apply()
+    }
+
+    LaunchedEffect(Unit) {
+        val permission = "android.permission.READ_TV_LISTINGS"
+        val alreadyGranted = context.checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val providerDeclaresPermission = runCatching {
+            context.packageManager.getPermissionInfo(permission, 0)
+        }.isSuccess
+        if (android.os.Build.VERSION.SDK_INT >= 26 &&
+            !alreadyGranted &&
+            providerDeclaresPermission &&
+            !prefs.getBoolean("shadowdeck_tv_permission_prompted", false)
+        ) {
+            prefs.edit().putBoolean("shadowdeck_tv_permission_prompted", true).apply()
+            delay(700L)
+            tvListingsPermissionLauncher.launch(permission)
+        }
+    }
 
     var apps by remember { mutableStateOf<List<InstalledApp>>(emptyList()) }
     var pinnedPackages by remember { mutableStateOf(loadPinned(prefs)) }
