@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.AnimatedContent
 import android.net.Uri
+import android.os.SystemClock
 import android.widget.VideoView
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -267,6 +268,9 @@ fun ShadowDeckRoot(homeTick: Int) {
     var loading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf(false) }
     var appsRefreshTick by remember { mutableStateOf(0) }
+    var hasCompletedAppsScan by remember { mutableStateOf(false) }
+    var handledAppsRefreshTick by remember { mutableIntStateOf(-1) }
+    var lastAppsRefreshAt by remember { mutableStateOf(0L) }
 
     var contextMenuApp by remember { mutableStateOf<InstalledApp?>(null) }
     var contextMenuFromHome by remember { mutableStateOf(false) }
@@ -316,15 +320,29 @@ fun ShadowDeckRoot(homeTick: Int) {
     }
 
     LaunchedEffect(homeTick, appsRefreshTick) {
-        loading = true
-        loadError = false
+        val now = SystemClock.elapsedRealtime()
+        val explicitRefresh = appsRefreshTick != handledAppsRefreshTick
+        val initialScan = !hasCompletedAppsScan
+        // HOME intents can arrive repeatedly while navigating the launcher. Refresh at
+        // most once per minute unless the user explicitly requests an app rescan.
+        val periodicRefreshDue = lastAppsRefreshAt == 0L || now - lastAppsRefreshAt >= 60_000L
+        if (!initialScan && !explicitRefresh && !periodicRefreshDue) return@LaunchedEffect
+
+        handledAppsRefreshTick = appsRefreshTick
+        val showInitialLoading = apps.isEmpty()
+        if (showInitialLoading) loading = true
+        if (showInitialLoading) loadError = false
         try {
-            apps = scanDeviceApps(context, DeckAccent)
+            val refreshedApps = scanDeviceApps(context, DeckAccent)
+            apps = refreshedApps
             pinnedPackages = loadPinned(prefs)
             hiddenPackages = prefs.getStringSet("shadowdeck_hidden_apps", emptySet())?.toSet() ?: emptySet()
-            launchCounts = apps.associate { it.packageName to prefs.getInt("shadowdeck_launch_count_${it.packageName}", 0) }
+            launchCounts = refreshedApps.associate { it.packageName to prefs.getInt("shadowdeck_launch_count_${it.packageName}", 0) }
+            hasCompletedAppsScan = true
+            lastAppsRefreshAt = SystemClock.elapsedRealtime()
+            loadError = false
         } catch (_: Exception) {
-            loadError = true
+            if (apps.isEmpty()) loadError = true
         } finally {
             loading = false
         }
@@ -422,7 +440,10 @@ fun ShadowDeckRoot(homeTick: Int) {
             try {
                 val fresh = WeatherRepo.fetch(city)
                 weather = fresh
-                prefs.edit().putString("w_cache", fresh.toJson()).apply()
+                prefs.edit()
+                    .putString("w_cache", fresh.toJson())
+                    .putLong("w_cache_saved_at", System.currentTimeMillis())
+                    .apply()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) { }
@@ -822,7 +843,7 @@ fun ShadowDeckRoot(homeTick: Int) {
             if (showCityPicker) {
                 CityPickerDialog(
                     accent = skin.accent,
-                    onPick = { city = it; showCityPicker = false },
+                    onPick = { city = it; weather = null; showCityPicker = false },
                     onDismiss = { showCityPicker = false }
                 )
             }
@@ -1141,6 +1162,11 @@ private fun AppTileCard(
         Shell.GRAPHITE -> RoundedCornerShape(16.dp)
     }
     val accent = item.accentColor ?: skin.accent
+    val context = LocalContext.current
+    var banner by remember(item.packageName) { mutableStateOf(item.banner) }
+    LaunchedEffect(item.packageName, showBanner) {
+        if (showBanner && banner == null) banner = loadAppBanner(context, item.source)
+    }
     val tileBrush = when (skin.shell) {
         Shell.DECO -> Brush.linearGradient(listOf(Color(0xFF59452C), Color(0xFF352719), Color(0xFF21180F)))
         Shell.CINEMA -> Brush.verticalGradient(listOf(Color(0xFF7A2638), Color(0xFF481827), Color(0xFF28101A)))
@@ -1185,9 +1211,9 @@ private fun AppTileCard(
             .tvLongClickable(onClick = onClick, onLongClick = onLongClick)
             .focusable()
     ) {
-        if (showBanner && item.banner != null) {
+        if (showBanner && banner != null) {
             Image(
-                bitmap = item.banner,
+                bitmap = banner!!,
                 contentDescription = item.label,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
