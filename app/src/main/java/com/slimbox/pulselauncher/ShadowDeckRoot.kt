@@ -271,9 +271,11 @@ fun ShadowDeckRoot(homeTick: Int) {
             prefs.edit().putString("shadowdeck_wallpaper_folder_uri", wallpaperFolderUri).apply()
         }
     }
+    var tvListingsGranted by remember { mutableStateOf(hasTvListingsPermission(context)) }
     val tvListingsPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
+        tvListingsGranted = granted
         prefs.edit().putBoolean("shadowdeck_tv_listings_granted", granted).apply()
     }
 
@@ -677,6 +679,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                                     AppPreviewShelf(
                                         app = activePreviewApp,
                                         mode = activePreviewMode,
+                                        permissionGranted = tvListingsGranted,
                                         skin = skin,
                                         focusEffects = focusEffects,
                                         modifier = Modifier.padding(bottom = 10.dp)
