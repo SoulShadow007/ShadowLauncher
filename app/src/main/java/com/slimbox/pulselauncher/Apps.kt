@@ -406,16 +406,17 @@ data class InstalledApp(
 private data class AppVisualCacheEntry(
     val lastUpdateTime: Long,
     val icon: ImageBitmap,
-    val banner: ImageBitmap?,
+    var banner: ImageBitmap?,
     val dominantColor: Color,
-    val bannerBg: Color
+    val bannerBg: Color,
+    var bannerLoaded: Boolean
 )
 
-// Ограниченный LRU-кэш: повторное сканирование не перерисовывает иконки,
-// баннеры и не запускает Palette для тех же версий приложений.
-private val appVisualCache = object : LinkedHashMap<String, AppVisualCacheEntry>(48, 0.75f, true) {
+// Ограниченный LRU-кэш визуальных ресурсов. Баннеры загружаются только для
+// отображаемой страницы, чтобы не держать десятки крупных Bitmap на слабых ТВ.
+private val appVisualCache = object : LinkedHashMap<String, AppVisualCacheEntry>(32, 0.75f, true) {
     override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, AppVisualCacheEntry>?): Boolean =
-        size > 48
+        size > 32
 }
 
 /** Приложения, которые по умолчанию идут первыми (если порядок ещё не сохранён). */
@@ -456,22 +457,52 @@ suspend fun scanDeviceApps(context: Context, fallbackAccent: Color): List<Instal
                 if (cached != null) {
                     list.add(InstalledApp(label, pkg, cached.icon, cached.banner, cached.dominantColor, isSys, cached.bannerBg, firstInstallTime))
                 } else {
-                    val iconBitmap = renderDrawable(info.loadIcon(pm), 192, 192) ?: continue
-                    val bannerDrawable = try { appInfo.loadBanner(pm) } catch (_: Exception) { null }
-                    val bannerBitmap = bannerDrawable?.let { renderDrawable(it, 400, 225) }
+                    // Иконка компактная: фактический размер плитки существенно меньше 128 dp.
+                    // Баннер не декодируем во время общего сканирования — он нужен только
+                    // для текущей страницы главного экрана или библиотеки.
+                    val iconBitmap = renderDrawable(info.loadIcon(pm), 128, 128) ?: continue
                     val color = pickVibrantColor(iconBitmap, fallbackAccent)
                     val icon = iconBitmap.asImageBitmap()
-                    val banner = bannerBitmap?.asImageBitmap()
-                    val bannerBg = if (bannerBitmap != null) edgeColor(bannerBitmap, color) else color
-                    val visual = AppVisualCacheEntry(packageUpdateTime, icon, banner, color, bannerBg)
+                    val visual = AppVisualCacheEntry(packageUpdateTime, icon, null, color, color, false)
                     synchronized(appVisualCache) { appVisualCache[pkg] = visual }
-                    list.add(InstalledApp(label, pkg, icon, banner, color, isSys, bannerBg, firstInstallTime))
+                    list.add(InstalledApp(label, pkg, icon, null, color, isSys, color, firstInstallTime))
                 }
             } catch (_: Exception) {
                 // пропускаем «битое» приложение
             }
         }
         list.sortedBy { it.label.lowercase(Locale.getDefault()) }
+    }
+
+/**
+ * Загружает баннер только по запросу видимой плитки. Отсутствие баннера тоже
+ * кэшируется, чтобы не обращаться к PackageManager при каждой перерисовке.
+ */
+suspend fun loadAppBanner(context: Context, app: InstalledApp): ImageBitmap? =
+    withContext(Dispatchers.IO) {
+        val pm = context.packageManager
+        val packageInfo = try { pm.getPackageInfo(app.packageName, 0) } catch (_: Exception) { return@withContext null }
+        val updateTime = packageInfo.lastUpdateTime
+        val cached = synchronized(appVisualCache) {
+            appVisualCache[app.packageName]?.takeIf { it.lastUpdateTime == updateTime }
+        }
+        if (cached?.bannerLoaded == true) return@withContext cached.banner
+
+        val banner = try {
+            val appInfo = pm.getApplicationInfo(app.packageName, 0)
+            appInfo.loadBanner(pm)?.let { drawable ->
+                renderDrawable(drawable, 320, 180)?.asImageBitmap()
+            }
+        } catch (_: Exception) {
+            null
+        }
+        synchronized(appVisualCache) {
+            appVisualCache[app.packageName]?.takeIf { it.lastUpdateTime == updateTime }?.let {
+                it.banner = banner
+                it.bannerLoaded = true
+            }
+        }
+        banner
     }
 
 /** Рисует Drawable в Bitmap, сохраняя пропорции и вписывая в maxW x maxH. */
