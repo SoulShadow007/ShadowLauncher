@@ -65,6 +65,7 @@ fun AppPreviewShelf(
     app: InstalledApp?,
     channel: AppPreviewChannel?,
     permissionGranted: Boolean,
+    channelsLoaded: Boolean,
     skin: Skin,
     focusEffects: Boolean,
     pageSize: Int = 5,
@@ -94,6 +95,20 @@ fun AppPreviewShelf(
 
     val selectedApp = app
     val selectedChannel = channel
+    if (selectedApp != null && permissionGranted && channelsLoaded && selectedChannel == null) {
+        Row(
+            modifier = modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "${selectedApp.label} · приложение не опубликовало каналы Android TV",
+                color = skin.faint,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
     if (selectedApp != null && selectedChannel != null && permissionGranted && (cards.isNotEmpty() || loading)) {
         Column(modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {

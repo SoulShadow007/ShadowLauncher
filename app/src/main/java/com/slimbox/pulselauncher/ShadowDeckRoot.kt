@@ -712,6 +712,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                                         app = activePreviewApp,
                                         channel = activePreviewChannel,
                                         permissionGranted = tvListingsGranted,
+                                        channelsLoaded = activePreviewApp?.let { previewChannels.containsKey(it.packageName) } == true,
                                         skin = skin,
                                         focusEffects = focusEffects,
                                         pageSize = previewPageSize,
