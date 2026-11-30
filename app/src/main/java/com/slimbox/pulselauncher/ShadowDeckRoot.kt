@@ -207,6 +207,14 @@ fun ShadowDeckRoot(homeTick: Int) {
     }
 
     var showSettings by remember { mutableStateOf(false) }
+    var showQuickPanel by remember { mutableStateOf(false) }
+    var showTileEditor by remember { mutableStateOf(false) }
+    var tileCorner by remember { mutableStateOf(runCatching { TileCorner.valueOf(prefs.getString("shadowdeck_tile_corner", TileCorner.AUTO.name) ?: TileCorner.AUTO.name) }.getOrDefault(TileCorner.AUTO)) }
+    var tileFocusScale by remember { mutableStateOf(runCatching { FocusScale.valueOf(prefs.getString("shadowdeck_tile_focus_scale", FocusScale.LIGHT.name) ?: FocusScale.LIGHT.name) }.getOrDefault(FocusScale.LIGHT)) }
+    var tileAnimationSpeed by remember { mutableStateOf(runCatching { AnimSpeed.valueOf(prefs.getString("shadowdeck_tile_animation_speed", AnimSpeed.NORMAL.name) ?: AnimSpeed.NORMAL.name) }.getOrDefault(AnimSpeed.NORMAL)) }
+    var tileFinish by remember { mutableStateOf(runCatching { DeckTileFinish.valueOf(prefs.getString("shadowdeck_tile_finish", DeckTileFinish.THEME.name) ?: DeckTileFinish.THEME.name) }.getOrDefault(DeckTileFinish.THEME)) }
+    var smartCardsEnabled by remember { mutableStateOf(prefs.getBoolean("shadowdeck_smart_cards", true)) }
+    var recentPackages by remember { mutableStateOf(prefs.getString("shadowdeck_recent_apps", "").orEmpty().split("|").filter { it.isNotBlank() }) }
     var showCityPicker by remember { mutableStateOf(false) }
     var showWeather by remember { mutableStateOf(prefs.getBoolean("shadowdeck_show_weather", true)) }
     var showSystemStats by remember { mutableStateOf(prefs.getBoolean("shadowdeck_show_system_stats", true)) }
@@ -295,6 +303,11 @@ fun ShadowDeckRoot(homeTick: Int) {
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
         }
+    }
+
+    fun recordAppLaunch(packageName: String) {
+        recentPackages = (listOf(packageName) + recentPackages.filterNot { it == packageName }).take(8)
+        prefs.edit().putString("shadowdeck_recent_apps", recentPackages.joinToString("|")).apply()
     }
 
     LaunchedEffect(Unit) { runCatching { initialFocus.requestFocus() } }
@@ -464,6 +477,8 @@ fun ShadowDeckRoot(homeTick: Int) {
     BackHandler(enabled = contextMenuApp == null) {
         when {
             favoriteReorderMode -> favoriteReorderMode = false
+            showQuickPanel -> showQuickPanel = false
+            showTileEditor -> showTileEditor = false
             showMediaPicker -> showMediaPicker = false
             showCityPicker -> showCityPicker = false
             showWeatherDialog -> showWeatherDialog = false
@@ -481,6 +496,14 @@ fun ShadowDeckRoot(homeTick: Int) {
             modifier = Modifier
                 .fillMaxSize()
                 .background(Brush.verticalGradient(listOf(skin.bgTop ?: skin.bg, skin.bgBottom ?: skin.bg)))
+                .onPreviewKeyEvent { event ->
+                    if ((event.key == Key.Menu || event.key == Key.Settings) &&
+                        event.type == KeyEventType.KeyDown && !showSettings && !showCityPicker &&
+                        !showWeatherDialog && !showMediaPicker && contextMenuApp == null) {
+                        showQuickPanel = true
+                        true
+                    } else false
+                }
         ) {
             if (displayedVideoUri.isBlank() && displayedWallpaperUri.isBlank() && wallpaperFolderUri.isBlank()) {
                 ThemeBackdrop(skin)
@@ -612,6 +635,20 @@ fun ShadowDeckRoot(homeTick: Int) {
                         ShadowDeckDestination.HOME -> {
                             Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
                                 Spacer(Modifier.fillMaxWidth().weight(1f))
+                                if (smartCardsEnabled) {
+                                    ShadowDeckSmartCardsRow(
+                                        apps = apps,
+                                        recentPackages = recentPackages,
+                                        skin = skin,
+                                        onLaunch = { app ->
+                                            recordAppLaunch(app.packageName)
+                                            val nextCount = (launchCounts[app.packageName] ?: 0) + 1
+                                            prefs.edit().putInt("shadowdeck_launch_count_${app.packageName}", nextCount).apply()
+                                            launchCounts = launchCounts + (app.packageName to nextCount)
+                                            launchPackage(context, app.packageName)
+                                        }
+                                    )
+                                }
                                 when {
                                     loading -> Box(Modifier.fillMaxWidth().height(112.dp), contentAlignment = Alignment.Center) { LoadingState() }
                                     loadError -> EmptyState("Не удалось загрузить приложения", "Попробуйте вернуться на главный экран.")
@@ -624,6 +661,10 @@ fun ShadowDeckRoot(homeTick: Int) {
                                         showLabels = showAppLabels,
                                         showBanners = showFavoriteBanners,
                                         focusEffects = focusEffects,
+                                        tileCorner = tileCorner,
+                                        tileFocusScale = tileFocusScale,
+                                        tileAnimationSpeed = tileAnimationSpeed,
+                                        tileFinish = tileFinish,
                                         reorderMode = favoriteReorderMode,
                                         onReorder = { fromIndex, delta ->
                                             val toIndex = fromIndex + delta
@@ -642,6 +683,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                                                 val nextCount = (launchCounts[app.packageName] ?: 0) + 1
                                                 prefs.edit().putInt("shadowdeck_launch_count_${app.packageName}", nextCount).apply()
                                                 launchCounts = launchCounts + (app.packageName to nextCount)
+                                                recordAppLaunch(app.packageName)
                                                 launchPackage(context, app.packageName)
                                             }
                                         },
@@ -716,6 +758,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                         val nextCount = (launchCounts[target.packageName] ?: 0) + 1
                         prefs.edit().putInt("shadowdeck_launch_count_${target.packageName}", nextCount).apply()
                         launchCounts = launchCounts + (target.packageName to nextCount)
+                        recordAppLaunch(target.packageName)
                         contextMenuApp = null
                         launchPackage(context, target.packageName)
                     },
@@ -756,6 +799,34 @@ fun ShadowDeckRoot(homeTick: Int) {
                 )
             }
 
+            if (showQuickPanel) {
+                ShadowDeckQuickPanel(
+                    skin = skin,
+                    onOpenHome = { destination = ShadowDeckDestination.HOME; showQuickPanel = false; runCatching { initialFocus.requestFocus() } },
+                    onOpenApps = { destination = ShadowDeckDestination.APPS; showQuickPanel = false },
+                    onOpenSettings = { showQuickPanel = false; showSettings = true },
+                    onRefreshApps = { appsRefreshTick++; showQuickPanel = false },
+                    onOpenTileEditor = { showQuickPanel = false; showTileEditor = true },
+                    onOpenAndroidSettings = { showQuickPanel = false; runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) } },
+                    onDismiss = { showQuickPanel = false }
+                )
+            }
+
+            if (showTileEditor) {
+                ShadowDeckTileEditor(
+                    skin = skin,
+                    corner = tileCorner,
+                    focusScale = tileFocusScale,
+                    animationSpeed = tileAnimationSpeed,
+                    finish = tileFinish,
+                    onCorner = { tileCorner = it; prefs.edit().putString("shadowdeck_tile_corner", it.name).apply() },
+                    onFocusScale = { tileFocusScale = it; prefs.edit().putString("shadowdeck_tile_focus_scale", it.name).apply() },
+                    onAnimationSpeed = { tileAnimationSpeed = it; prefs.edit().putString("shadowdeck_tile_animation_speed", it.name).apply() },
+                    onFinish = { tileFinish = it; prefs.edit().putString("shadowdeck_tile_finish", it.name).apply() },
+                    onDismiss = { showTileEditor = false }
+                )
+            }
+
             if (showSettings) {
                 ShadowDeckSettingsDialog(
                     skin = skin,
@@ -778,6 +849,9 @@ fun ShadowDeckRoot(homeTick: Int) {
                     showThermals = showThermals,
                     showTraffic = showTraffic,
                     showVpnStatus = showVpnStatus,
+                    smartCardsEnabled = smartCardsEnabled,
+                    onToggleSmartCards = { smartCardsEnabled = it; prefs.edit().putBoolean("shadowdeck_smart_cards", it).apply() },
+                    onOpenTileEditor = { showSettings = false; showTileEditor = true },
                     onAppSortMode = { appSortMode = it; prefs.edit().putString("shadowdeck_app_sort", it).apply() },
                     onRefreshApps = { appsRefreshTick++ },
                     onTogglePinnedOnly = { showPinnedOnly = it; prefs.edit().putBoolean("shadowdeck_pinned_only", it).apply() },
@@ -948,6 +1022,10 @@ private fun AppCarousel(
     showLabels: Boolean,
     showBanners: Boolean,
     focusEffects: Boolean,
+    tileCorner: TileCorner,
+    tileFocusScale: FocusScale,
+    tileAnimationSpeed: AnimSpeed,
+    tileFinish: DeckTileFinish,
     reorderMode: Boolean,
     onReorder: (Int, Int) -> Unit,
     onAppClick: (InstalledApp) -> Unit,
@@ -1059,6 +1137,10 @@ private fun AppCarousel(
                             showLabel = showLabels,
                             showBanner = showBanners,
                             focusEffects = focusEffects,
+                            tileCorner = tileCorner,
+                            tileFocusScale = tileFocusScale,
+                            tileAnimationSpeed = tileAnimationSpeed,
+                            tileFinish = tileFinish,
                             focusRequester = requester,
                             onMoveLeft = {
                                 if (reorderMode) {
@@ -1148,6 +1230,10 @@ private fun AppTileCard(
     showLabel: Boolean,
     showBanner: Boolean,
     focusEffects: Boolean,
+    tileCorner: TileCorner,
+    tileFocusScale: FocusScale,
+    tileAnimationSpeed: AnimSpeed,
+    tileFinish: DeckTileFinish,
     focusRequester: FocusRequester,
     onMoveLeft: () -> Boolean,
     onMoveRight: () -> Boolean,
@@ -1156,8 +1242,8 @@ private fun AppTileCard(
 ) {
     var focused by remember(item.packageName) { mutableStateOf(false) }
     val focusScale by animateFloatAsState(
-        targetValue = if (focused && focusEffects) 1.10f else 1f,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 340f),
+        targetValue = if (focused && focusEffects) tileFocusScale.value else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 340f * tileAnimationSpeed.factor),
         label = "favoriteTileScale"
     )
     val cardHeight = when (tileSize) {
@@ -1166,7 +1252,7 @@ private fun AppTileCard(
         TileSize.L -> 104.dp
     }
     // Each shell has its own tile silhouette; the carousel's 16:9 sizing is unchanged.
-    val shape = when (skin.shell) {
+    val themeShape = when (skin.shell) {
         Shell.DECO -> CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp)
         Shell.CINEMA -> RoundedCornerShape(8.dp)
         Shell.REELO_CINEMA -> RoundedCornerShape(14.dp)
@@ -1175,13 +1261,19 @@ private fun AppTileCard(
         Shell.TVOS -> RoundedCornerShape(24.dp)
         Shell.GRAPHITE -> RoundedCornerShape(16.dp)
     }
+    val shape = when (tileCorner) {
+        TileCorner.AUTO -> themeShape
+        TileCorner.SHARP -> RoundedCornerShape(5.dp)
+        TileCorner.SOFT -> RoundedCornerShape(14.dp)
+        TileCorner.ROUND -> RoundedCornerShape(25.dp)
+    }
     val accent = item.accentColor ?: skin.accent
     val context = LocalContext.current
     var banner by remember(item.packageName) { mutableStateOf(item.banner) }
     LaunchedEffect(item.packageName, showBanner) {
         if (showBanner && banner == null) banner = loadAppBanner(context, item.source)
     }
-    val tileBrush = when (skin.shell) {
+    val themeBrush = when (skin.shell) {
         Shell.DECO -> Brush.linearGradient(listOf(Color(0xFF59452C), Color(0xFF352719), Color(0xFF21180F)))
         Shell.CINEMA -> Brush.verticalGradient(listOf(Color(0xFF7A2638), Color(0xFF481827), Color(0xFF28101A)))
         Shell.REELO_CINEMA -> Brush.linearGradient(listOf(Color(0xFF55515C), Color(0xFF35313D), Color(0xFF211F29)))
@@ -1189,6 +1281,12 @@ private fun AppTileCard(
         Shell.PLAYSTATION -> Brush.linearGradient(listOf(Color(0xFF315CC4), Color(0xFF233F91), Color(0xFF17295F)))
         Shell.TVOS -> Brush.verticalGradient(listOf(Color(0xFF596985), Color(0xFF34445F), Color(0xFF202D45)))
         Shell.GRAPHITE -> Brush.linearGradient(listOf(Color(0xFF465361), Color(0xFF303B48), Color(0xFF1F2935)))
+    }
+    val tileBrush = when (tileFinish) {
+        DeckTileFinish.THEME -> themeBrush
+        DeckTileFinish.GLASS -> Brush.linearGradient(listOf(skin.surface.copy(alpha = .82f), skin.surface.copy(alpha = .52f), skin.bg.copy(alpha = .78f)))
+        DeckTileFinish.EDGE -> Brush.verticalGradient(listOf(skin.surface.copy(alpha = .94f), skin.bg.copy(alpha = .92f)))
+        DeckTileFinish.NEON -> Brush.radialGradient(listOf(accent.copy(alpha = .42f), skin.surface, skin.bg))
     }
 
     Box(
@@ -1219,8 +1317,15 @@ private fun AppTileCard(
             .clip(shape)
             .background(tileBrush)
             .then(
-                if (focused) Modifier.border(2.dp, accent, shape)
-                else Modifier.border(1.dp, Color.White.copy(alpha = .16f), shape)
+                Modifier.border(
+                    width = if (focused) 2.dp else if (tileFinish == DeckTileFinish.EDGE) 1.5.dp else 1.dp,
+                    color = when (tileFinish) {
+                        DeckTileFinish.EDGE -> accent.copy(alpha = if (focused) 1f else .68f)
+                        DeckTileFinish.NEON -> accent.copy(alpha = if (focused) 1f else .42f)
+                        else -> if (focused) accent else Color.White.copy(alpha = .16f)
+                    },
+                    shape = shape
+                )
             )
             .tvLongClickable(onClick = onClick, onLongClick = onLongClick)
             .focusable()
