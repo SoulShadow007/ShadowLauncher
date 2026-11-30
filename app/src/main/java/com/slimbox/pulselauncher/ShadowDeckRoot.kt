@@ -226,6 +226,17 @@ fun ShadowDeckRoot(homeTick: Int) {
 
     LaunchedEffect(Unit) { runCatching { initialFocus.requestFocus() } }
 
+    // When settings close, explicitly return DPAD focus to the launcher's Home tab.
+    // This also avoids relying on focus restoration through an embedded Android View.
+    LaunchedEffect(showSettings) {
+        if (!showSettings) {
+            delay(140L)
+            if (!showCityPicker && !showWeatherDialog) {
+                runCatching { initialFocus.requestFocus() }
+            }
+        }
+    }
+
     LaunchedEffect(contextMenuApp) {
         if (contextMenuApp == null) {
             val requester = contextMenuFocusRequester
@@ -380,8 +391,15 @@ fun ShadowDeckRoot(homeTick: Int) {
                     factory = { ctx ->
                         VideoView(ctx).also { view ->
                             videoViewRef = view
+                            // VideoView is focusable by default on Android TV. Keep it strictly
+                            // as a background surface so it cannot steal DPAD focus from Compose.
+                            view.isFocusable = false
+                            view.isFocusableInTouchMode = false
+                            view.clearFocus()
                             view.tag = displayedVideoUri
                             view.setVideoURI(Uri.parse(displayedVideoUri))
+                            view.isFocusable = false
+                            view.isFocusableInTouchMode = false
                             view.setOnPreparedListener { player ->
                                 player.isLooping = true
                                 player.setVolume(0f, 0f)
