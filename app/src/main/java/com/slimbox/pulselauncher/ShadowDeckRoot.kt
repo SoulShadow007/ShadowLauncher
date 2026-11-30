@@ -317,7 +317,7 @@ fun ShadowDeckRoot(homeTick: Int) {
     LaunchedEffect(showSettings) {
         if (!showSettings) {
             delay(140L)
-            if (!showCityPicker && !showWeatherDialog) {
+            if (!showCityPicker && !showWeatherDialog && !showTileEditor && !showQuickPanel) {
                 runCatching { initialFocus.requestFocus() }
             }
         }
