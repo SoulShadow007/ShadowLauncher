@@ -717,7 +717,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                                         skin = skin,
                                         focusEffects = focusEffects,
                                         pageSize = previewPageSize,
-                                        collapsed = activePreviewApp?.packageName in collapsedPreviewPackages,
+                                        collapsed = activePreviewApp?.packageName?.let { it in collapsedPreviewPackages } == true,
                                         onToggleCollapsed = activePreviewApp?.let { previewApp ->
                                             {
                                                 val updated = if (previewApp.packageName in collapsedPreviewPackages) {
