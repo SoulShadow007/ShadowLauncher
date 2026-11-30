@@ -828,12 +828,14 @@ fun readUptime(): String {
 }
 
 /**
- * Реально закрывает фоновые процессы пользовательских приложений и возвращает прирост
- * свободной памяти в МБ по данным системы (может быть 0 или отрицательным).
+ * Best-effort очистка фоновых процессов на версиях Android, где система её разрешает.
+ * Начиная с Android 14 сторонние приложения не могут надёжно завершать чужие процессы,
+ * поэтому здесь не обещаем фиктивную очистку и возвращаем 0.
  * VPN-клиенты (приложения с VpnService) не трогаем, чтобы не оборвать туннель.
  */
 suspend fun cleanBackgroundApps(context: Context, apps: List<InstalledApp>): Long =
     withContext(Dispatchers.IO) {
+        if (Build.VERSION.SDK_INT >= 34) return@withContext 0L
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val vpnPackages = context.packageManager
             .queryIntentServices(Intent(VpnService.SERVICE_INTERFACE), 0)
