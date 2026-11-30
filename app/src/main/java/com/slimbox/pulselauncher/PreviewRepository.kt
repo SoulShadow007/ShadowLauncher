@@ -155,7 +155,8 @@ suspend fun loadAppPreviews(
 
     val watchNextUri = Uri.parse("content://android.media.tv/watch_next_program")
     val previewUri = Uri.parse("content://android.media.tv/preview_program")
-    val watchNext = if (mode == PreviewMode.WATCHING || mode == PreviewMode.RECOMMENDED) readTable(watchNextUri, "Продолжить просмотр") else emptyList()
+    // Read Watch Next for every mode so currently-playing titles can be excluded from discovery shelves.
+    val watchNext = readTable(watchNextUri, "Продолжить просмотр")
     val previewPrograms = if (mode == PreviewMode.POPULAR || mode == PreviewMode.NEW || mode == PreviewMode.RECOMMENDED) readTable(previewUri, "Подборка приложения") else emptyList()
     val watchNextTitles = watchNext.map(::previewKey).toSet()
 
