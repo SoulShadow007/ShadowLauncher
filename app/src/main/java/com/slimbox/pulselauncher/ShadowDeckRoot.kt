@@ -313,7 +313,8 @@ fun ShadowDeckRoot(homeTick: Int) {
     var favoriteReorderMode by remember { mutableStateOf(false) }
     var contextMenuFocusRequester by remember { mutableStateOf<FocusRequester?>(null) }
     var focusedHomeApp by remember { mutableStateOf<InstalledApp?>(null) }
-    var previewModes by remember { mutableStateOf<Map<String, PreviewMode>>(emptyMap()) }
+    var previewChannels by remember { mutableStateOf<Map<String, List<AppPreviewChannel>>>(emptyMap()) }
+    var selectedPreviewChannelIds by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
     var previewPageSize by remember { mutableIntStateOf(prefs.getInt("shadowdeck_preview_page_size", 5).coerceIn(3, 6)) }
 
     // Pause VideoView when launcher goes to background to free hardware video decoder.
@@ -402,6 +403,36 @@ fun ShadowDeckRoot(homeTick: Int) {
         pinnedPackages.mapNotNull { pkg -> orderedApps.firstOrNull { it.packageName == pkg } }
     }
     val favoritesListState = rememberLazyListState()
+
+    val previewTargetApp = focusedHomeApp?.takeIf { selected ->
+        pinnedApps.any { it.packageName == selected.packageName }
+    } ?: pinnedApps.firstOrNull()
+
+    // Discover the actual Android TV channels published by the focused app.
+    // The chosen channel is stored per package and survives app/launcher restarts.
+    LaunchedEffect(previewTargetApp?.packageName, tvListingsGranted) {
+        val target = previewTargetApp ?: return@LaunchedEffect
+        if (!tvListingsGranted || android.os.Build.VERSION.SDK_INT < 26) {
+            previewChannels = previewChannels + (target.packageName to emptyList())
+            selectedPreviewChannelIds = selectedPreviewChannelIds - target.packageName
+            return@LaunchedEffect
+        }
+        val channels = runCatching {
+            loadAppPreviewChannels(context, target.packageName)
+        }.getOrDefault(emptyList())
+        previewChannels = previewChannels + (target.packageName to channels)
+        val savedId = prefs.getLong("shadowdeck_preview_channel_${target.packageName}", -1L)
+        val selectedId = channels.firstOrNull { it.id == savedId }?.id ?: channels.firstOrNull()?.id
+        if (selectedId != null) {
+            selectedPreviewChannelIds = selectedPreviewChannelIds + (target.packageName to selectedId)
+            if (savedId != selectedId) {
+                prefs.edit().putLong("shadowdeck_preview_channel_${target.packageName}", selectedId).apply()
+            }
+        } else {
+            selectedPreviewChannelIds = selectedPreviewChannelIds - target.packageName
+            prefs.edit().remove("shadowdeck_preview_channel_${target.packageName}").apply()
+        }
+    }
 
     LaunchedEffect(pinnedApps) {
         if (focusedHomeApp == null || pinnedApps.none { it.packageName == focusedHomeApp?.packageName }) {
@@ -671,15 +702,15 @@ fun ShadowDeckRoot(homeTick: Int) {
                                     modifier = Modifier.fillMaxWidth().weight(1f),
                                     contentAlignment = Alignment.BottomStart
                                 ) {
-                                    val activePreviewApp = focusedHomeApp?.takeIf { selected ->
-                                        pinnedApps.any { it.packageName == selected.packageName }
-                                    } ?: pinnedApps.firstOrNull()
-                                    val activePreviewMode = activePreviewApp?.let { selected ->
-                                        previewModes[selected.packageName] ?: loadPreviewMode(prefs, selected.packageName)
-                                    } ?: PreviewMode.OFF
+                                    val activePreviewApp = previewTargetApp
+                                    val activePreviewChannel = activePreviewApp?.let { selected ->
+                                        val channels = previewChannels[selected.packageName].orEmpty()
+                                        val selectedId = selectedPreviewChannelIds[selected.packageName]
+                                        channels.firstOrNull { it.id == selectedId } ?: channels.firstOrNull()
+                                    }
                                     AppPreviewShelf(
                                         app = activePreviewApp,
-                                        mode = activePreviewMode,
+                                        channel = activePreviewChannel,
                                         permissionGranted = tvListingsGranted,
                                         skin = skin,
                                         focusEffects = focusEffects,
@@ -804,18 +835,22 @@ fun ShadowDeckRoot(homeTick: Int) {
                     isHidden = target.packageName in hiddenPackages,
                     installedApp = target
                 )
-                val targetPreviewMode = previewModes[target.packageName]
-                    ?: loadPreviewMode(prefs, target.packageName)
+                val targetChannels = previewChannels[target.packageName].orEmpty()
+                val targetSelectedChannelId = selectedPreviewChannelIds[target.packageName]
+                    ?: prefs.getLong("shadowdeck_preview_channel_${target.packageName}", -1L)
+                val targetSelectedChannel = targetChannels.firstOrNull { it.id == targetSelectedChannelId }
+                    ?: targetChannels.firstOrNull()
                 AppContextMenuDialog(
                     app = menuApp,
                     source = source,
                     accent = skin.accent,
-                    previewMode = targetPreviewMode,
-                    onCyclePreviewMode = if (source == MenuSource.HOME_CAROUSEL) {
+                    previewChannelName = targetSelectedChannel?.displayName ?: "Каналы не найдены",
+                    onCyclePreviewChannel = if (source == MenuSource.HOME_CAROUSEL && targetChannels.isNotEmpty()) {
                         {
-                            val nextMode = targetPreviewMode.next()
-                            savePreviewMode(prefs, target.packageName, nextMode)
-                            previewModes = previewModes + (target.packageName to nextMode)
+                            val currentIndex = targetChannels.indexOfFirst { it.id == targetSelectedChannel?.id }
+                            val nextChannel = targetChannels[(currentIndex + 1).mod(targetChannels.size)]
+                            selectedPreviewChannelIds = selectedPreviewChannelIds + (target.packageName to nextChannel.id)
+                            prefs.edit().putLong("shadowdeck_preview_channel_${target.packageName}", nextChannel.id).apply()
                         }
                     } else null,
                     onOpen = {

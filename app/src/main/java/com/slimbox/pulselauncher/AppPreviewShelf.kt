@@ -63,7 +63,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun AppPreviewShelf(
     app: InstalledApp?,
-    mode: PreviewMode,
+    channel: AppPreviewChannel?,
     permissionGranted: Boolean,
     skin: Skin,
     focusEffects: Boolean,
@@ -78,29 +78,31 @@ fun AppPreviewShelf(
     var pendingFocusSlot by remember { mutableIntStateOf(-1) }
     val visibleCount = pageSize.coerceIn(3, 6)
 
-    LaunchedEffect(app?.packageName, mode, permissionGranted) {
+    LaunchedEffect(app?.packageName, channel?.id, permissionGranted) {
         cards = emptyList()
         currentPage = 0
         pendingFocusSlot = -1
-        if (app == null || mode == PreviewMode.OFF || !permissionGranted) {
+        if (app == null || channel == null || !permissionGranted) {
             loading = false
             return@LaunchedEffect
         }
         loading = true
         delay(180L)
-        cards = runCatching { loadAppPreviews(context, app.packageName, mode) }.getOrDefault(emptyList())
+        cards = runCatching { loadAppPreviewsForChannel(context, channel) }.getOrDefault(emptyList())
         loading = false
     }
 
     val selectedApp = app
-    if (selectedApp != null && mode != PreviewMode.OFF && (cards.isNotEmpty() || loading)) {
+    val selectedChannel = channel
+    if (selectedApp != null && selectedChannel != null && permissionGranted && (cards.isNotEmpty() || loading)) {
         Column(modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text(selectedApp.label, color = skin.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Box(Modifier.clip(CircleShape).background(skin.accent.copy(alpha = .14f))
                     .border(1.dp, skin.accent.copy(alpha = .42f), CircleShape).padding(horizontal = 9.dp, vertical = 3.dp)) {
-                    Text(mode.label, color = skin.accent, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    Text(selectedChannel.displayName, color = skin.accent, fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.weight(1f))
                 if (loading) Text("Загрузка…", color = skin.faint, fontSize = 10.sp)

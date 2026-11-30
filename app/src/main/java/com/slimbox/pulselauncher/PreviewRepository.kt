@@ -47,6 +47,14 @@ data class AppPreviewItem(
     val weight: Int = 0
 )
 
+/** A real Android TV home-screen channel published by one application. */
+data class AppPreviewChannel(
+    val id: Long,
+    val packageName: String,
+    val displayName: String,
+    val browsable: Boolean
+)
+
 private const val TV_LISTINGS_PERMISSION = "android.permission.READ_TV_LISTINGS"
 private const val PREVIEW_PREF_PREFIX = "app_preview_mode_"
 
@@ -90,87 +98,122 @@ fun savePreviewMode(prefs: SharedPreferences, packageName: String, mode: Preview
  * приложению. Без ACCESS_ALL_EPG_DATA (доступен только системным приложениям)
  * провайдер сам ограничивает выдачу собственными и searchable-записями.
  */
-private fun previewReleaseYear(value: String): Int =
-    Regex("(19|20)\\d{2}").find(value)?.value?.toIntOrNull() ?: 0
-
-private fun previewKey(item: AppPreviewItem): String =
-    item.title.trim().lowercase(Locale.ROOT)
-
-suspend fun loadAppPreviews(
+/**
+ * Reads the channel directory and keeps only channels owned by the selected app.
+ * READ_TV_LISTINGS is required because the TV Provider protects the channel catalog.
+ */
+suspend fun loadAppPreviewChannels(
     context: Context,
-    packageName: String,
-    mode: PreviewMode
-): List<AppPreviewItem> = withContext(Dispatchers.IO) {
-    if (Build.VERSION.SDK_INT < 26 || mode == PreviewMode.OFF || !hasTvListingsPermission(context)) {
-        return@withContext emptyList()
+    packageName: String
+): List<AppPreviewChannel> = withContext(Dispatchers.IO) {
+    if (Build.VERSION.SDK_INT < 26 || !hasTvListingsPermission(context)) return@withContext emptyList()
+    val uri = Uri.parse("content://android.media.tv/channel")
+    val projection = arrayOf("_id", "package_name", "display_name", "browsable")
+    val cursor = try {
+        context.contentResolver.query(uri, projection, null, null, null)
+    } catch (_: SecurityException) {
+        null
+    } catch (_: Exception) {
+        null
+    } ?: return@withContext emptyList()
+
+    val channels = ArrayList<AppPreviewChannel>()
+    cursor.use { c ->
+        val idIndex = c.getColumnIndex("_id")
+        val ownerIndex = c.getColumnIndex("package_name")
+        val nameIndex = c.getColumnIndex("display_name")
+        val browsableIndex = c.getColumnIndex("browsable")
+        if (idIndex < 0 || ownerIndex < 0 || nameIndex < 0) return@withContext emptyList()
+        while (c.moveToNext() && channels.size < 64) {
+            if (c.getString(ownerIndex) != packageName) continue
+            val name = c.getString(nameIndex)?.trim().orEmpty()
+            if (name.isBlank()) continue
+            channels.add(
+                AppPreviewChannel(
+                    id = c.getLong(idIndex),
+                    packageName = packageName,
+                    displayName = name,
+                    browsable = browsableIndex >= 0 && c.getInt(browsableIndex) != 0
+                )
+            )
+        }
     }
+    channels
+}
 
-    fun readTable(uri: Uri, section: String): List<AppPreviewItem> {
-        val cursor = try {
-            val projected = try { context.contentResolver.query(uri, PREVIEW_PROJECTION, null, null, null) } catch (_: Exception) { null }
-            if (projected != null && projected.getColumnIndex("package_name") >= 0 && projected.getColumnIndex("title") >= 0) {
-                projected
-            } else {
-                projected?.close()
-                context.contentResolver.query(uri, null, null, null, null)
-            }
-        } catch (_: Exception) { null } ?: return emptyList()
+/**
+ * Loads programs through the channel-scoped URI. This is the important distinction:
+ * programs from sibling channels can never leak into this channel's shelf.
+ * Provider order is preserved because channel publishers define their own ordering.
+ */
+suspend fun loadAppPreviewsForChannel(
+    context: Context,
+    channel: AppPreviewChannel
+): List<AppPreviewItem> = withContext(Dispatchers.IO) {
+    if (Build.VERSION.SDK_INT < 26 || !hasTvListingsPermission(context)) return@withContext emptyList()
 
-        val rows = ArrayList<AppPreviewItem>(24)
-        cursor.use { c ->
-            val packageIndex = c.getColumnIndex("package_name")
-            val titleIndex = c.getColumnIndex("title")
-            val descriptionIndex = c.getColumnIndex("short_description").takeIf { it >= 0 } ?: c.getColumnIndex("description")
-            val posterIndex = c.getColumnIndex("poster_art_uri")
-            val intentIndex = c.getColumnIndex("intent_uri")
-            val engagementIndex = c.getColumnIndex("last_engagement_time_utc_millis")
-            val positionIndex = c.getColumnIndex("last_playback_position_millis")
-            val durationIndex = c.getColumnIndex("duration_millis")
-            val releaseDateIndex = c.getColumnIndex("release_date")
-            val interactionIndex = c.getColumnIndex("interaction_count")
-            val weightIndex = c.getColumnIndex("weight")
-            if (packageIndex < 0 || titleIndex < 0) return emptyList()
-            while (c.moveToNext() && rows.size < 120) {
-                val owner = c.getString(packageIndex) ?: continue
-                if (owner != packageName) continue
-                val title = c.getString(titleIndex)?.trim().orEmpty()
-                if (title.isBlank()) continue
-                rows.add(AppPreviewItem(
-                    packageName = owner, title = title,
+    val projection = arrayOf(
+        "title",
+        "short_description",
+        "poster_art_uri",
+        "intent_uri",
+        "last_engagement_time_utc_millis",
+        "last_playback_position_millis",
+        "duration_millis",
+        "release_date",
+        "interaction_count",
+        "weight"
+    )
+    val channelProgramsUri = try {
+        android.media.tv.TvContract.buildPreviewProgramsUriForChannel(channel.id)
+    } catch (_: Exception) {
+        Uri.parse("content://android.media.tv/preview_program?channel=${channel.id}")
+    }
+    val cursor = try {
+        context.contentResolver.query(channelProgramsUri, projection, null, null, null)
+            ?: context.contentResolver.query(channelProgramsUri, null, null, null, null)
+    } catch (_: SecurityException) {
+        null
+    } catch (_: Exception) {
+        null
+    } ?: return@withContext emptyList()
+
+    val items = ArrayList<AppPreviewItem>(24)
+    cursor.use { c ->
+        val titleIndex = c.getColumnIndex("title")
+        val descriptionIndex = c.getColumnIndex("short_description").takeIf { it >= 0 }
+            ?: c.getColumnIndex("description")
+        val posterIndex = c.getColumnIndex("poster_art_uri")
+        val intentIndex = c.getColumnIndex("intent_uri")
+        val engagementIndex = c.getColumnIndex("last_engagement_time_utc_millis")
+        val positionIndex = c.getColumnIndex("last_playback_position_millis")
+        val durationIndex = c.getColumnIndex("duration_millis")
+        val releaseDateIndex = c.getColumnIndex("release_date")
+        val interactionIndex = c.getColumnIndex("interaction_count")
+        val weightIndex = c.getColumnIndex("weight")
+        if (titleIndex < 0) return@withContext emptyList()
+        while (c.moveToNext() && items.size < 80) {
+            val title = c.getString(titleIndex)?.trim().orEmpty()
+            if (title.isBlank()) continue
+            items.add(
+                AppPreviewItem(
+                    packageName = channel.packageName,
+                    title = title,
                     description = if (descriptionIndex >= 0) c.getString(descriptionIndex) else null,
                     posterUri = if (posterIndex >= 0) c.getString(posterIndex) else null,
                     intentUri = if (intentIndex >= 0) c.getString(intentIndex) else null,
-                    section = section,
+                    section = channel.displayName,
                     lastEngagement = if (engagementIndex >= 0) c.getLong(engagementIndex) else 0L,
                     playbackPosition = if (positionIndex >= 0) c.getLong(positionIndex) else 0L,
                     duration = if (durationIndex >= 0) c.getLong(durationIndex) else 0L,
                     releaseDate = if (releaseDateIndex >= 0) c.getString(releaseDateIndex).orEmpty() else "",
                     interactionCount = if (interactionIndex >= 0) c.getLong(interactionIndex) else 0L,
                     weight = if (weightIndex >= 0) c.getInt(weightIndex) else 0
-                ))
-            }
+                )
+            )
         }
-        return rows
     }
-
-    val watchNextUri = Uri.parse("content://android.media.tv/watch_next_program")
-    val previewUri = Uri.parse("content://android.media.tv/preview_program")
-    // Read Watch Next for every mode so currently-playing titles can be excluded from discovery shelves.
-    val watchNext = readTable(watchNextUri, "Продолжить просмотр")
-    val previewPrograms = if (mode == PreviewMode.POPULAR || mode == PreviewMode.NEW || mode == PreviewMode.RECOMMENDED) readTable(previewUri, "Подборка приложения") else emptyList()
-    val watchNextTitles = watchNext.map(::previewKey).toSet()
-
-    val combined = when (mode) {
-        PreviewMode.WATCHING -> watchNext.sortedWith(compareByDescending<AppPreviewItem> { it.lastEngagement }.thenByDescending { it.playbackPosition })
-        PreviewMode.POPULAR -> previewPrograms.filter { it.weight > 0 || it.interactionCount > 0L }
-            .sortedWith(compareByDescending<AppPreviewItem> { it.weight }.thenByDescending { it.interactionCount }.thenByDescending { it.lastEngagement })
-        PreviewMode.NEW -> previewPrograms.filter { previewReleaseYear(it.releaseDate) > 0 }
-            .sortedByDescending { previewReleaseYear(it.releaseDate) }
-        PreviewMode.RECOMMENDED -> previewPrograms.filterNot { previewKey(it) in watchNextTitles }
-            .sortedWith(compareByDescending<AppPreviewItem> { it.weight }.thenByDescending { it.lastEngagement })
-        PreviewMode.OFF -> emptyList()
-    }
-    combined.distinctBy { previewKey(it) + "|" + it.posterUri.orEmpty() }.take(18)
+    items
 }
 
 fun launchPreviewItem(context: Context, item: AppPreviewItem) {
