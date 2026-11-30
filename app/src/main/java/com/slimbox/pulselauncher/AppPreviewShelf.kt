@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,6 +50,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -129,19 +131,44 @@ fun AppPreviewShelf(
                 Spacer(Modifier.weight(1f))
                 if (loading) Text("Загрузка…", color = skin.faint, fontSize = 10.sp)
                 if (onToggleCollapsed != null) {
+                    var toggleFocused by remember { mutableStateOf(false) }
+                    val toggleScale by animateFloatAsState(
+                        targetValue = if (toggleFocused) 1.08f else 1f,
+                        animationSpec = spring(dampingRatio = .72f, stiffness = 420f),
+                        label = "previewShelfToggleScale"
+                    )
+                    val toggleColor = if (toggleFocused) skin.accent else skin.faint
                     Box(
-                        Modifier.size(34.dp).clip(CircleShape)
-                            .background(Color.White.copy(alpha = .07f))
-                            .border(1.dp, skin.accent.copy(alpha = .35f), CircleShape)
+                        Modifier.size(34.dp)
+                            .graphicsLayer { scaleX = toggleScale; scaleY = toggleScale }
+                            .shadow(if (toggleFocused) 9.dp else 0.dp, CircleShape,
+                                ambientColor = skin.accent.copy(alpha = .42f),
+                                spotColor = skin.accent.copy(alpha = .30f))
+                            .clip(CircleShape)
+                            .background(if (toggleFocused) skin.accent.copy(alpha = .20f) else Color.White.copy(alpha = .055f))
+                            .border(
+                                if (toggleFocused) 1.5.dp else 1.dp,
+                                if (toggleFocused) skin.accent.copy(alpha = .95f) else skin.line.copy(alpha = .72f),
+                                CircleShape
+                            )
+                            .onFocusChanged { toggleFocused = it.isFocused }
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                                 onClick = onToggleCollapsed
-                            ).focusable(),
+                            )
+                            .focusable(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(if (collapsed) "⌄" else "⌃", color = skin.accent, fontSize = 21.sp,
-                            fontWeight = FontWeight.Medium, lineHeight = 21.sp)
+                        Canvas(Modifier.size(13.dp)) {
+                            val startY = if (collapsed) size.height * .34f else size.height * .66f
+                            val endY = if (collapsed) size.height * .66f else size.height * .34f
+                            val stroke = if (toggleFocused) 2.25.dp.toPx() else 1.9.dp.toPx()
+                            drawLine(toggleColor, androidx.compose.ui.geometry.Offset(size.width * .16f, startY),
+                                androidx.compose.ui.geometry.Offset(size.width * .5f, endY), stroke, StrokeCap.Round)
+                            drawLine(toggleColor, androidx.compose.ui.geometry.Offset(size.width * .5f, endY),
+                                androidx.compose.ui.geometry.Offset(size.width * .84f, startY), stroke, StrokeCap.Round)
+                        }
                     }
                 }
             }
