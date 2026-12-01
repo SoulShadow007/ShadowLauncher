@@ -3,6 +3,7 @@ name: Build ShadowDeck APK
 on:
   push:
     branches:
+      - main
       - shadowdeck-rebuild
   workflow_dispatch:
 
@@ -109,8 +110,21 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Publish stable release
+        if: success() && github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES=$(git log -5 --pretty='- %s')
+          gh release create "build-${{ github.run_number }}" \
+            app/build/outputs/apk/release/app-release.apk \
+            --target "${{ github.sha }}" \
+            --title "v3.0.0 · сборка ${{ github.run_number }}" \
+            --notes "$NOTES"
+
       - name: Publish development prerelease
-        if: success()
+        if: success() && github.ref == 'refs/heads/shadowdeck-rebuild'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
