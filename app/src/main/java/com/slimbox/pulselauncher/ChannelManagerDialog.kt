@@ -88,7 +88,7 @@ fun ChannelManagerDialog(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    "OK — скрыть или показать канал. Стрелками ▲ и ▼ можно изменить порядок.",
+                    "OK — скрыть или показать канал. Кнопки ▲ и ▼ справа меняют порядок.",
                     color = Color(0xFF9AA3B1),
                     fontSize = 11.sp
                 )
