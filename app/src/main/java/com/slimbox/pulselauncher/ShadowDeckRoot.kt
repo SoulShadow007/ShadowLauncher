@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.AnimatedContent
 import android.net.Uri
 import android.os.SystemClock
+import android.app.role.RoleManager
 import android.widget.VideoView
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -1105,7 +1106,27 @@ fun ShadowDeckRoot(homeTick: Int) {
                     onToggleAppLabels = { showAppLabels = it; prefs.edit().putBoolean("shadowdeck_show_app_labels", it).apply() },
                     onToggleFavoriteBanners = { showFavoriteBanners = it; prefs.edit().putBoolean("shadowdeck_favorite_banners", it).apply() },
                     onWeatherPosition = { weatherPosition = it; prefs.edit().putString("shadowdeck_weather_position", it).apply() },
-                    onSetDefaultLauncher = { context.startActivity(Intent(android.provider.Settings.ACTION_HOME_SETTINGS)) },
+                    onSetDefaultLauncher = {
+                        // Android 10+: request the HOME role directly so the system
+                        // presents the supported default-launcher chooser.
+                        runCatching {
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                                val roleManager = context.getSystemService(RoleManager::class.java)
+                                if (roleManager != null &&
+                                    roleManager.isRoleAvailable(RoleManager.ROLE_HOME) &&
+                                    !roleManager.isRoleHeld(RoleManager.ROLE_HOME)
+                                ) {
+                                    context.startActivity(roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME))
+                                } else {
+                                    context.startActivity(Intent(android.provider.Settings.ACTION_HOME_SETTINGS))
+                                }
+                            } else {
+                                context.startActivity(Intent(android.provider.Settings.ACTION_HOME_SETTINGS))
+                            }
+                        }.onFailure {
+                            runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_HOME_SETTINGS)) }
+                        }
+                    },
                     onOpenAndroidSettings = { context.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) },
                     onOpenWeatherSettings = { showCityPicker = true; showSettings = false },
                     onPickImage = { mediaPickerKind = ShadowDeckMediaKind.IMAGE; showMediaPicker = true },
