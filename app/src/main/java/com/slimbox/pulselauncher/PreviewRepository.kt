@@ -141,6 +141,34 @@ suspend fun loadAppPreviewChannels(
     channels
 }
 
+
+/** Per-app hidden-channel preferences. Channel IDs are stable TV Provider row IDs. */
+fun loadHiddenPreviewChannelIds(prefs: SharedPreferences, packageName: String): Set<Long> =
+    prefs.getString("shadowdeck_hidden_channels_$packageName", "")
+        .orEmpty().split(",").mapNotNull { it.toLongOrNull() }.toSet()
+
+fun saveHiddenPreviewChannelIds(prefs: SharedPreferences, packageName: String, ids: Set<Long>) {
+    prefs.edit().putString("shadowdeck_hidden_channels_$packageName", ids.sorted().joinToString(",")).apply()
+}
+
+/** Per-app channel ordering; unknown/new channels are appended in provider order. */
+fun loadPreviewChannelOrder(prefs: SharedPreferences, packageName: String): List<Long> =
+    prefs.getString("shadowdeck_channel_order_$packageName", "")
+        .orEmpty().split(",").mapNotNull { it.toLongOrNull() }
+
+fun savePreviewChannelOrder(prefs: SharedPreferences, packageName: String, ids: List<Long>) {
+    prefs.edit().putString("shadowdeck_channel_order_$packageName", ids.distinct().joinToString(",")).apply()
+}
+
+fun orderPreviewChannels(channels: List<AppPreviewChannel>, order: List<Long>): List<AppPreviewChannel> {
+    if (order.isEmpty()) return channels
+    val rank = order.withIndex().associate { it.value to it.index }
+    return channels.sortedWith(
+        compareBy<AppPreviewChannel> { rank[it.id] ?: Int.MAX_VALUE }
+            .thenBy { channels.indexOf(it) }
+    )
+}
+
 /**
  * Loads programs through the channel-scoped URI. This is the important distinction:
  * programs from sibling channels can never leak into this channel's shelf.
