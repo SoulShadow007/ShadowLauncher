@@ -52,7 +52,7 @@ object Updater {
     internal fun isTrustedDownloadUrl(value: String): Boolean = try {
         val parsed = URI(value)
         parsed.scheme.equals("https", ignoreCase = true) &&
-            parsed.host?.lowercase(Locale.ROOT) in allowedDownloadHosts &&
+            parsed.host?.lowercase(Locale.ROOT)?.let { it in allowedDownloadHosts } == true &&
             (parsed.port == -1 || parsed.port == 443) &&
             parsed.rawUserInfo == null &&
             parsed.rawFragment == null
