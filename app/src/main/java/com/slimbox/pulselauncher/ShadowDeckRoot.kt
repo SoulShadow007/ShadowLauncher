@@ -55,6 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -363,6 +364,26 @@ fun ShadowDeckRoot(homeTick: Int) {
 
     LaunchedEffect(Unit) { runCatching { initialFocus.requestFocus() } }
 
+    // A physical HOME press must always return to the launcher's actual home destination,
+    // not merely refresh the installed-app catalog while leaving the Apps tab selected.
+    LaunchedEffect(homeTick) {
+        if (homeTick > 0) {
+            destination = ShadowDeckDestination.HOME
+            showSettings = false
+            showQuickPanel = false
+            showTileEditor = false
+            showMediaPicker = false
+            showCityPicker = false
+            showWeatherDialog = false
+            contextMenuApp = null
+            channelManagerApp = null
+            favoriteReorderMode = false
+            contextMenuFocusRequester = null
+            withFrameNanos { }
+            runCatching { initialFocus.requestFocus() }
+        }
+    }
+
     // When settings close, explicitly return DPAD focus to the launcher's Home tab.
     // This also avoids relying on focus restoration through an embedded Android View.
     LaunchedEffect(showSettings) {
@@ -374,11 +395,13 @@ fun ShadowDeckRoot(homeTick: Int) {
         }
     }
 
-    LaunchedEffect(contextMenuApp) {
-        if (contextMenuApp == null) {
+    LaunchedEffect(contextMenuApp, channelManagerApp) {
+        // Opening the channel manager replaces the context menu. Keep the original
+        // tile requester until the manager closes, then restore focus exactly once.
+        if (contextMenuApp == null && channelManagerApp == null) {
             val requester = contextMenuFocusRequester
             if (requester != null) {
-                delay(100L)
+                withFrameNanos { }
                 val restored = runCatching { requester.requestFocus() }.isSuccess
                 if (!restored) runCatching { initialFocus.requestFocus() }
                 contextMenuFocusRequester = null
@@ -605,7 +628,9 @@ fun ShadowDeckRoot(homeTick: Int) {
                     } else false
                 }
         ) {
-            if (displayedVideoUri.isBlank() && displayedWallpaperUri.isBlank() && wallpaperFolderUri.isBlank()) {
+            if (displayedVideoUri.isBlank() && displayedWallpaperUri.isBlank()) {
+                // Keep the selected theme visible when a slideshow folder is empty,
+                // inaccessible, or contains no supported media.
                 ThemeBackdrop(skin)
             }
             if (displayedVideoUri.isNotBlank()) {
