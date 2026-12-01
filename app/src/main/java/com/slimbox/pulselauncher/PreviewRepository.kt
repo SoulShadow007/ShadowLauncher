@@ -260,19 +260,37 @@ suspend fun loadAppPreviews(
 }
 
 fun launchPreviewItem(context: Context, item: AppPreviewItem) {
+    // intent_uri is supplied by another application through TV Provider. Treat it as
+    // untrusted input: it must never be able to launch an activity in a different package.
     val target = try {
-        item.intentUri?.takeIf { it.isNotBlank() }?.let {
-            Intent.parseUri(it, Intent.URI_INTENT_SCHEME).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        item.intentUri?.takeIf { it.isNotBlank() }?.let { raw ->
+            Intent.parseUri(raw, Intent.URI_INTENT_SCHEME).let { parsed ->
+                val explicitPackage = parsed.component?.packageName ?: parsed.`package`;
+                if (explicitPackage != null && explicitPackage != item.packageName) {
+                    null
+                } else {
+                    parsed.apply {
+                        selector = null
+                        setPackage(item.packageName)
+                        // Do not preserve URI-supplied grant or task flags.
+                        setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                }
             }
         }
     } catch (_: Exception) {
         null
     }
 
+    val verifiedTarget = target?.takeIf { candidate ->
+        runCatching {
+            candidate.resolveActivity(context.packageManager)?.activityInfo?.packageName == item.packageName
+        }.getOrDefault(false)
+    }
+
     try {
-        if (target != null) {
-            context.startActivity(target)
+        if (verifiedTarget != null) {
+            context.startActivity(verifiedTarget)
         } else {
             val fallback = context.packageManager.getLaunchIntentForPackage(item.packageName)
                 ?: return
