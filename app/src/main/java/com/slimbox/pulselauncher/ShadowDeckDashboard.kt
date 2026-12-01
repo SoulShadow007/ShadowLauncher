@@ -307,6 +307,8 @@ fun ShadowDeckSettingsDialog(
     showPinnedOnly: Boolean, showSystemApps: Boolean, fahrenheit: Boolean, animateWeather: Boolean, clock24Hour: Boolean, focusEffects: Boolean,
     showThermals: Boolean, showTraffic: Boolean, showVpnStatus: Boolean,
     smartCardsEnabled: Boolean,
+    tvListingsGranted: Boolean,
+    onRequestTvListingsPermission: () -> Unit,
     previewPageSize: Int,
     onPreviewPageSize: (Int) -> Unit,
     onToggleSmartCards: (Boolean) -> Unit,
@@ -452,6 +454,17 @@ fun ShadowDeckSettingsDialog(
                         SettingsToggleRow("Умные карточки", "Показывать недавно запущенные приложения над избранным", smartCardsEnabled, skin.accent) { onToggleSmartCards(!smartCardsEnabled) }
                         SettingsToggleRow("Баннеры в избранном", "Показывать широкие изображения приложений на главной", showFavoriteBanners, skin.accent) { onToggleFavoriteBanners(!showFavoriteBanners) }
                         SettingsToggleRow("Названия приложений", "Показывать подписи на избранных карточках", showAppLabels, skin.accent) { onToggleAppLabels(!showAppLabels) }
+                        SettingsGroupTitle("ДОСТУП К КАНАЛАМ ANDROID TV")
+                        Text(
+                            if (tvListingsGranted) "Доступ разрешён. ShadowDeck может читать каналы и программы приложений."
+                            else "Доступ не разрешён. Предпросмотр каналов будет скрыт, пока вы не предоставите разрешение.",
+                            color = skin.dim,
+                            fontSize = 10.sp,
+                            modifier = Modifier.padding(top = 5.dp, bottom = 8.dp)
+                        )
+                        if (!tvListingsGranted) {
+                            SettingsAction("ЗАПРОСИТЬ ДОСТУП К КАНАЛАМ", skin.accent, onRequestTvListingsPermission, Modifier.fillMaxWidth().padding(bottom = 10.dp))
+                        }
                         SettingsGroupTitle("КАРУСЕЛЬ ПРЕДПРОСМОТРА")
                         Text("Количество карточек на одной странице", color = skin.dim, fontSize = 10.sp, modifier = Modifier.padding(bottom = 7.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
