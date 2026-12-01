@@ -1095,6 +1095,16 @@ fun ShadowDeckRoot(homeTick: Int) {
                     showTraffic = showTraffic,
                     showVpnStatus = showVpnStatus,
                     smartCardsEnabled = smartCardsEnabled,
+                    tvListingsGranted = tvListingsGranted,
+                    onRequestTvListingsPermission = {
+                        val permission = "android.permission.READ_TV_LISTINGS"
+                        val providerDeclaresPermission = runCatching {
+                            context.packageManager.getPermissionInfo(permission, 0)
+                        }.isSuccess
+                        if (android.os.Build.VERSION.SDK_INT >= 26 && !tvListingsGranted && providerDeclaresPermission) {
+                            tvListingsPermissionLauncher.launch(permission)
+                        }
+                    },
                     previewPageSize = previewPageSize,
                     onPreviewPageSize = {
                         previewPageSize = it.coerceIn(3, 6)
