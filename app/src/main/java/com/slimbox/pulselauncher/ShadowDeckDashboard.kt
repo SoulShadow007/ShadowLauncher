@@ -44,6 +44,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -107,15 +110,19 @@ fun ShadowDeckSystemStatusBar(context: Context, skin: Skin, modifier: Modifier =
     var downMbps by remember { mutableStateOf(0f) }
     var upMbps by remember { mutableStateOf(0f) }
     val sampler = remember { NetSampler() }
-    LaunchedEffect(Unit) {
-        while (true) {
-            val stats = withContext(Dispatchers.IO) { Triple(readRamUsage(context), readCpuTempC(), readNetInfo(context)) }
-            val traffic = withContext(Dispatchers.IO) { sampler.sample() }
-            ram = stats.first
-            temp = stats.second?.let { "$it°" } ?: "Н/Д"
-            network = stats.third
-            if (traffic != null) { downMbps = traffic.first; upMbps = traffic.second }
-            delay(2_000L)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        // System sampling is suspended while another app is in the foreground.
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val stats = withContext(Dispatchers.IO) { Triple(readRamUsage(context), readCpuTempC(), readNetInfo(context)) }
+                val traffic = withContext(Dispatchers.IO) { sampler.sample() }
+                ram = stats.first
+                temp = stats.second?.let { "$it°" } ?: "Н/Д"
+                network = stats.third
+                if (traffic != null) { downMbps = traffic.first; upMbps = traffic.second }
+                delay(2_000L)
+            }
         }
     }
     Row(modifier.padding(start = 12.dp, end = 12.dp, top = 5.dp, bottom = 4.dp).height(26.dp),
