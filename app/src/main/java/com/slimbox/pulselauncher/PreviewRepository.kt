@@ -284,7 +284,7 @@ fun launchPreviewItem(context: Context, item: AppPreviewItem) {
 
     val verifiedTarget = target?.takeIf { candidate ->
         runCatching {
-            candidate.resolveActivity(context.packageManager)?.activityInfo?.packageName == item.packageName
+            candidate.resolveActivity(context.packageManager)?.packageName == item.packageName
         }.getOrDefault(false)
     }
 
