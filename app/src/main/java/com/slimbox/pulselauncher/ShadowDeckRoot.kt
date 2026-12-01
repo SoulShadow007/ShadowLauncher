@@ -515,26 +515,29 @@ fun ShadowDeckRoot(homeTick: Int) {
         mediaVisible = true
     }
 
-    LaunchedEffect(folderItems, slideshowInterval, slideshowShuffle) {
+    LaunchedEffect(folderItems, slideshowInterval, slideshowShuffle, lifecycleOwner) {
         if (folderItems.isNotEmpty()) {
-            while (true) {
-                delay(slideshowInterval.coerceIn(1, 60) * 60_000L)
-                val nextIndex = if (slideshowShuffle && folderItems.size > 1) {
-                    (0 until folderItems.size).filter { it != slideshowIndex }.random()
-                } else {
-                    (slideshowIndex + 1) % folderItems.size
-                }
-                slideshowIndex = nextIndex
-                val nextUri = Uri.parse(folderItems[nextIndex])
-                val mime = context.contentResolver.getType(nextUri).orEmpty()
-                if (mime.startsWith("video/")) {
-                    videoUri = nextUri.toString()
-                    wallpaperUri = ""
-                    prefs.edit().putString("shadowdeck_video_uri", videoUri).remove("shadowdeck_wallpaper_uri").apply()
-                } else if (mime.startsWith("image/")) {
-                    wallpaperUri = nextUri.toString()
-                    videoUri = ""
-                    prefs.edit().putString("shadowdeck_wallpaper_uri", wallpaperUri).remove("shadowdeck_video_uri").apply()
+            // Do not decode/swap slideshow media while another app is in foreground.
+            lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    delay(slideshowInterval.coerceIn(1, 60) * 60_000L)
+                    val nextIndex = if (slideshowShuffle && folderItems.size > 1) {
+                        (0 until folderItems.size).filter { it != slideshowIndex }.random()
+                    } else {
+                        (slideshowIndex + 1) % folderItems.size
+                    }
+                    slideshowIndex = nextIndex
+                    val nextUri = Uri.parse(folderItems[nextIndex])
+                    val mime = context.contentResolver.getType(nextUri).orEmpty()
+                    if (mime.startsWith("video/")) {
+                        videoUri = nextUri.toString()
+                        wallpaperUri = ""
+                        prefs.edit().putString("shadowdeck_video_uri", videoUri).remove("shadowdeck_wallpaper_uri").apply()
+                    } else if (mime.startsWith("image/")) {
+                        wallpaperUri = nextUri.toString()
+                        videoUri = ""
+                        prefs.edit().putString("shadowdeck_wallpaper_uri", wallpaperUri).remove("shadowdeck_video_uri").apply()
+                    }
                 }
             }
         }
@@ -749,7 +752,10 @@ fun ShadowDeckRoot(homeTick: Int) {
                                         app = activePreviewApp,
                                         channel = activePreviewChannel,
                                         permissionGranted = tvListingsGranted,
-                                        channelsLoaded = activePreviewApp?.let { previewChannels.containsKey(it.packageName) } == true,
+                                        channelsLoaded = activePreviewApp?.let { app ->
+                                            val channels = previewChannels[app.packageName]
+                                            channels != null && (channels.isEmpty() || channels.any { it.id !in hiddenPreviewChannelIds[app.packageName].orEmpty() })
+                                        } == true,
                                         skin = skin,
                                         focusEffects = focusEffects,
                                         pageSize = previewPageSize,
