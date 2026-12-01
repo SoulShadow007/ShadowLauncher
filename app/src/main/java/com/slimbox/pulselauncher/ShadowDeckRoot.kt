@@ -866,12 +866,15 @@ fun ShadowDeckRoot(homeTick: Int) {
                                     loading -> LoadingState()
                                     loadError -> EmptyState("Не удалось получить список приложений", "Проверьте доступ к каталогу приложений.")
                                     else -> AppLibraryScreen(
-                                        apps = apps,
+                                        apps = orderedApps,
                                         pinnedPackages = pinnedPackages.toSet(),
                                         hiddenPackages = hiddenPackages,
                                         launchCounts = launchCounts,
                                         skin = skin,
                                         focusEffects = focusEffects,
+                                        showPinnedOnly = showPinnedOnly,
+                                        showSystemApps = showSystemApps,
+                                        appSortMode = appSortMode,
                                         onLaunch = { app ->
                                             val nextCount = (launchCounts[app.packageName] ?: 0) + 1
                                             prefs.edit().putInt("shadowdeck_launch_count_${app.packageName}", nextCount).apply()
