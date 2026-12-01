@@ -114,4 +114,6 @@ dependencies {
 
     // Palette: цвет сияния под иконку приложения
     implementation("androidx.palette:palette:1.0.0")
+
+    testImplementation("junit:junit:4.13.2")
 }
