@@ -85,6 +85,7 @@ import androidx.compose.ui.zIndex
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.repeatOnLifecycle
 import coil.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -539,27 +540,33 @@ fun ShadowDeckRoot(homeTick: Int) {
         }
     }
 
-    LaunchedEffect(city, weatherRefreshTick) {
+    LaunchedEffect(city, weatherRefreshTick, lifecycleOwner) {
+        // Drop the previous city's forecast immediately; never show stale weather
+        // while the newly selected city is being fetched.
+        weather = loadWeatherCache(prefs, city)
+        weatherUpdatedAt = if (weather != null) prefs.getLong("w_cache_saved_at", 0L) else 0L
         saveCity(prefs, city)
-        while (true) {
-            weatherRefreshing = true
-            weatherRefreshError = ""
-            try {
-                val fresh = WeatherRepo.fetch(city)
-                val savedAt = System.currentTimeMillis()
-                weather = fresh
-                weatherUpdatedAt = savedAt
-                prefs.edit().putString("w_cache", fresh.toJson()).putLong("w_cache_saved_at", savedAt).apply()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                weatherRefreshError = when {
-                    e.message?.contains("Unable to resolve", true) == true -> "нет подключения к сети"
-                    e.message?.startsWith("HTTP") == true -> "сервис погоды недоступен"
-                    else -> "проверьте интернет-соединение"
-                }
-            } finally { weatherRefreshing = false }
-            delay(30 * 60 * 1000L)
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                weatherRefreshing = true
+                weatherRefreshError = ""
+                try {
+                    val fresh = WeatherRepo.fetch(city)
+                    val savedAt = System.currentTimeMillis()
+                    weather = fresh
+                    weatherUpdatedAt = savedAt
+                    prefs.edit().putString("w_cache", fresh.toJson()).putLong("w_cache_saved_at", savedAt).apply()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    weatherRefreshError = when {
+                        e.message?.contains("Unable to resolve", true) == true -> "нет подключения к сети"
+                        e.message?.startsWith("HTTP") == true -> "сервис погоды недоступен"
+                        else -> "проверьте интернет-соединение"
+                    }
+                } finally { weatherRefreshing = false }
+                delay(30 * 60 * 1000L)
+            }
         }
     }
 
@@ -961,7 +968,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                         saveHiddenPreviewChannelIds(prefs, packageName, updated)
                         val visible = managerChannels.filterNot { it.id in updated }
                         val currentId = selectedPreviewChannelIds[packageName]
-                        if (currentId !in visible.map { it.id }) {
+                        if (currentId == null || visible.none { it.id == currentId }) {
                             val nextId = visible.firstOrNull()?.id
                             if (nextId != null) {
                                 selectedPreviewChannelIds = selectedPreviewChannelIds + (packageName to nextId)
