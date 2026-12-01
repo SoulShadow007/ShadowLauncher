@@ -80,8 +80,8 @@ object Updater {
         val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
         val archive = context.packageManager.getPackageArchiveInfo(apk.absolutePath, flags) ?: reject("Файл не является корректным APK")
         if (archive.packageName != context.packageName) reject("APK предназначен для другого приложения")
-        val version = if (Build.VERSION.SDK_INT >= 28) archive.longVersionCode.toInt() else archive.versionCode
-        if (version != info.build + BUILD_OFFSET) reject("Версия APK не совпадает с номером сборки релиза")
+        val version = if (Build.VERSION.SDK_INT >= 28) archive.longVersionCode else archive.versionCode.toLong()
+        if (version != (info.build + BUILD_OFFSET).toLong()) reject("Версия APK не совпадает с номером сборки релиза")
         val signatures = if (Build.VERSION.SDK_INT >= 28) archive.signingInfo?.apkContentsSigners else archive.signatures
         if (signatures == null || signatures.size != 1) reject("Не удалось проверить сертификат APK")
         val certHash = MessageDigest.getInstance("SHA-256").digest(signatures[0].toByteArray()).joinToString("") { "%02X".format(it) }

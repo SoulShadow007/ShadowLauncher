@@ -1545,7 +1545,7 @@ fun UpdateDialog(
                 }
                 is UpdateUi.NeedPermission -> {
                     Text(
-                        "Разрешите установку неизвестных приложений для SlimBox Pulse. После возврата сюда нажмите «Продолжить установку». " +
+                        "Разрешите установку неизвестных приложений для ShadowDeck. После возврата сюда нажмите «Продолжить установку». " +
                             "Если системный экран недоступен, выполните по ADB:\nadb shell appops set com.slimbox.pulselauncher REQUEST_INSTALL_PACKAGES allow",
                         color = skin.dim,
                         fontSize = 14.sp
@@ -2061,7 +2061,7 @@ fun SettingsScreen(
                             confirmReset = true
                         }
                     }
-                    InfoLine("SlimBox Pulse Launcher $APP_VERSION")
+                    InfoLine("ShadowDeck Launcher $APP_VERSION")
                 }
             }
         }

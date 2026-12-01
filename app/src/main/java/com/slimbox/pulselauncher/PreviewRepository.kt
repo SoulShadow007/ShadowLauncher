@@ -356,7 +356,7 @@ private fun resolveCinemetaPoster(title: String, prefs: SharedPreferences): Stri
                 readTimeout = 2500
                 requestMethod = "GET"
                 setRequestProperty("Accept", "application/json")
-                setRequestProperty("User-Agent", "SlimBoxPulse/2.8")
+                setRequestProperty("User-Agent", "ShadowDeck/3.0")
             }
             if (connection.responseCode !in 200..299) continue
             completedLookup = true

@@ -506,7 +506,7 @@ fun ShadowDeckRoot(homeTick: Int) {
         folderItems = discovered
         slideshowIndex = 0
         discovered.firstOrNull()?.let { first ->
-            val mime = context.contentResolver.getType(Uri.parse(first)).orEmpty()
+            val mime = withContext(Dispatchers.IO) { context.contentResolver.getType(Uri.parse(first)).orEmpty() }
             if (mime.startsWith("video/")) {
                 videoUri = first
                 wallpaperUri = ""
@@ -542,7 +542,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                     }
                     slideshowIndex = nextIndex
                     val nextUri = Uri.parse(folderItems[nextIndex])
-                    val mime = context.contentResolver.getType(nextUri).orEmpty()
+                    val mime = withContext(Dispatchers.IO) { context.contentResolver.getType(nextUri).orEmpty() }
                     if (mime.startsWith("video/")) {
                         videoUri = nextUri.toString()
                         wallpaperUri = ""

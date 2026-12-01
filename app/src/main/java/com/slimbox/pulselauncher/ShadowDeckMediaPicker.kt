@@ -126,8 +126,9 @@ fun ShadowDeckMediaPicker(
         if (previewEntry == null || entries.none { it.uri == previewEntry?.uri }) previewEntry = entries.firstOrNull()
     }
     LaunchedEffect(previewEntry, kind) {
-        previewFrame = if (kind == ShadowDeckMediaKind.VIDEO && previewEntry != null) {
-            withContext(Dispatchers.IO) { extractVideoFrame(context, previewEntry!!.uri) }
+        val entry = previewEntry
+        previewFrame = if (kind == ShadowDeckMediaKind.VIDEO && entry != null) {
+            withContext(Dispatchers.IO) { extractVideoFrame(context, entry.uri) }
         } else null
     }
 
