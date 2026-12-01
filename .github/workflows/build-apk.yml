@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write  # для публикации dev-релизов (gh release create)
 
 jobs:
   build:
@@ -108,6 +108,20 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
+
+      - name: Publish development prerelease
+        if: success()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES=$(git log -5 --pretty='- %s')
+          gh release create "dev-build-${{ github.run_number }}" \
+            app/build/outputs/apk/release/app-release.apk \
+            --target "${{ github.sha }}" \
+            --title "v3.0.0-dev.${{ github.run_number }} · сборка ${{ github.run_number }}" \
+            --notes "$NOTES" \
+            --prerelease
 
       - name: Remove temporary signing keystore
         if: always()
