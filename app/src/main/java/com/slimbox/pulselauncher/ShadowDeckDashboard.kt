@@ -337,6 +337,10 @@ fun ShadowDeckSettingsDialog(
     onSlideshowShuffle: (Boolean) -> Unit,
     onSmoothWallpaperTransitions: (Boolean) -> Unit,
     onClearWallpaper: () -> Unit,
+    updateStatus: String,
+    updateAvailable: Boolean,
+    versionLabel: String,
+    onCheckUpdate: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var section by remember { mutableStateOf(DeckSettingsSection.APPEARANCE) }
@@ -492,6 +496,9 @@ fun ShadowDeckSettingsDialog(
                         SettingsToggleRow("VPN", "Отображать состояние VPN-подключения", showVpnStatus, skin.accent) { onToggleVpnStatus(!showVpnStatus) }
                         SettingsAction("ЛАУНЧЕР ПО УМОЛЧАНИЮ", skin.accent, onSetDefaultLauncher, Modifier.fillMaxWidth())
                         Text("Android откроет системный экран выбора приложения «Главный экран». Подтвердите ShadowDeck на телевизоре.", color = skin.faint, fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp))
+                        SettingsGroupTitle("ОБНОВЛЕНИЕ")
+                        SettingsAction(updateStatus, skin.accent, onCheckUpdate, Modifier.fillMaxWidth(), selected = updateAvailable)
+                        Text("Установлено $versionLabel. Скачивает новую сборку с GitHub и устанавливает поверх.", color = skin.faint, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
                     }
                     DeckSettingsSection.ADVANCED -> {
                         SettingsGroupTitle("ИНФОРМАЦИЯ ОБ УСТРОЙСТВЕ")

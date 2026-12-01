@@ -93,6 +93,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Job
+import androidx.compose.runtime.rememberCoroutineScope
+import android.widget.Toast
 
 private enum class ShadowDeckDestination(val title: String, val symbol: String) {
     HOME("Главная", "⌂"),
@@ -175,6 +178,7 @@ fun ShadowDeckRoot(homeTick: Int) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val prefs = remember { context.getSharedPreferences("gedyhome_slimbox_ru", android.content.Context.MODE_PRIVATE) }
     val initialFocus = remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
 
     var destination by remember { mutableStateOf(ShadowDeckDestination.HOME) }
     var selectedShell by remember {
@@ -226,6 +230,54 @@ fun ShadowDeckRoot(homeTick: Int) {
     var showThermals by remember { mutableStateOf(prefs.getBoolean("shadowdeck_status_thermals", true)) }
     var showTraffic by remember { mutableStateOf(prefs.getBoolean("shadowdeck_status_traffic", true)) }
     var showVpnStatus by remember { mutableStateOf(prefs.getBoolean("shadowdeck_status_vpn", true)) }
+    var updateUi by remember { mutableStateOf<UpdateUi>(UpdateUi.Hidden) }
+    var updateJob by remember { mutableStateOf<Job?>(null) }
+    var updateAvailable by remember { mutableStateOf<UpdateInfo?>(null) }
+    val updateToken = remember { loadUpdateToken(prefs) }
+    val versionLabel = remember { "v${Updater.installedVersionName(context)} (сборка ${Updater.installedBuild(context)})" }
+
+    fun checkForUpdate() {
+        updateJob?.cancel()
+        updateUi = UpdateUi.Checking
+        updateJob = scope.launch {
+            try {
+                val info = Updater.fetchLatest(updateToken, Updater.isDevelopmentBuild(context))
+                val newer = Updater.isNewer(context, info)
+                updateAvailable = if (newer) info else null
+                updateUi = if (newer) UpdateUi.Available(info) else UpdateUi.UpToDate(Updater.installedBuild(context))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: UpdateException) {
+                updateUi = UpdateUi.Error(e.message ?: "Ошибка обновления")
+            } catch (e: Exception) {
+                updateUi = UpdateUi.Error("Нет сети или GitHub недоступен")
+            }
+        }
+    }
+
+    fun downloadAndInstall(info: UpdateInfo) {
+        if (!Updater.canInstall(context)) {
+            updateUi = UpdateUi.NeedPermission(info)
+            return
+        }
+        updateJob?.cancel()
+        updateUi = UpdateUi.Downloading(0)
+        updateJob = scope.launch {
+            try {
+                val file = Updater.download(context, info, updateToken) { p ->
+                    withContext(Dispatchers.Main.immediate) { updateUi = UpdateUi.Downloading(p) }
+                }
+                updateUi = UpdateUi.Installing
+                withContext(Dispatchers.IO) { Updater.install(context, file) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: UpdateException) {
+                updateUi = UpdateUi.Error(e.message ?: "Ошибка обновления")
+            } catch (e: Exception) {
+                updateUi = UpdateUi.Error("Не удалось скачать или установить: ${e.message ?: "ошибка"}")
+            }
+        }
+    }
 
     var showWeatherDialog by remember { mutableStateOf(false) }
     var weatherRefreshTick by remember { mutableStateOf(0) }
@@ -1178,6 +1230,10 @@ fun ShadowDeckRoot(homeTick: Int) {
                             .remove("shadowdeck_wallpaper_folder_uri")
                             .apply()
                     },
+                    updateStatus = if (updateAvailable != null) "ОБНОВЛЕНИЕ ДОСТУПНО" else "ПРОВЕРИТЬ ОБНОВЛЕНИЯ",
+                    updateAvailable = updateAvailable != null,
+                    versionLabel = versionLabel,
+                    onCheckUpdate = { checkForUpdate() },
                     onDismiss = { showSettings = false }
                 )
             }
@@ -1238,6 +1294,29 @@ fun ShadowDeckRoot(homeTick: Int) {
                         showMediaPicker = false
                     },
                     onDismiss = { showMediaPicker = false }
+                )
+            }
+
+            if (updateUi !is UpdateUi.Hidden) {
+                UpdateDialog(
+                    state = updateUi,
+                    versionLabel = versionLabel,
+                    accent = skin.accent,
+                    onInstall = { downloadAndInstall(it) },
+                    onCheck = { checkForUpdate() },
+                    onOpenPermission = {
+                        if (!Updater.openInstallPermission(context)) {
+                            Toast.makeText(context, "На этой прошивке нет такого экрана — используйте команду ADB", Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    onCancel = {
+                        updateJob?.cancel()
+                        updateUi = UpdateUi.Hidden
+                    },
+                    onDismiss = {
+                        updateJob?.cancel()
+                        updateUi = UpdateUi.Hidden
+                    }
                 )
             }
         }

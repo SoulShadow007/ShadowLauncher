@@ -339,7 +339,7 @@ private object UpdateTokenVault {
     }.getOrNull()
 }
 
-private fun loadUpdateToken(prefs: SharedPreferences): String {
+internal fun loadUpdateToken(prefs: SharedPreferences): String {
     val encrypted = prefs.getString("s_update_token_enc", null)
     if (!encrypted.isNullOrBlank()) return UpdateTokenVault.decrypt(encrypted).orEmpty()
 
