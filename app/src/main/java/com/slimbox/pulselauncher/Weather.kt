@@ -12,6 +12,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -567,6 +569,67 @@ fun WeatherDialog(
                 Box(Modifier.weight(1f)) { ModalMenuButton("Закрыть", accent, onDismiss) }
             }
         }
+    }
+}
+
+
+@Composable
+fun WeatherUnavailableDialog(
+    cityName: String,
+    refreshing: Boolean,
+    refreshError: String,
+    onRefresh: () -> Unit,
+    onChangeCity: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val skin = LocalSkin.current
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            modifier = Modifier.width(560.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color(0xF21A1F28))
+                .border(1.dp, skin.line.copy(alpha = .8f), RoundedCornerShape(20.dp))
+                .padding(24.dp)
+        ) {
+            Text("ПОГОДА", color = skin.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+            Text(cityName, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+            Text(
+                when {
+                    refreshing -> "Загружаю прогноз…"
+                    refreshError.isNotBlank() -> "Не удалось получить прогноз: $refreshError"
+                    else -> "Данные о погоде пока недоступны"
+                },
+                color = if (refreshError.isNotBlank()) Color(0xFFFF9292) else Color(0xFFADB5C1),
+                fontSize = 13.sp,
+                modifier = Modifier.padding(top = 12.dp, bottom = 22.dp)
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                WeatherUnavailableAction("ОБНОВИТЬ", skin.accent, !refreshing, onRefresh, Modifier.weight(1f))
+                WeatherUnavailableAction("СМЕНИТЬ ГОРОД", skin.accent, true, onChangeCity, Modifier.weight(1f))
+                WeatherUnavailableAction("ЗАКРЫТЬ", skin.accent, true, onDismiss, Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeatherUnavailableAction(
+    label: String,
+    accent: Color,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier.clip(RoundedCornerShape(10.dp))
+            .background(if (enabled) accent.copy(alpha = .15f) else Color.White.copy(alpha = .04f))
+            .border(1.dp, if (enabled) accent.copy(alpha = .48f) else Color.White.copy(alpha = .08f), RoundedCornerShape(10.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .focusable(enabled = enabled)
+            .padding(horizontal = 10.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, color = if (enabled) Color.White else Color(0xFF78818E), fontSize = 10.sp, fontWeight = FontWeight.Bold)
     }
 }
 
