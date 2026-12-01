@@ -1366,15 +1366,7 @@ private fun AppCarousel(
             )
         }
 
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(when (tileSize) {
-                    TileSize.S -> 128.dp
-                    TileSize.M -> 140.dp
-                    TileSize.L -> 154.dp
-                })
-        ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val horizontalEdgePadding = 24.dp
             val itemSpacing = when (tileSize) {
                 TileSize.S -> 14.dp
@@ -1384,9 +1376,12 @@ private fun AppCarousel(
             val totalSpacing = itemSpacing * (pageSize - 1)
             val cardWidth = ((maxWidth - horizontalEdgePadding * 2 - totalSpacing) / pageSize)
                 .coerceAtLeast(80.dp)
+            val cardHeight = cardWidth * (9f / 16f)
+            val carouselHeight = cardHeight + 28.dp
 
             AnimatedContent(
                 targetState = safePage,
+                modifier = Modifier.fillMaxWidth().height(carouselHeight),
                 transitionSpec = {
                     val dir = if (slideDirection >= 0) 1 else -1
                     (slideInHorizontally(tween(220)) { width -> dir * (width / 3) } + fadeIn(tween(180)))
@@ -1413,7 +1408,7 @@ private fun AppCarousel(
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = horizontalEdgePadding, vertical = 18.dp)
+                        .padding(horizontal = horizontalEdgePadding, vertical = 14.dp)
                         .focusGroup(),
                     horizontalArrangement = Arrangement.spacedBy(itemSpacing, Alignment.Start),
                     verticalAlignment = Alignment.CenterVertically
@@ -1541,11 +1536,7 @@ private fun AppTileCard(
         animationSpec = spring(dampingRatio = 0.72f, stiffness = 340f * tileAnimationSpeed.factor),
         label = "favoriteTileScale"
     )
-    val cardHeight = when (tileSize) {
-        TileSize.S -> 82.dp
-        TileSize.M -> 92.dp
-        TileSize.L -> 104.dp
-    }
+    val cardHeight = cardWidth * (9f / 16f)
     // Each shell has its own tile silhouette; the carousel's 16:9 sizing is unchanged.
     val themeShape = when (skin.shell) {
         Shell.DECO -> CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp)
