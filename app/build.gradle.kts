@@ -23,11 +23,11 @@ android {
     // Local debug builds continue to use Android's standard debug key.
     val requestedTasks = gradle.startParameter.taskNames
     val releaseRequested = requestedTasks.any { taskName ->
-        val task = taskName.substringAfterLast(":")
-        task.contains("release", ignoreCase = true)
-            || task.equals("build", ignoreCase = true)
-            || task.equals("assemble", ignoreCase = true)
-            || task.equals("bundle", ignoreCase = true)
+        val task = taskName.substringAfterLast(":").lowercase()
+        task == "build" || task == "assemble" || task == "bundle" ||
+            (task.startsWith("assemble") && task.contains("release")) ||
+            (task.startsWith("bundle") && task.contains("release")) ||
+            (task.startsWith("package") && task.contains("release"))
     }
     val keystorePath = System.getenv("KEYSTORE_PATH")
     val keystorePassword = System.getenv("KEYSTORE_PASSWORD")
