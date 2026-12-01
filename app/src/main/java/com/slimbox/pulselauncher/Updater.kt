@@ -19,6 +19,7 @@ import java.io.IOException
 import java.security.MessageDigest
 import java.util.Locale
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
 
 /** Репозиторий, из которого лаунчер берёт обновления (GitHub Releases). */
@@ -48,9 +49,19 @@ object Updater {
     private const val EXPECTED_CERT_SHA256 = "3A819437F7C8D78532509AFCEB502792F603EB10A73CD270D82AED9974BC498B"
     private val allowedDownloadHosts = setOf("api.github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com", "github-releases.githubusercontent.com")
 
+    internal fun isTrustedDownloadUrl(value: String): Boolean = try {
+        val parsed = URI(value)
+        parsed.scheme.equals("https", ignoreCase = true) &&
+            parsed.host?.lowercase(Locale.ROOT) in allowedDownloadHosts &&
+            (parsed.port == -1 || parsed.port == 443) &&
+            parsed.rawUserInfo == null &&
+            parsed.rawFragment == null
+    } catch (_: Exception) {
+        false
+    }
+
     private fun validateDownloadUrl(value: String) {
-        val parsed = URL(value)
-        if (parsed.protocol != "https" || parsed.host.lowercase(Locale.ROOT) !in allowedDownloadHosts) {
+        if (!isTrustedDownloadUrl(value)) {
             throw UpdateException("GitHub перенаправил загрузку на недоверенный адрес")
         }
     }
