@@ -8,7 +8,10 @@ import androidx.compose.ui.focus.FocusRequester
  */
 internal object TvFocusCoordinator {
     fun request(requester: FocusRequester): Boolean =
-        runCatching { requester.requestFocus() }.getOrDefault(false)
+        runCatching {
+            requester.requestFocus()
+            true
+        }.getOrDefault(false)
 
     fun restore(preferred: FocusRequester, fallback: FocusRequester): Boolean =
         request(preferred) || request(fallback)
