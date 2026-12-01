@@ -103,12 +103,14 @@ fun ShadowDeckWeatherHeader(
 }
 
 @Composable
-fun ShadowDeckSystemStatusBar(context: Context, skin: Skin, modifier: Modifier = Modifier, showThermals: Boolean = true, showTraffic: Boolean = true, showVpn: Boolean = true) {
+fun ShadowDeckSystemStatusBar(context: Context, skin: Skin, modifier: Modifier = Modifier, showThermals: Boolean = true, showDisk: Boolean = true, showTraffic: Boolean = true, showVpn: Boolean = true, showUptime: Boolean = true) {
     var ram by remember { mutableStateOf("…") }
     var temp by remember { mutableStateOf("—") }
     var network by remember { mutableStateOf(NetInfo("Проверка…", false)) }
     var downMbps by remember { mutableStateOf(0f) }
     var upMbps by remember { mutableStateOf(0f) }
+    var disk by remember { mutableStateOf("…") }
+    var uptime by remember { mutableStateOf("…") }
     val sampler = remember { NetSampler() }
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner) {
@@ -120,6 +122,8 @@ fun ShadowDeckSystemStatusBar(context: Context, skin: Skin, modifier: Modifier =
                 ram = stats.first
                 temp = stats.second?.let { "$it°" } ?: "Н/Д"
                 network = stats.third
+                disk = withContext(Dispatchers.IO) { readFreeStorage() }
+                uptime = withContext(Dispatchers.IO) { readUptime() }
                 if (traffic != null) { downMbps = traffic.first; upMbps = traffic.second }
                 delay(2_000L)
             }
@@ -130,6 +134,9 @@ fun ShadowDeckSystemStatusBar(context: Context, skin: Skin, modifier: Modifier =
         if (showThermals) {
             StatusValue("CPU", temp, skin)
             StatusValue("RAM", ram, skin)
+        }
+        if (showDisk) {
+            StatusValue("Диск", disk, skin)
         }
         if (showTraffic) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -149,6 +156,9 @@ fun ShadowDeckSystemStatusBar(context: Context, skin: Skin, modifier: Modifier =
                 VpnLockIcon(if (network.vpn) Color(0xFF56D6A5) else skin.faint.copy(alpha = .65f), Modifier.size(11.dp))
                 Spacer(Modifier.width(5.dp)); Text(if (network.vpn) "VPN" else "VPN выкл.", color = skin.dim, fontSize = 9.sp)
             }
+        }
+        if (showUptime) {
+            StatusValue("Работает", uptime, skin)
         }
     }
 }
@@ -250,7 +260,7 @@ private fun WeatherDashboardCard(
 }
 
 private enum class DeckSettingsSection(val title: String, val subtitle: String) {
-    APPEARANCE("Оформление", "Темы, шрифты и фон"), SCREEN("Экран", "Масштаб и отображение"), WEATHER("Погода и часы", "Погода, город и прогноз"), APPS("Приложения", "Библиотека и избранное"), SYSTEM("Система", "Статус и запуск"), ADVANCED("Дополнительно", "Диагностика и системные функции")
+    APPEARANCE("Оформление", "Темы, шрифты и фон"), SCREEN("Экран", "Масштаб и отображение"), WEATHER("Погода и часы", "Погода, город и прогноз"), APPS("Приложения", "Библиотека и избранное"), SYSTEM("Система", "Статус и запуск"), METRICS("Показатели", "Индикаторы строки состояния"), ADVANCED("Дополнительно", "Диагностика и системные функции")
 }
 
 @Composable
@@ -275,6 +285,11 @@ private fun DeckSectionGlyph(section: DeckSettingsSection, tint: Color) {
             DeckSettingsSection.SYSTEM -> {
                 drawCircle(tint,5.dp.toPx(),Offset(w*.5f,h*.5f),style=Stroke(2.dp.toPx())); drawCircle(tint,1.8.dp.toPx(),Offset(w*.5f,h*.5f))
                 repeat(8) { i -> val a=i*(Math.PI/4.0); drawLine(tint,Offset(w*.5f+kotlin.math.cos(a).toFloat()*w*.32f,h*.5f+kotlin.math.sin(a).toFloat()*h*.32f),Offset(w*.5f+kotlin.math.cos(a).toFloat()*w*.46f,h*.5f+kotlin.math.sin(a).toFloat()*h*.46f),2.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round) }
+            }
+            DeckSettingsSection.METRICS -> {
+                repeat(3) { i ->
+                    drawRoundRect(tint, Offset(w * (.16f + i * .30f), h * (.82f - (i + 1) * .20f)), androidx.compose.ui.geometry.Size(w * .16f, h * ((i + 1) * .20f)), androidx.compose.ui.geometry.CornerRadius(1.6.dp.toPx()))
+                }
             }
             DeckSettingsSection.ADVANCED -> {
                 drawLine(tint, Offset(w*.18f,h*.28f), Offset(w*.82f,h*.28f), 2.dp.toPx(), cap=androidx.compose.ui.graphics.StrokeCap.Round)
@@ -341,6 +356,18 @@ fun ShadowDeckSettingsDialog(
     updateAvailable: Boolean,
     versionLabel: String,
     onCheckUpdate: () -> Unit,
+    updateTokenSet: Boolean,
+    onEditUpdateToken: () -> Unit,
+    cleaning: Boolean,
+    onCleanRam: () -> Unit,
+    confirmReset: Boolean,
+    onReset: () -> Unit,
+    showDisk: Boolean,
+    showUptime: Boolean,
+    onToggleDisk: (Boolean) -> Unit,
+    onToggleUptime: (Boolean) -> Unit,
+    weatherBusy: Boolean,
+    onRefreshWeather: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var section by remember { mutableStateOf(DeckSettingsSection.APPEARANCE) }
@@ -453,6 +480,7 @@ fun ShadowDeckSettingsDialog(
                         SettingsToggleRow("Анимация погодных иконок", "Ненавязчивое движение погодных символов", animateWeather, skin.accent) { onToggleWeatherAnimation(!animateWeather) }
                         SettingsToggleRow("24-часовой формат", "Например, 18:45 вместо 6:45 PM", clock24Hour, skin.accent) { onToggleClock24Hour(!clock24Hour) }
                         Text("Нажмите на виджет погоды на главном экране, чтобы открыть подробный прогноз на 7 дней.", color = skin.faint, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
+                        SettingsAction(if (weatherBusy) "ОБНОВЛЯЮ ПОГОДУ…" else "ОБНОВИТЬ ПОГОДУ", skin.accent, onRefreshWeather, Modifier.fillMaxWidth().padding(top = 8.dp))
                     }
                     DeckSettingsSection.APPS -> {
                         SettingsToggleRow("Умные карточки", "Показывать недавно запущенные приложения над избранным", smartCardsEnabled, skin.accent) { onToggleSmartCards(!smartCardsEnabled) }
@@ -489,16 +517,27 @@ fun ShadowDeckSettingsDialog(
                         Text("Повторно просканировать установленные приложения и обновить иконки после установки или удаления.", color = skin.faint, fontSize = 9.sp, modifier = Modifier.padding(top = 5.dp))
                     }
                     DeckSettingsSection.SYSTEM -> {
-                        SettingsToggleRow("Системные показатели", "Показывать или скрывать нижнюю панель целиком", showSystemStats, skin.accent) { onToggleSystemStats(!showSystemStats) }
-                        SettingsGroupTitle("ЭЛЕМЕНТЫ СТРОКИ СОСТОЯНИЯ")
-                        SettingsToggleRow("CPU и RAM", "Температура процессора и использование памяти", showThermals, skin.accent) { onToggleThermals(!showThermals) }
-                        SettingsToggleRow("Сеть и скорость", "Тип подключения и входящий/исходящий трафик", showTraffic, skin.accent) { onToggleTraffic(!showTraffic) }
-                        SettingsToggleRow("VPN", "Отображать состояние VPN-подключения", showVpnStatus, skin.accent) { onToggleVpnStatus(!showVpnStatus) }
                         SettingsAction("ЛАУНЧЕР ПО УМОЛЧАНИЮ", skin.accent, onSetDefaultLauncher, Modifier.fillMaxWidth())
                         Text("Android откроет системный экран выбора приложения «Главный экран». Подтвердите ShadowDeck на телевизоре.", color = skin.faint, fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp))
                         SettingsGroupTitle("ОБНОВЛЕНИЕ")
                         SettingsAction(updateStatus, skin.accent, onCheckUpdate, Modifier.fillMaxWidth(), selected = updateAvailable)
                         Text("Установлено $versionLabel. Скачивает новую сборку с GitHub и устанавливает поверх.", color = skin.faint, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
+                        SettingsAction(if (updateTokenSet) "ТОКЕН GITHUB · ЗАДАН" else "ТОКЕН GITHUB · НЕ ЗАДАН", skin.accent, onEditUpdateToken, Modifier.fillMaxWidth().padding(top = 8.dp), selected = updateTokenSet)
+                        Text("Токен только на чтение (Contents → Read-only). Нужен только для закрытого репозитория.", color = skin.faint, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
+                        SettingsAction(if (cleaning) "ОЧИСТКА ОЗУ…" else "ОЧИСТИТЬ ОЗУ", skin.accent, onCleanRam, Modifier.fillMaxWidth().padding(top = 8.dp))
+                        Text("Закрывает фоновые приложения, кроме VPN.", color = skin.faint, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
+                        SettingsGroupTitle("СБРОС")
+                        SettingsAction(if (confirmReset) "НАЖМИТЕ ЕЩЁ РАЗ ДЛЯ СБРОСА" else "СБРОСИТЬ НАСТРОЙКИ", Color(0xFFE56A6A), onReset, Modifier.fillMaxWidth())
+                        Text("Вернёт лаунчер к исходным настройкам.", color = skin.faint, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
+                    }
+                    DeckSettingsSection.METRICS -> {
+                        SettingsToggleRow("Системные показатели", "Показывать или скрывать нижнюю панель целиком", showSystemStats, skin.accent) { onToggleSystemStats(!showSystemStats) }
+                        SettingsGroupTitle("ЭЛЕМЕНТЫ СТРОКИ СОСТОЯНИЯ")
+                        SettingsToggleRow("CPU и RAM", "Температура процессора и использование памяти", showThermals, skin.accent) { onToggleThermals(!showThermals) }
+                        SettingsToggleRow("Свободное место", "Свободное пространство накопителя", showDisk, skin.accent) { onToggleDisk(!showDisk) }
+                        SettingsToggleRow("Сеть и скорость", "Тип подключения и входящий/исходящий трафик", showTraffic, skin.accent) { onToggleTraffic(!showTraffic) }
+                        SettingsToggleRow("VPN", "Отображать состояние VPN-подключения", showVpnStatus, skin.accent) { onToggleVpnStatus(!showVpnStatus) }
+                        SettingsToggleRow("Время работы", "Сколько приставка работает без перезагрузки", showUptime, skin.accent) { onToggleUptime(!showUptime) }
                     }
                     DeckSettingsSection.ADVANCED -> {
                         SettingsGroupTitle("ИНФОРМАЦИЯ ОБ УСТРОЙСТВЕ")

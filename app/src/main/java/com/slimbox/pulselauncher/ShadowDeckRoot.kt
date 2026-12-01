@@ -231,10 +231,15 @@ fun ShadowDeckRoot(homeTick: Int) {
     var showThermals by remember { mutableStateOf(prefs.getBoolean("shadowdeck_status_thermals", true)) }
     var showTraffic by remember { mutableStateOf(prefs.getBoolean("shadowdeck_status_traffic", true)) }
     var showVpnStatus by remember { mutableStateOf(prefs.getBoolean("shadowdeck_status_vpn", true)) }
+    var showDisk by remember { mutableStateOf(prefs.getBoolean("shadowdeck_status_disk", true)) }
+    var showUptime by remember { mutableStateOf(prefs.getBoolean("shadowdeck_status_uptime", true)) }
+    var cleaning by remember { mutableStateOf(false) }
+    var confirmReset by remember { mutableStateOf(false) }
+    var showTokenDialog by remember { mutableStateOf(false) }
     var updateUi by remember { mutableStateOf<UpdateUi>(UpdateUi.Hidden) }
     var updateJob by remember { mutableStateOf<Job?>(null) }
     var updateAvailable by remember { mutableStateOf<UpdateInfo?>(null) }
-    val updateToken = remember { loadUpdateToken(prefs) }
+    var updateToken by remember { mutableStateOf(loadUpdateToken(prefs)) }
     val versionLabel = remember { "v${Updater.installedVersionName(context)} (сборка ${Updater.installedBuild(context)})" }
 
     fun checkForUpdate() {
@@ -278,6 +283,24 @@ fun ShadowDeckRoot(homeTick: Int) {
                 updateUi = UpdateUi.Error("Не удалось скачать или установить: ${e.message ?: "ошибка"}")
             }
         }
+    }
+
+    fun cleanRam() {
+        if (cleaning) return
+        cleaning = true
+        scope.launch {
+            val freed = cleanBackgroundApps(context, apps)
+            cleaning = false
+            Toast.makeText(context, if (freed > 0) "Свободно +$freed МБ" else "Фоновых процессов для очистки не нашлось", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun resetSettings() {
+        if (!confirmReset) { confirmReset = true; return }
+        confirmReset = false
+        val keys = prefs.all.keys.filter { it.startsWith("s_") || it.startsWith("shadowdeck_") || it.startsWith("w_") || it == "gif_uri" }
+        prefs.edit().apply { keys.forEach { remove(it) } }.apply()
+        (context as? android.app.Activity)?.recreate()
     }
 
     var showWeatherDialog by remember { mutableStateOf(false) }
@@ -940,7 +963,7 @@ fun ShadowDeckRoot(homeTick: Int) {
                 }
 
                 if (destination == ShadowDeckDestination.HOME && showSystemStats) {
-                    ShadowDeckSystemStatusBar(context, skin, Modifier.padding(start = 30.dp, end = 30.dp, top = 3.dp), showThermals, showTraffic, showVpnStatus)
+                    ShadowDeckSystemStatusBar(context, skin, Modifier.padding(start = 30.dp, end = 30.dp, top = 3.dp), showThermals, showDisk, showTraffic, showVpnStatus, showUptime)
                 }
             }
 
@@ -1235,6 +1258,18 @@ fun ShadowDeckRoot(homeTick: Int) {
                     updateAvailable = updateAvailable != null,
                     versionLabel = versionLabel,
                     onCheckUpdate = { checkForUpdate() },
+                    updateTokenSet = updateToken.isNotBlank(),
+                    onEditUpdateToken = { showTokenDialog = true },
+                    cleaning = cleaning,
+                    onCleanRam = { cleanRam() },
+                    confirmReset = confirmReset,
+                    onReset = { resetSettings() },
+                    showDisk = showDisk,
+                    showUptime = showUptime,
+                    onToggleDisk = { showDisk = it; prefs.edit().putBoolean("shadowdeck_status_disk", it).apply() },
+                    onToggleUptime = { showUptime = it; prefs.edit().putBoolean("shadowdeck_status_uptime", it).apply() },
+                    weatherBusy = weatherRefreshing,
+                    onRefreshWeather = { weatherRefreshError = ""; weatherRefreshing = true; weatherRefreshTick++ },
                     onDismiss = { showSettings = false }
                 )
             }
@@ -1318,6 +1353,20 @@ fun ShadowDeckRoot(homeTick: Int) {
                         updateJob?.cancel()
                         updateUi = UpdateUi.Hidden
                     }
+                )
+            }
+
+            if (showTokenDialog) {
+                TextInputDialog(
+                    title = "Токен GitHub (только чтение)",
+                    initial = updateToken,
+                    accent = skin.accent,
+                    onConfirm = { token ->
+                        saveUpdateToken(prefs, token)
+                        updateToken = token
+                        showTokenDialog = false
+                    },
+                    onDismiss = { showTokenDialog = false }
                 )
             }
         }

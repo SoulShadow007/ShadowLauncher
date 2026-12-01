@@ -353,6 +353,16 @@ internal fun loadUpdateToken(prefs: SharedPreferences): String {
     return legacy
 }
 
+internal fun saveUpdateToken(prefs: SharedPreferences, token: String) {
+    if (token.isBlank()) {
+        prefs.edit().remove("s_update_token_enc").remove("s_update_token").apply()
+    } else {
+        UpdateTokenVault.encrypt(token)?.let {
+            prefs.edit().putString("s_update_token_enc", it).remove("s_update_token").apply()
+        }
+    }
+}
+
 /** Все настройки лаунчера. Ключи с префиксом s_ (кроме gif_uri). Сброс = удалить ключи и создать заново. */
 class LauncherSettings(private val prefs: SharedPreferences) {
 
