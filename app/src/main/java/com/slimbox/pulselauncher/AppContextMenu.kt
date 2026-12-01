@@ -189,6 +189,7 @@ fun AppContextMenuDialog(
     accent: Color,
     previewChannelName: String = "Не выбран",
     onCyclePreviewChannel: (() -> Unit)? = null,
+    onManagePreviewChannels: (() -> Unit)? = null,
     onOpen: () -> Unit,
     onToggleFavorite: () -> Unit,
     onMove: () -> Unit,
@@ -209,6 +210,9 @@ fun AppContextMenuDialog(
         if (source == MenuSource.HOME_CAROUSEL) {
             if (onCyclePreviewChannel != null) {
                 add(MenuAction("Канал: $previewChannelName", "▤", false, onCyclePreviewChannel))
+            }
+            if (onManagePreviewChannels != null) {
+                add(MenuAction("Управление каналами", "☷", false, onManagePreviewChannels))
             }
             add(MenuAction("Переместить плитку", "↔", false, onMove))
             add(MenuAction("Убрать с главного экрана", "−", false, onToggleFavorite))
