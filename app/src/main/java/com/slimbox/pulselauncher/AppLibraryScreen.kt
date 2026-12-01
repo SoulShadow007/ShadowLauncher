@@ -115,7 +115,7 @@ private enum class LibraryTileSize(val title: String, val columns: Int, val rows
 }
 
 private enum class LibrarySort(val title: String) {
-    AZ("А–Я"), INSTALLED("Сначала новые"), FREQUENT("Часто запускаемые");
+    AZ("А–Я"), ZA("Я–А"), INSTALLED("Сначала новые"), FREQUENT("Часто запускаемые"), SOURCE("Системный");
     fun next(): LibrarySort = entries[(ordinal + 1) % entries.size]
 }
 
@@ -127,11 +127,22 @@ fun AppLibraryScreen(
     launchCounts: Map<String, Int>,
     skin: Skin,
     focusEffects: Boolean,
+    showPinnedOnly: Boolean = false,
+    showSystemApps: Boolean = true,
+    appSortMode: String = "DEFAULT",
     onLaunch: (InstalledApp) -> Unit,
     onOpenMenu: (InstalledApp, FocusRequester, Boolean) -> Unit
 ) {
     var filter by remember { mutableStateOf(LibraryFilter.ALL) }
-    var sort by remember { mutableStateOf(LibrarySort.AZ) }
+    var sort by remember(appSortMode) {
+        mutableStateOf(
+            when (appSortMode) {
+                "AZ" -> LibrarySort.AZ
+                "ZA" -> LibrarySort.ZA
+                else -> LibrarySort.SOURCE
+            }
+        )
+    }
     var searchOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var libraryPage by remember { mutableIntStateOf(0) }
@@ -168,25 +179,30 @@ fun AppLibraryScreen(
             )
         }
     }
-    val visibleItems = remember(libraryItems, filter, sort, query) {
+    val visibleItems = remember(libraryItems, filter, sort, query, showPinnedOnly, showSystemApps) {
         val normalizedQuery = query.trim().lowercase(java.util.Locale.ROOT)
         val filtered = libraryItems.filter { item ->
             val matchesFilter = when (filter) {
                 LibraryFilter.ALL -> !item.isHidden
                 LibraryFilter.FAVORITES -> item.isFavorite && !item.isHidden
                 LibraryFilter.USER -> !item.isSystemApp && !item.isHidden
-                LibraryFilter.SYSTEM -> item.isSystemApp && !item.isHidden
+                LibraryFilter.SYSTEM -> showSystemApps && item.isSystemApp && !item.isHidden
                 LibraryFilter.HIDDEN -> item.isHidden
             }
-            matchesFilter && (normalizedQuery.isBlank() || item.label.lowercase(java.util.Locale.ROOT).contains(normalizedQuery))
+            val matchesGlobalPreferences =
+                (!showPinnedOnly || item.isFavorite) && (showSystemApps || !item.isSystemApp)
+            matchesFilter && matchesGlobalPreferences &&
+                (normalizedQuery.isBlank() || item.label.lowercase(java.util.Locale.ROOT).contains(normalizedQuery))
         }
         when (sort) {
             LibrarySort.AZ -> filtered.sortedBy { it.label.lowercase(java.util.Locale.ROOT) }
+            LibrarySort.ZA -> filtered.sortedByDescending { it.label.lowercase(java.util.Locale.ROOT) }
             LibrarySort.INSTALLED -> filtered.sortedByDescending { it.firstInstallTime }
             LibrarySort.FREQUENT -> filtered.sortedWith(
                 compareByDescending<LibraryAppItem> { it.launchCount }
                     .thenBy { it.label.lowercase(java.util.Locale.ROOT) }
             )
+            LibrarySort.SOURCE -> filtered
         }
     }
 
