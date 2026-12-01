@@ -64,7 +64,14 @@ import kotlinx.coroutines.withContext
 
 enum class ShadowDeckMediaKind { IMAGE, VIDEO }
 
-private data class ShadowDeckMediaEntry(val uri: Uri, val name: String, val durationMs: Long = 0L)
+private data class ShadowDeckMediaEntry(
+    val uri: Uri,
+    val name: String,
+    val durationMs: Long = 0L,
+    val dateAddedSeconds: Long = 0L
+)
+
+private const val MAX_MEDIA_PICKER_ITEMS = 300
 
 @Composable
 fun ShadowDeckMediaPicker(
@@ -260,9 +267,9 @@ private fun queryShadowDeckMedia(context: Context, kind: ShadowDeckMediaKind): L
         } else MediaStore.Video.Media.EXTERNAL_CONTENT_URI
 
         val projection = if (kind == ShadowDeckMediaKind.VIDEO) {
-            arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.Video.VideoColumns.DURATION)
+            arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.Video.VideoColumns.DURATION, MediaStore.MediaColumns.DATE_ADDED)
         } else {
-            arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME)
+            arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.DATE_ADDED)
         }
         try {
             context.contentResolver.query(
@@ -275,12 +282,23 @@ private fun queryShadowDeckMedia(context: Context, kind: ShadowDeckMediaKind): L
                 val idColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
                 val nameColumn = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
                 val durationColumn = if (kind == ShadowDeckMediaKind.VIDEO) cursor.getColumnIndex(MediaStore.Video.VideoColumns.DURATION) else -1
-                while (cursor.moveToNext()) {
+                val dateAddedColumn = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_ADDED)
+                var volumeItems = 0
+                // Read a bounded recent window per volume. The final merge below keeps
+                // the newest 300 entries across internal and removable storage.
+                while (cursor.moveToNext() && volumeItems < MAX_MEDIA_PICKER_ITEMS) {
                     val id = cursor.getLong(idColumn)
                     val name = if (nameColumn >= 0) cursor.getString(nameColumn) else null
                     val duration = if (durationColumn >= 0) cursor.getLong(durationColumn) else 0L
+                    val dateAdded = if (dateAddedColumn >= 0) cursor.getLong(dateAddedColumn) else 0L
                     val uri = ContentUris.withAppendedId(collection, id)
-                    result[uri.toString()] = ShadowDeckMediaEntry(uri, name?.takeIf { it.isNotBlank() } ?: if (kind == ShadowDeckMediaKind.IMAGE) "Изображение" else "Видео", duration)
+                    result[uri.toString()] = ShadowDeckMediaEntry(
+                        uri,
+                        name?.takeIf { it.isNotBlank() } ?: if (kind == ShadowDeckMediaKind.IMAGE) "Изображение" else "Видео",
+                        duration,
+                        dateAdded
+                    )
+                    volumeItems++
                 }
             }
         } catch (_: SecurityException) {
@@ -289,7 +307,9 @@ private fun queryShadowDeckMedia(context: Context, kind: ShadowDeckMediaKind): L
             // Один недоступный том не должен скрывать медиатеку остальных томов.
         }
     }
-    return result.values.toList()
+    return result.values
+        .sortedByDescending { it.dateAddedSeconds }
+        .take(MAX_MEDIA_PICKER_ITEMS)
 }
 
 @Composable
