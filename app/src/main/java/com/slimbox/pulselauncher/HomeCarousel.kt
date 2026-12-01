@@ -167,7 +167,7 @@ internal fun AppCarousel(
                     if (pendingFocusSlot >= 0 && pageItems.isNotEmpty()) {
                         val targetSlot = pendingFocusSlot.coerceIn(0, pageItems.lastIndex)
                         delay(40L)
-                        runCatching { slotRequesters[targetSlot].requestFocus() }
+                        TvFocusCoordinator.request(slotRequesters[targetSlot])
                         pendingFocusSlot = -1
                     }
                 }

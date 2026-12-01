@@ -353,7 +353,7 @@ fun ShadowDeckRoot(homeTick: Int) {
         prefs.edit().putString("shadowdeck_recent_apps", recentPackages.joinToString("|")).apply()
     }
 
-    LaunchedEffect(Unit) { runCatching { initialFocus.requestFocus() } }
+    LaunchedEffect(Unit) { TvFocusCoordinator.request(initialFocus) }
 
     // A physical HOME press must always return to the launcher's actual home destination,
     // not merely refresh the installed-app catalog while leaving the Apps tab selected.
