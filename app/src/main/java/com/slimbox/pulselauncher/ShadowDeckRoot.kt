@@ -371,7 +371,7 @@ fun ShadowDeckRoot(homeTick: Int) {
             favoriteReorderMode = false
             contextMenuFocusRequester = null
             withFrameNanos { }
-            runCatching { initialFocus.requestFocus() }
+            TvFocusCoordinator.request(initialFocus)
         }
     }
 
@@ -381,7 +381,7 @@ fun ShadowDeckRoot(homeTick: Int) {
         if (!showSettings) {
             delay(140L)
             if (!showCityPicker && !showWeatherDialog && !showTileEditor && !showQuickPanel) {
-                runCatching { initialFocus.requestFocus() }
+                TvFocusCoordinator.request(initialFocus)
             }
         }
     }
@@ -394,7 +394,7 @@ fun ShadowDeckRoot(homeTick: Int) {
             if (requester != null) {
                 withFrameNanos { }
                 val restored = runCatching { requester.requestFocus() }.isSuccess
-                if (!restored) runCatching { initialFocus.requestFocus() }
+                if (!restored) TvFocusCoordinator.request(initialFocus)
                 contextMenuFocusRequester = null
             }
         }
@@ -1038,7 +1038,7 @@ fun ShadowDeckRoot(homeTick: Int) {
             if (showQuickPanel) {
                 ShadowDeckQuickPanel(
                     skin = skin,
-                    onOpenHome = { destination = ShadowDeckDestination.HOME; showQuickPanel = false; runCatching { initialFocus.requestFocus() } },
+                    onOpenHome = { destination = ShadowDeckDestination.HOME; showQuickPanel = false; TvFocusCoordinator.request(initialFocus) },
                     onOpenApps = { destination = ShadowDeckDestination.APPS; showQuickPanel = false },
                     onOpenSettings = { showQuickPanel = false; showSettings = true },
                     onRefreshApps = { appsRefreshTick++; showQuickPanel = false },
