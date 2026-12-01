@@ -46,7 +46,7 @@ sealed class UpdateUi {
 
 object Updater {
     private const val MAX_APK_BYTES = 100L * 1024L * 1024L
-    private const val EXPECTED_CERT_SHA256 = "3A819437F7C8D78532509AFCEB502792F603EB10A73CD270D82AED9974BC498B"
+    private const val EXPECTED_CERT_SHA256 = "62EFF485AE34E7528BAF1D51CA07E479223973F8277CD3EDF04DCDB29B18B59C"
     private val allowedDownloadHosts = setOf("api.github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com", "github-releases.githubusercontent.com")
 
     internal fun isTrustedDownloadUrl(value: String): Boolean = try {

@@ -67,7 +67,7 @@ jobs:
         if: success()
         shell: bash
         env:
-          EXPECTED_CERT_SHA256: 3A819437F7C8D78532509AFCEB502792F603EB10A73CD270D82AED9974BC498B
+          EXPECTED_CERT_SHA256: 62EFF485AE34E7528BAF1D51CA07E479223973F8277CD3EDF04DCDB29B18B59C
         run: |
           APK="app/build/outputs/apk/release/app-release.apk"
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
