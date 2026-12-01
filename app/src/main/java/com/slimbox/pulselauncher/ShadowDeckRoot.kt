@@ -393,8 +393,7 @@ fun ShadowDeckRoot(homeTick: Int) {
             val requester = contextMenuFocusRequester
             if (requester != null) {
                 withFrameNanos { }
-                val restored = runCatching { requester.requestFocus() }.isSuccess
-                if (!restored) TvFocusCoordinator.request(initialFocus)
+                    TvFocusCoordinator.restore(requester, initialFocus)
                 contextMenuFocusRequester = null
             }
         }
