@@ -285,16 +285,6 @@ fun ShadowDeckRoot(homeTick: Int) {
         }
     }
 
-    fun cleanRam() {
-        if (cleaning) return
-        cleaning = true
-        scope.launch {
-            val freed = cleanBackgroundApps(context, apps)
-            cleaning = false
-            Toast.makeText(context, if (freed > 0) "Свободно +$freed МБ" else "Фоновых процессов для очистки не нашлось", Toast.LENGTH_SHORT).show()
-        }
-    }
-
     fun resetSettings() {
         if (!confirmReset) { confirmReset = true; return }
         confirmReset = false
@@ -367,6 +357,16 @@ fun ShadowDeckRoot(homeTick: Int) {
     }
 
     var apps by remember { mutableStateOf<List<InstalledApp>>(emptyList()) }
+
+    fun cleanRam() {
+        if (cleaning) return
+        cleaning = true
+        scope.launch {
+            val freed = cleanBackgroundApps(context, apps)
+            cleaning = false
+            Toast.makeText(context, if (freed > 0) "Свободно +$freed МБ" else "Фоновых процессов для очистки не нашлось", Toast.LENGTH_SHORT).show()
+        }
+    }
     var pinnedPackages by remember { mutableStateOf(loadPinned(prefs)) }
     var hiddenPackages by remember { mutableStateOf(prefs.getStringSet("shadowdeck_hidden_apps", emptySet())?.toSet() ?: emptySet()) }
     var launchCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
