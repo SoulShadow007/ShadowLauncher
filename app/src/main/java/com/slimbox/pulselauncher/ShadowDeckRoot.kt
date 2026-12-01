@@ -1182,20 +1182,32 @@ fun ShadowDeckRoot(homeTick: Int) {
                 )
             }
 
-            if (showWeatherDialog && weather != null) {
-                WeatherDialog(
-                    weather = weather!!,
-                    accent = skin.accent,
-                    fahrenheit = fahrenheit,
-                    animated = animateWeather,
-                    speed = 1f,
-                    onChangeCity = { showWeatherDialog = false; showCityPicker = true },
-                    onRefresh = { weatherRefreshError = ""; weatherRefreshing = true; weatherRefreshTick++ },
-                    onDismiss = { showWeatherDialog = false },
-                    refreshing = weatherRefreshing,
-                    refreshError = weatherRefreshError,
-                    lastUpdatedAt = weatherUpdatedAt
-                )
+            if (showWeatherDialog) {
+                val currentWeather = weather
+                if (currentWeather != null) {
+                    WeatherDialog(
+                        weather = currentWeather,
+                        accent = skin.accent,
+                        fahrenheit = fahrenheit,
+                        animated = animateWeather,
+                        speed = 1f,
+                        onChangeCity = { showWeatherDialog = false; showCityPicker = true },
+                        onRefresh = { weatherRefreshError = ""; weatherRefreshing = true; weatherRefreshTick++ },
+                        onDismiss = { showWeatherDialog = false },
+                        refreshing = weatherRefreshing,
+                        refreshError = weatherRefreshError,
+                        lastUpdatedAt = weatherUpdatedAt
+                    )
+                } else {
+                    WeatherUnavailableDialog(
+                        cityName = city.name,
+                        refreshing = weatherRefreshing,
+                        refreshError = weatherRefreshError,
+                        onRefresh = { weatherRefreshError = ""; weatherRefreshing = true; weatherRefreshTick++ },
+                        onChangeCity = { showWeatherDialog = false; showCityPicker = true },
+                        onDismiss = { showWeatherDialog = false }
+                    )
+                }
             }
 
             if (showCityPicker) {
