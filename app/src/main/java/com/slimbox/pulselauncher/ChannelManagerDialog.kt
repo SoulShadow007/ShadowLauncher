@@ -118,7 +118,7 @@ fun ChannelManagerDialog(
                                         interactionSource = remember { MutableInteractionSource() },
                                         indication = null
                                     ) { onToggleHidden(channel.id) }
-                                    .focusRequester(if (index == 0) firstFocus else FocusRequester())
+                                    .then(if (index == 0) Modifier.focusRequester(firstFocus) else Modifier)
                                     .focusable()
                                     .padding(start = 13.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically
