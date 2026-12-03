@@ -338,6 +338,8 @@ fun ShadowDeckSettingsDialog(
     onToggleAppLabels: (Boolean) -> Unit,
     onToggleFavoriteBanners: (Boolean) -> Unit,
     onSetDefaultLauncher: () -> Unit,
+    isHome: Boolean,
+    adbCommand: String,
     onOpenAndroidSettings: () -> Unit,
     onOpenWeatherSettings: () -> Unit,
     onPickImage: () -> Unit,
@@ -536,8 +538,20 @@ fun ShadowDeckSettingsDialog(
                     }
                     DeckSettingsSection.SYSTEM -> {
                         SettingsGroupTitle("ЗАПУСК")
-                        SettingsAction("ЛАУНЧЕР ПО УМОЛЧАНИЮ", skin.accent, onSetDefaultLauncher, Modifier.fillMaxWidth())
-                        Text("Android откроет системный экран выбора приложения «Главный экран». Подтвердите ShadowDeck на телевизоре.", color = skin.faint, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
+                        SettingsAction(
+                            if (isHome) "ЛАУНЧЕР ПО УМОЛЧАНИЮ · ДА" else "НАЗНАЧИТЬ ЛАУНЧЕР ПО УМОЛЧАНИЮ",
+                            skin.accent,
+                            onSetDefaultLauncher,
+                            Modifier.fillMaxWidth(),
+                            selected = isHome
+                        )
+                        Text(
+                            if (isHome) "Кнопка Home открывает ShadowDeck."
+                            else "Выберите ShadowDeck в системном окне. Если Home всё равно открывает родной лаунчер — один раз выполните по ADB:\n$adbCommand",
+                            color = skin.faint,
+                            fontSize = 10.sp,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
                         SettingsGroupTitle("ОБНОВЛЕНИЕ")
                         SettingsAction(updateStatus, skin.accent, onCheckUpdate, Modifier.fillMaxWidth(), selected = updateAvailable)
                         Text("Установлено $versionLabel. Скачивает новую сборку с GitHub и устанавливает поверх.", color = skin.faint, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))

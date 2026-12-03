@@ -760,6 +760,26 @@ fun requestDefaultHome(context: Context): Boolean {
     }
 }
 
+/**
+ * Пытается назначить приложение главным (HOME): ROLE_HOME на Android 10+, иначе — системный выбор.
+ * true — запрос отправлен (система покажет своё окно); итог проверять через isDefaultHome().
+ */
+fun setDefaultHome(context: Context): Boolean {
+    if (isDefaultHome(context)) return true
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val roles = context.getSystemService(android.app.role.RoleManager::class.java)
+        if (roles != null &&
+            roles.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME) &&
+            !roles.isRoleHeld(android.app.role.RoleManager.ROLE_HOME)
+        ) {
+            val intent = roles.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (runCatching { context.startActivity(intent) }.isSuccess) return true
+        }
+    }
+    return requestDefaultHome(context)
+}
+
 // ============================================================ системные показатели
 
 fun readRamUsage(context: Context): String {
