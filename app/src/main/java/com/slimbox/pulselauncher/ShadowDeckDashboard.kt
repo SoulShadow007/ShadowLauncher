@@ -260,7 +260,7 @@ private fun WeatherDashboardCard(
 }
 
 private enum class DeckSettingsSection(val title: String, val subtitle: String) {
-    APPEARANCE("Оформление", "Темы, шрифты и фон"), SCREEN("Экран", "Масштаб и отображение"), WEATHER("Погода и часы", "Погода, город и прогноз"), APPS("Приложения", "Библиотека и избранное"), SYSTEM("Система", "Статус и запуск"), METRICS("Показатели", "Индикаторы строки состояния"), ADVANCED("Дополнительно", "Диагностика и системные функции")
+    APPEARANCE("Оформление", "Темы, шрифты и фон"), SCREEN("Экран", "Размер, оформление и показатели"), WEATHER("Погода и часы", "Погода, город и прогноз"), APPS("Приложения", "Библиотека и избранное"), SYSTEM("Система", "Запуск, обновление и сброс"), ADVANCED("Дополнительно", "Диагностика и система")
 }
 
 @Composable
@@ -285,11 +285,6 @@ private fun DeckSectionGlyph(section: DeckSettingsSection, tint: Color) {
             DeckSettingsSection.SYSTEM -> {
                 drawCircle(tint,5.dp.toPx(),Offset(w*.5f,h*.5f),style=Stroke(2.dp.toPx())); drawCircle(tint,1.8.dp.toPx(),Offset(w*.5f,h*.5f))
                 repeat(8) { i -> val a=i*(Math.PI/4.0); drawLine(tint,Offset(w*.5f+kotlin.math.cos(a).toFloat()*w*.32f,h*.5f+kotlin.math.sin(a).toFloat()*h*.32f),Offset(w*.5f+kotlin.math.cos(a).toFloat()*w*.46f,h*.5f+kotlin.math.sin(a).toFloat()*h*.46f),2.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round) }
-            }
-            DeckSettingsSection.METRICS -> {
-                repeat(3) { i ->
-                    drawRoundRect(tint, Offset(w * (.16f + i * .30f), h * (.82f - (i + 1) * .20f)), androidx.compose.ui.geometry.Size(w * .16f, h * ((i + 1) * .20f)), androidx.compose.ui.geometry.CornerRadius(1.6.dp.toPx()))
-                }
             }
             DeckSettingsSection.ADVANCED -> {
                 drawLine(tint, Offset(w*.18f,h*.28f), Offset(w*.82f,h*.28f), 2.dp.toPx(), cap=androidx.compose.ui.graphics.StrokeCap.Round)
@@ -356,8 +351,6 @@ fun ShadowDeckSettingsDialog(
     updateAvailable: Boolean,
     versionLabel: String,
     onCheckUpdate: () -> Unit,
-    updateTokenSet: Boolean,
-    onEditUpdateToken: () -> Unit,
     cleaning: Boolean,
     onCleanRam: () -> Unit,
     confirmReset: Boolean,
@@ -377,45 +370,63 @@ fun ShadowDeckSettingsDialog(
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Row(
-            Modifier.width(680.dp).height(470.dp)
-                .clip(skin.shape(22))
+            Modifier.width(760.dp).height(520.dp)
+                .clip(skin.shape(24))
                 .background(
                     if (skin.bgTop != null) Brush.verticalGradient(listOf(skin.bgTop, skin.bgBottom ?: skin.bg))
                     else Brush.verticalGradient(listOf(skin.surface, skin.bg))
                 )
-                .border(1.dp, skin.line.copy(alpha = .9f), skin.shape(22))
-                .padding(13.dp)
+                .border(1.dp, skin.line.copy(alpha = .9f), skin.shape(24))
+                .padding(16.dp)
         ) {
             LaunchedEffect(Unit) {
                 delay(160L)
                 runCatching { firstSectionFocusRequester.requestFocus() }
             }
-            Column(Modifier.width(40.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.width(158.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 DeckSettingsSection.entries.forEachIndexed { index, item ->
                     val active = section == item
                     var focused by remember(item) { mutableStateOf(false) }
-                    Box(
-                        Modifier.padding(bottom = 7.dp).size(30.dp)
+                    Row(
+                        Modifier.fillMaxWidth().height(40.dp)
                             .then(if (index == 0) Modifier.focusRequester(firstSectionFocusRequester) else Modifier)
                             .onFocusChanged { focused = it.isFocused }
-                            .clip(RoundedCornerShape(13.dp))
-                            .background(if (active || focused) skin.accent.copy(alpha = if (focused) .10f else .06f) else Color.White.copy(alpha = .018f))
-                            .border(if (focused) 2.dp else if (active) 1.dp else .5.dp,
-                                if (focused || active) skin.accent.copy(alpha = .9f) else Color.White.copy(alpha = .10f),
-                                RoundedCornerShape(13.dp))
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(
+                                when {
+                                    focused -> skin.accent.copy(alpha = .20f)
+                                    active -> skin.accent.copy(alpha = .10f)
+                                    else -> Color.White.copy(alpha = .02f)
+                                }
+                            )
+                            .border(
+                                if (focused) 1.5.dp else 0.dp,
+                                if (focused) skin.accent.copy(alpha = .9f) else Color.Transparent,
+                                RoundedCornerShape(11.dp)
+                            )
                             .clickable { section = item }
-                            .focusable(),
-                        contentAlignment = Alignment.Center
+                            .focusable()
+                            .padding(horizontal = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        DeckSectionGlyph(item, if (active || focused) Color.White else Color(0xFF9CA3AD))
+                        DeckSectionGlyph(item, if (active || focused) skin.accent else skin.dim)
+                        Spacer(Modifier.width(9.dp))
+                        Text(
+                            item.title,
+                            color = if (active || focused) skin.text else skin.dim,
+                            fontSize = 11.sp,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
                 Spacer(Modifier.weight(1f))
             }
-            Box(Modifier.padding(horizontal = 9.dp).width(1.dp).fillMaxHeight().background(skin.line.copy(alpha = .75f)))
-            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(end = 5.dp)) {
-                Text(section.title.uppercase(), color = skin.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
-                Text(section.subtitle, color = skin.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 3.dp, bottom = 10.dp))
+            Box(Modifier.padding(horizontal = 14.dp).width(1.dp).fillMaxHeight().background(skin.line.copy(alpha = .7f)))
+            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 2.dp)) {
+                Text(section.title.uppercase(), color = skin.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Text(section.subtitle, color = skin.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp, bottom = 14.dp))
                 when (section) {
                     DeckSettingsSection.APPEARANCE -> {
                         SettingsGroupTitle("ТЕМЫ")
@@ -463,9 +474,16 @@ fun ShadowDeckSettingsDialog(
                                 SettingsAction(size.label, skin.accent, { onSelectTileSize(size) }, Modifier.weight(1f), selected = size == selectedTileSize)
                             }
                         }
-                        SettingsGroupTitle("ВНЕШНИЙ ВИД ФОНА")
+                        SettingsGroupTitle("ОФОРМЛЕНИЕ")
                         SettingsToggleRow("Затемнение фона", "Отключите, чтобы обои отображались без тёмного слоя", showDimOverlay, skin.accent) { onToggleDimOverlay(!showDimOverlay) }
                         SettingsToggleRow("Эффекты фокуса", "Лёгкое увеличение выбранной плитки и пункта меню", focusEffects, skin.accent) { onToggleFocusEffects(!focusEffects) }
+                        SettingsGroupTitle("ПОКАЗАТЕЛИ")
+                        SettingsToggleRow("Панель показателей", "Показывать или скрывать нижнюю строку состояния целиком", showSystemStats, skin.accent) { onToggleSystemStats(!showSystemStats) }
+                        SettingsToggleRow("CPU и RAM", "Температура процессора и использование памяти", showThermals, skin.accent) { onToggleThermals(!showThermals) }
+                        SettingsToggleRow("Свободное место", "Свободное пространство накопителя", showDisk, skin.accent) { onToggleDisk(!showDisk) }
+                        SettingsToggleRow("Сеть и скорость", "Тип подключения и входящий/исходящий трафик", showTraffic, skin.accent) { onToggleTraffic(!showTraffic) }
+                        SettingsToggleRow("VPN", "Отображать состояние VPN-подключения", showVpnStatus, skin.accent) { onToggleVpnStatus(!showVpnStatus) }
+                        SettingsToggleRow("Время работы", "Сколько приставка работает без перезагрузки", showUptime, skin.accent) { onToggleUptime(!showUptime) }
                     }
                     DeckSettingsSection.WEATHER -> {
                         SettingsToggleRow("Показывать погоду и часы", "Виджет в верхней части главного экрана", showWeather, skin.accent) { onToggleWeather(!showWeather) }
@@ -517,37 +535,26 @@ fun ShadowDeckSettingsDialog(
                         Text("Повторно просканировать установленные приложения и обновить иконки после установки или удаления.", color = skin.faint, fontSize = 9.sp, modifier = Modifier.padding(top = 5.dp))
                     }
                     DeckSettingsSection.SYSTEM -> {
+                        SettingsGroupTitle("ЗАПУСК")
                         SettingsAction("ЛАУНЧЕР ПО УМОЛЧАНИЮ", skin.accent, onSetDefaultLauncher, Modifier.fillMaxWidth())
-                        Text("Android откроет системный экран выбора приложения «Главный экран». Подтвердите ShadowDeck на телевизоре.", color = skin.faint, fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp))
+                        Text("Android откроет системный экран выбора приложения «Главный экран». Подтвердите ShadowDeck на телевизоре.", color = skin.faint, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
                         SettingsGroupTitle("ОБНОВЛЕНИЕ")
                         SettingsAction(updateStatus, skin.accent, onCheckUpdate, Modifier.fillMaxWidth(), selected = updateAvailable)
                         Text("Установлено $versionLabel. Скачивает новую сборку с GitHub и устанавливает поверх.", color = skin.faint, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
-                        SettingsAction(if (updateTokenSet) "ТОКЕН GITHUB · ЗАДАН" else "ТОКЕН GITHUB · НЕ ЗАДАН", skin.accent, onEditUpdateToken, Modifier.fillMaxWidth().padding(top = 8.dp), selected = updateTokenSet)
-                        Text("Токен только на чтение (Contents → Read-only). Нужен только для закрытого репозитория.", color = skin.faint, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
-                        SettingsAction(if (cleaning) "ОЧИСТКА ОЗУ…" else "ОЧИСТИТЬ ОЗУ", skin.accent, onCleanRam, Modifier.fillMaxWidth().padding(top = 8.dp))
+                        SettingsGroupTitle("ОБСЛУЖИВАНИЕ")
+                        SettingsAction(if (cleaning) "ОЧИСТКА ОЗУ…" else "ОЧИСТИТЬ ОЗУ", skin.accent, onCleanRam, Modifier.fillMaxWidth())
                         Text("Закрывает фоновые приложения, кроме VPN.", color = skin.faint, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
-                        SettingsGroupTitle("СБРОС")
-                        SettingsAction(if (confirmReset) "НАЖМИТЕ ЕЩЁ РАЗ ДЛЯ СБРОСА" else "СБРОСИТЬ НАСТРОЙКИ", Color(0xFFE56A6A), onReset, Modifier.fillMaxWidth())
+                        SettingsAction(if (confirmReset) "НАЖМИТЕ ЕЩЁ РАЗ ДЛЯ СБРОСА" else "СБРОСИТЬ НАСТРОЙКИ", Color(0xFFE56A6A), onReset, Modifier.fillMaxWidth().padding(top = 10.dp))
                         Text("Вернёт лаунчер к исходным настройкам.", color = skin.faint, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
-                    }
-                    DeckSettingsSection.METRICS -> {
-                        SettingsToggleRow("Системные показатели", "Показывать или скрывать нижнюю панель целиком", showSystemStats, skin.accent) { onToggleSystemStats(!showSystemStats) }
-                        SettingsGroupTitle("ЭЛЕМЕНТЫ СТРОКИ СОСТОЯНИЯ")
-                        SettingsToggleRow("CPU и RAM", "Температура процессора и использование памяти", showThermals, skin.accent) { onToggleThermals(!showThermals) }
-                        SettingsToggleRow("Свободное место", "Свободное пространство накопителя", showDisk, skin.accent) { onToggleDisk(!showDisk) }
-                        SettingsToggleRow("Сеть и скорость", "Тип подключения и входящий/исходящий трафик", showTraffic, skin.accent) { onToggleTraffic(!showTraffic) }
-                        SettingsToggleRow("VPN", "Отображать состояние VPN-подключения", showVpnStatus, skin.accent) { onToggleVpnStatus(!showVpnStatus) }
-                        SettingsToggleRow("Время работы", "Сколько приставка работает без перезагрузки", showUptime, skin.accent) { onToggleUptime(!showUptime) }
                     }
                     DeckSettingsSection.ADVANCED -> {
                         SettingsGroupTitle("ИНФОРМАЦИЯ ОБ УСТРОЙСТВЕ")
-                        Text("Устройство: ${Build.MANUFACTURER} ${Build.MODEL}", color = skin.text, fontSize = 12.sp, modifier = Modifier.padding(bottom = 5.dp))
-                        Text("Android ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}", color = skin.dim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 5.dp))
-                        Text("Интерфейс оптимизирован для экрана 16:9 и управления пультом D-pad.", color = skin.dim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 12.dp))
-                        SettingsGroupTitle("БЫСТРЫЕ ДЕЙСТВИЯ")
+                        Text("${Build.MANUFACTURER} ${Build.MODEL}", color = skin.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 3.dp))
+                        Text("Android ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}", color = skin.dim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 3.dp))
+                        Text("Интерфейс оптимизирован для экрана 16:9 и управления пультом D-pad.", color = skin.faint, fontSize = 10.sp, modifier = Modifier.padding(bottom = 12.dp))
+                        SettingsGroupTitle("СИСТЕМА")
                         SettingsAction("ОТКРЫТЬ НАСТРОЙКИ ANDROID", skin.accent, onOpenAndroidSettings, Modifier.fillMaxWidth())
-                        SettingsAction("ВЫБРАТЬ ЛАУНЧЕР ПО УМОЛЧАНИЮ", skin.accent, onSetDefaultLauncher, Modifier.fillMaxWidth().padding(top = 8.dp))
-                        Text("Доступные системные пункты зависят от прошивки телевизора.", color = skin.faint, fontSize = 10.sp, modifier = Modifier.padding(top = 10.dp))
+                        Text("Доступные системные пункты зависят от прошивки телевизора.", color = skin.faint, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
                     }
                 }
             }

@@ -235,11 +235,9 @@ fun ShadowDeckRoot(homeTick: Int) {
     var showUptime by remember { mutableStateOf(prefs.getBoolean("shadowdeck_status_uptime", true)) }
     var cleaning by remember { mutableStateOf(false) }
     var confirmReset by remember { mutableStateOf(false) }
-    var showTokenDialog by remember { mutableStateOf(false) }
     var updateUi by remember { mutableStateOf<UpdateUi>(UpdateUi.Hidden) }
     var updateJob by remember { mutableStateOf<Job?>(null) }
     var updateAvailable by remember { mutableStateOf<UpdateInfo?>(null) }
-    var updateToken by remember { mutableStateOf(loadUpdateToken(prefs)) }
     val versionLabel = remember { "v${Updater.installedVersionName(context)} (сборка ${Updater.installedBuild(context)})" }
 
     fun checkForUpdate() {
@@ -247,7 +245,7 @@ fun ShadowDeckRoot(homeTick: Int) {
         updateUi = UpdateUi.Checking
         updateJob = scope.launch {
             try {
-                val info = Updater.fetchLatest(updateToken, Updater.isDevelopmentBuild(context))
+                val info = Updater.fetchLatest("", Updater.isDevelopmentBuild(context))
                 val newer = Updater.isNewer(context, info)
                 updateAvailable = if (newer) info else null
                 updateUi = if (newer) UpdateUi.Available(info) else UpdateUi.UpToDate(Updater.installedBuild(context))
@@ -270,7 +268,7 @@ fun ShadowDeckRoot(homeTick: Int) {
         updateUi = UpdateUi.Downloading(0)
         updateJob = scope.launch {
             try {
-                val file = Updater.download(context, info, updateToken) { p ->
+                val file = Updater.download(context, info, "") { p ->
                     withContext(Dispatchers.Main.immediate) { updateUi = UpdateUi.Downloading(p) }
                 }
                 updateUi = UpdateUi.Installing
@@ -1258,8 +1256,6 @@ fun ShadowDeckRoot(homeTick: Int) {
                     updateAvailable = updateAvailable != null,
                     versionLabel = versionLabel,
                     onCheckUpdate = { checkForUpdate() },
-                    updateTokenSet = updateToken.isNotBlank(),
-                    onEditUpdateToken = { showTokenDialog = true },
                     cleaning = cleaning,
                     onCleanRam = { cleanRam() },
                     confirmReset = confirmReset,
@@ -1353,20 +1349,6 @@ fun ShadowDeckRoot(homeTick: Int) {
                         updateJob?.cancel()
                         updateUi = UpdateUi.Hidden
                     }
-                )
-            }
-
-            if (showTokenDialog) {
-                TextInputDialog(
-                    title = "Токен GitHub (только чтение)",
-                    initial = updateToken,
-                    accent = skin.accent,
-                    onConfirm = { token ->
-                        saveUpdateToken(prefs, token)
-                        updateToken = token
-                        showTokenDialog = false
-                    },
-                    onDismiss = { showTokenDialog = false }
                 )
             }
         }
